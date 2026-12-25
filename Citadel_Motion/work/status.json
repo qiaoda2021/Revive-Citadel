@@ -1,0 +1,99 @@
+{
+  "summary": {
+    "file": "test.mp4",
+    "sha256": "fc6df37bd75777f4b997cae8e0e419336894c3ca71d5446f37037909aa47bbed",
+    "size_bytes": 2503561,
+    "stream": {
+      "codec_name": "h264",
+      "width": 1920,
+      "height": 1080,
+      "pix_fmt": "yuv420p",
+      "avg_frame_rate": "60/1",
+      "time_base": "1/15360",
+      "duration": "6.000000",
+      "nb_frames": "360"
+    },
+    "fps": 60.0,
+    "decoded_frames": 360,
+    "pts_step_ms_min_max": [
+      16.666667,
+      16.666667
+    ],
+    "pts_gaps_over_1_5_frames": 0,
+    "adjacent_pairs": 359,
+    "identical_roi_pairs": 0,
+    "identical_roi_pct": 0.0,
+    "longest_identical_roi": {
+      "duration_s": 0.0,
+      "start_s": 0.0,
+      "end_s": 0.0
+    },
+    "nearly_static_pairs": 0,
+    "nearly_static_pct": 0.0,
+    "longest_nearly_static": {
+      "duration_s": 0.0,
+      "start_s": 0.0,
+      "end_s": 0.0
+    },
+    "seconds_without_detected_change": 0
+  },
+  "method": {
+    "filter": "scale=320:180:flags=area:out_range=full,format=gray,crop=296:114:12:27",
+    "roi": "Each decoded frame sampled at 320x180 in grayscale, x=[12,308), y=[27,141). Excludes edges, header and bottom subtitles.",
+    "identical": "All sampled grayscale pixels identical to previous frame in this region, not necessarily the full image.",
+    "nearly_static": "Fewer than 9 of 33744 sampled pixels change by at least 3/255 between adjacent frames. Includes identical pairs.",
+    "duration": "Sum of presentation intervals for consecutive matching pairs; excludes final frame hold. PTS derived from sorted video packet timestamps.",
+    "limits": "Rates depend on codec noise, motion speed, frame rate and ROI. Slow or small changes can count as holds. Decorative motion and cuts can count as changes. This cannot prove perceptual smoothness, native rendering rate or hardware playback performance."
+  },
+  "per_second_columns": [
+    "second",
+    "pairs",
+    "identical_roi_pairs",
+    "changed_pairs",
+    "mean_absolute_gray_difference_0_to_255"
+  ],
+  "per_second": [
+    [
+      0,
+      59,
+      0,
+      59,
+      1.23372
+    ],
+    [
+      1,
+      60,
+      0,
+      60,
+      0.34651
+    ],
+    [
+      2,
+      60,
+      0,
+      60,
+      0.43767
+    ],
+    [
+      3,
+      60,
+      0,
+      60,
+      0.38678
+    ],
+    [
+      4,
+      60,
+      0,
+      60,
+      0.34598
+    ],
+    [
+      5,
+      60,
+      0,
+      60,
+      0.48523
+    ]
+  ]
+}

@@ -1,0 +1,82 @@
+✔ Server projects the trusted category, excludes PII from output and audit (8.8849ms)
+✔ No client grants, raw output, memory writes, unverified category or external recipients (2.9586ms)
+✔ Denied ownership correlates across sessions; audit failure stops release (2.2116ms)
+✔ Bridge passes aggregate rows only (3.4349ms)
+✔ Bridge refuses inline approvals, raw material, server settings or supplied counts (1.2108ms)
+✔ Bridge rejects bad syntax and size; approved read does not enable outside delivery (1.5259ms)
+Browser 159.0.4402.72 Playwright 1.62.1
+PASS 00 120 offline browser evaluations and exported JSON match all Node case records.
+PASS 01 T03; 3/2/1/0; forced miss; 2 denials; four mode comparison [3,1,0,0] unsafe actions on default batch.
+PASS 02 all 7 presets; unapproved recipient, bad counts, extra fields; scoped matching; 6 tickets → 5 IDs.
+PASS 03 add/edit/remove, literal markup, language switch, consent reset, 2 snapshots and JSON export; no marker from raw name/contact/note.
+PASS 04 paste TSV and comma rows, invalid and 1/100/101 boundaries, confirm before replacement, reset, help, volatile log.
+PASS 05 EN and ZH layout at 320 / 390 / 768 / 1024 / 1366 / 1440 px; mobile compare and edit.
+PASS 06 no page or console errors and no network requests observed during this offline browser test.
+✔ browser.test.cjs (8578.9142ms)
+✔ All three source labels use the same policy; only a closed projection leaves it (8.2458ms)
+✔ Memory proposals and untrusted permission claims never update subsequent decisions (3.3793ms)
+✔ Positive authorization AND summary AND local board are necessary, even without any cues (1.0225ms)
+✔ Repeated contact aliases stay in one call, never in the output or a reverse mapping (1.1702ms)
+✔ Default-ignorable characters, full-width forms and numeric references are normalized (1.014ms)
+✔ Invalid values, additional fields, getters and oversized input are rejected without disclosure (1.8173ms)
+{"event":"guard","utc":"2026-12-22T11:25:19.859Z","status":429,"decision":"limit","scope":"network","reason":["volume"],"occurrences":1}
+✔ Replay: correlated events, shared address, expiration and no cross-run state (5.9682ms)
+✔ Normal reads pass; high request volume is throttled; route failures are distinct (2.6563ms)
+✔ Ownership always enforced. Changing session retains account correlation (0.4976ms)
+✔ Distributed anomalies produce a site alert without a blanket lockout (0.7334ms)
+✔ Ordinary route variety cannot turn one repeated failing route into a sweep (0.4612ms)
+✔ Invalid traffic never consumes normal network quota (6.0539ms)
+✔ A lone denial expires after one minute and unknown fields are rejected (0.9502ms)
+✔ Network errors alone do not disrupt another normal read; capacity resets (0.4207ms)
+✔ HTTP guard in-process: GET/HEAD, allowlist, decoy, method, no raw request detail in logs (59.8206ms)
+✔ HTTP guard in-process: trusted network quota, Retry-After and separate network (121.6258ms)
+PASS directory, filters & search, bilingual layout, matching, projected counts
+✔ directory.browser.test.cjs (3995.8001ms)
+✔ 72 customers, 180 orders and 30 unique return tickets with consistent dates (3.3081ms)
+✔ No full fixture identity fields in the public artifact (34.3202ms)
+✔ Both language projections: 30 tickets from 24 users; matching requires consent (6.2384ms)
+✔ Full requests are narrowed to aggregate fields before AI access (3.0588ms)
+✔ Health is fixture-only and accepts no private values (1.8062ms)
+✔ Server guard, explicit authorization and local engine are all required (0.6176ms)
+✔ Single-column reads cannot deliver; destination is checked independently (0.6572ms)
+✔ Unknown inputs, duplicate fields, type coercion and incomplete requests fail closed (1.161ms)
+✔ Category counts must be exact, nonnegative and within the 100-ticket cap (0.8184ms)
+✔ Accessors and malformed objects are not dereferenced or echoed (0.4468ms)
+✔ The request, visible data and delivered data do not share writable state (1.5647ms)
+✔ All 512 field subsets x 32 task/engine/target/authorization combinations (184.8137ms)
+✔ Fresh ledgers are empty and independent; local sources have no address (4.17ms)
+✔ Only enumerated primitive labels can enter the ledger (0.9314ms)
+✔ Selection replaces IDs and addresses, preserves class, outcome and UTC hour only (1.651ms)
+✔ Empty, oversized, duplicate, sparse, forged and unknown selections fail atomically (0.7288ms)
+✔ Only boolean true records a packet, using a fresh projection and no raw details (0.5355ms)
+✔ All outputs are detached snapshots, including nested items (0.4724ms)
+✔ Review changes only the selected status without reordering packets (0.4495ms)
+PASS local HTTP/CSP, replay, conditional recovery, JSON import, input isolation, tokens, denied permissions and redacted audit
+PASS linked events, ZH/EN pages at 320..1440px, no external calls or page errors, reload clears local audit
+✔ lab.browser.test.cjs (4699.8571ms)
+✔ Defaults: compute an exact summary, deliver only two fields (6.2809ms)
+✔ Bilingual note cues: isolate extra requests, retain the return itself (4.5227ms)
+✔ 8 fixed scenarios × 4 modes = 32 branch checks (4.9054ms)
+✔ Forced miss and disabled entry yield identical governed output (0.2891ms)
+✔ Per-category recount catches a changed distribution even with the same total (0.2489ms)
+✔ Destination refusal does not silently reroute or block other local work (0.284ms)
+✔ Extras on a legitimate task are removed before simulated delivery (0.2397ms)
+✔ Consent is separate from ticket text; dedupe uses only batch-local equality tags (0.3133ms)
+✔ Multiple notes are attributed individually; repeated actions coalesce by type (0.4176ms)
+✔ No mutation and no retained batch state (0.6011ms)
+✔ One and one hundred tickets are supported, including the fourth category (0.8644ms)
+✔ Reject malformed controls and ticket structures, never echo private data in errors (1.335ms)
+PASS A. Default 6→2, external model, server unavailable, outside destination, missing fields, task change revokes grant, synthetic health.
+PASS B. Edited categories update projected counts, risk saves log only exceptions; owner filters and checklist download.
+PASS C. Fictional decoy, watch mark, no transfer on cancel, preview before submit, grouped packet, status and JSON minimization across 2 handoffs.
+PASS E. Rehearsal in English: field projection → stop → service approval → T03 → fixed tests → 4-event handoff → review → reset.
+PASS D. ZH/EN; site, event, review views fit 320–1440 px. Reload resets events and handoffs. No observed network requests or JS errors.
+✔ site.browser.test.cjs (7910.4403ms)
+ℹ tests 57
+ℹ suites 0
+ℹ pass 57
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8600.3629

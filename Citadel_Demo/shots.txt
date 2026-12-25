@@ -1,0 +1,27 @@
+Open for/business.|shop|ORDER 042,Checkout,Store live|Imagine launching a small online shop in a weekend.|By Monday, you’re filling orders and running the website alone.|中景推近虚拟咖啡店，杯子和订单入画|点亮结账键，停在订单 042；可换店主打包特写
+One order./Two viewers.|pair|Order 042,Owner,Other shopper|A customer signs in to check an order.|What if someone else can see that same receipt?|切双人头像，共用同一张收据|第二条连线变红，定格隐私冲突
+Who fixes/the code?|rows|Firewall,Scanner,Owner|A firewall can block a request. A scanner can flag a risk.|The owner still needs a fix that won’t break checkout.|逐行亮起拦截和告警|最后一行留问号；此处可切队员正面提问
+Citadel|loop|Find,Repair,Verify,Monitor|We’re designing Citadel for small teams without security staff.|It connects an alert to a tested change and a way back.|中全景亮出片名，四节点成环|跟随亮点走完闭环，接入店主授权
+The owner/sets limits.|rows|Shop site,Read access,Other sites|The owner chooses one site and grants limited SSH access.|Citadel starts in read-only mode. Other sites stay out of scope.|近景展示单站授权卡|只读标志点亮，其他站点排除；不露凭据
+Map the/shop.|map|Sign in,Checkout,Receipt|Citadel would read code and logs to trace a customer’s path.|That path becomes a checklist for testing future changes.|横向跟拍登录至结账|收据节点落位，保留路径供后面回归测试
+Protect the/live store.|pair|Shop,Customers,Flagged traffic|A temporary web rule can filter suspicious traffic.|It buys time while the team works on the underlying code.|双路流量汇入商店|风险路在边界停止，正常路保留
+When does/it check?|loop|First scan,Patrol,Event,Review|The first check runs when the site connects.|Later checks run at varying times or when an event needs attention.|拉远看首次检查|沿环依次点亮巡检、事件和复核
+An alert is/a clue.|rows|Alert,Access log,Test copy|Back at the shop, an alert points to the receipt page.|Citadel would compare the log with a repeatable test on a copy.|切回收据告警，日志滑入|聚焦副本复核，避免把告警直接算成漏洞
+Repeat the/problem.|pair|Order 042,Owner,Other shopper|In this simulation, both shoppers can open order 042.|The second view confirms the privacy problem on the copy.|复用第二镜构图，先亮本人|另一人也可读，红线作为修复前基准
+Keep the/live site apart.|map|Live shop,Copy,Isolated test|Citadel would copy the relevant files into an isolated workspace.|The live shop keeps its current version while the copy changes.|全景从线上向右复制|隔离区亮起，线上版本不动
+A smaller/change.|rows|Old rule,New rule,Live code|The AI proposes checking who owns the order before showing it.|The proposal stays on the copy. It still has to pass three checks.|规则对照近景，展示旧条件|新条件强调归属，线上代码保持原样
+Check 1/Read the code.|rows|Syntax,Dependencies,Risk patterns|First, inspect the proposed change without running it.|Does the code parse, and are its dependencies and patterns acceptable?|特写第一道检查，语法先亮|依赖与模式逐项确认，不能以此证明功能正常
+Check 2/Try checkout.|shop|TEST COPY,Checkout,Test failed|Next, try a normal purchase on the isolated shop.|Suppose the new rule blocks a paying customer. This version fails.|回切同一杯咖啡，标明副本|结账变红，停住失败状态
+Back to/repair.|map|Failed test,Revise,Retest|A failed check sends the proposal back for revision.|The revised copy must pass the code check and checkout again.|从失败节点追踪到重修|重跑前两关，确认不发布失败版本
+Check 3/Replay it.|pair|Order 042,Owner,Other shopper|Now repeat the original two views on the revised copy.|The owner sees the receipt. The other shopper is denied.|同机位复刻修复前画面|红线改为拒绝标志，保留本人可见
+Who can/approve?|rows|Three checks,Peak hours,Release|Passing the tests doesn’t authorize every release.|A switch during peak hours needs explicit human approval.|三关通过后画面停顿|高峰切换亮出人工审批，建议插手部确认镜头
+Switch/versions.|switch|Live traffic,Version A,Version B|After approval, Citadel would save a backup and a record of the change.|Traffic then moves to version B in one switch. Version A stays available.|俯视双版本，先标注备份|流量一次切到 B，A 留在画面
+What if/B fails?|switch|Live traffic,Version A,Version B|Imagine the live health check fails just after the switch.|Citadel is designed to send traffic back to A automatically.|承接 B 在线，健康检查变红|切回 A，强调恢复服务不等于修好漏洞
+Leave a/record.|rows|Evidence,Change,Recovery|The owner gets a record of the finding, the change and the rollback.|The issue stays open for another repair and another round of checks.|近景展开证据、差异和恢复记录|状态保留未解决，转入真实进度
+Where we/stand.|rows|Workflow demo,Prototype,Live pilot|We have an interactive model of the workflow.|The test-shop prototype is in development. No customer pilot has run.|对齐现状，可替换为团队真实演示页录屏|原型在建、未试点分行显示
+30 test/sites.|grid|20 seeded,10 clean,8 issue types|We plan to build twenty sites with known flaws across eight categories.|Ten clean sites will help us count false alarms.|俯视点阵，先点亮二十个预设问题站|十个干净对照补齐；全程保留计划标签
+A fair/test.|rows|Code only,Code + scan,Full workflow|We’ll start three approaches from identical copies of each site.|A reviewer will score results without seeing the repair history.|三组方案纵向并列|强调同一起点，盲评；不放虚构排名
+What counts/as success?|rows|Recall,False alarms,Rollback|Our targets include finding at least 85% of known issues.|We aim for at most 15% false alarms and every rollback to succeed.|近景出目标值，不做实测进度条|依次出误报与回滚目标，保留非结果标记
+Start with/web studios.|grid|3–5 studios,10+ sites each,Copy only|We want to recruit three to five studios managing at least ten sites each.|We’d start on copies and ask what evidence they need before approval.|从站点阵列抽出三至五家工作室|聚焦单家十站，突出仅副本试点
+Who pays?|rows|Site check,Monthly plan,Annual plan|We’d offer a one-time review or ongoing protection per site.|The proposed monthly price is 299 yuan. We still need to test demand.|报价单近景，先出一次性服务|月费年费同屏，标明拟定而非成交
+Back to/the shop.|shop|ORDER 042,Checkout,Design goal|Our goal is simple: only the right customer sees the receipt.|Citadel gives the shop owner a plan to test a fix and undo it if needed.|回到开场订单和杯子，强调愿景|收束到品牌与结账键；末两秒可接团队同框

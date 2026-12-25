@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1797939607659,
+      "tag": "0000_short_spirit",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1798000733029,
+      "tag": "0001_bright_human_robot",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798004856707,
+      "tag": "0002_fantastic_cyclops",
+      "breakpoints": true
+    }
+  ]
+}

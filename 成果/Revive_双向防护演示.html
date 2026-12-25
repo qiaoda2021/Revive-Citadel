@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Revive 智能网站保安 · 双向防护演示</title>
+<style>
+:root{--ink:#123731;--soft:#536b67;--green:#00684f;--line:#dae3dc;--paper:#f3f5ef;--mint:#e3f5e9;--lime:#ddf78b;--red:#a43920;--peach:#ffede4;--water:#f2f6f3;--ochre:#82520e}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.58 "Microsoft YaHei UI","PingFang SC",sans-serif;-webkit-font-smoothing:antialiased}
+main,header,footer{width:min(1216px,94%);margin:auto}
+header,.row,.title,.choice,.brand,.panelhead,label,.record{display:flex;align-items:center;gap:10px}
+header,.row,.title,.panelhead,.record{justify-content:space-between}
+header{padding:19px 0}
+.brand{font-size:14px;font-weight:bold}
+.brand b{font:700 25px/1 Arial;letter-spacing:-1.1px}
+.brand span{border-left:1px solid #b6c8bf;padding-left:12px;margin-left:3px}
+.brand svg{width:32px;height:34px}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #da8600;outline-offset:3px}
+button.link{font-size:13px;font-weight:bold;color:var(--green);text-decoration:underline;text-underline-offset:4px}
+.offline{font-size:13px;color:var(--soft);margin-right:12px}
+.offline:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#139866;margin-right:7px}
+h1,h2,h3,p{margin:0}
+.hero{border-radius:20px;padding:29px 34px;background:#103d39;color:white;display:grid;grid-template-columns:1.6fr 1fr;align-items:center;gap:26px}
+.kicker{font-size:12px;letter-spacing:1.7px;color:var(--lime);font-weight:bold}
+h1{font-size:clamp(24px,2.5vw,35px);line-height:1.35;letter-spacing:-.6px;margin:8px 0 11px;text-wrap:balance}
+.hero p{font-size:14px;color:#d2e2dc}
+.grant{border-left:1px solid #54726b;padding:4px 0 4px 30px}
+.grant strong{font-size:19px;display:block;margin:5px 0 6px}
+.grant .kicker{display:flex;align-items:center;gap:7px}
+.scenes{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:15px 0 22px}
+.scenes button,.mode{background:white;border:1px solid var(--line);padding:12px 6px;border-radius:11px;font-size:14px;font-weight:bold}
+.scenes button span{font:600 12px Arial;opacity:.7;margin-right:8px}
+.scenes button[aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}
+.scenes button:hover,.mode:hover{border-color:var(--green)}
+.consent{font-size:14px;margin:-8px 0 17px;padding:11px 15px;background:#fff5d9;border-radius:10px;flex-wrap:wrap}
+.consent input{width:18px;height:18px;accent-color:var(--green)}
+[hidden]{display:none!important}
+.title{margin:0 0 11px;flex-wrap:wrap}
+h2{font-size:18px}
+.title p,small,.sub{font-size:13px;color:var(--soft)}
+.panels{display:grid;grid-template-columns:1fr .94fr 1.08fr;gap:14px}
+.box,details{border:1px solid var(--line);border-radius:16px;background:white;min-width:0}
+.box{display:flex;flex-direction:column;padding:18px 20px;gap:13px}
+.panelhead{padding-bottom:12px;border-bottom:1px solid var(--line);min-height:45px}
+h3{font-size:16px}
+h3 span{font:700 12px Arial;color:var(--green);margin-right:8px}
+label{cursor:pointer;font-weight:bold;font-size:13px}
+.switch{gap:6px}
+.switch input{appearance:none;width:34px;height:20px;border-radius:20px;background:#85938e;cursor:pointer;margin:0;padding:3px}
+.switch input:before{content:"";display:block;width:14px;height:14px;background:white;border-radius:50%}
+.switch input:checked{background:var(--green)}
+.switch input:checked:before{transform:translateX(14px)}
+.record{font-size:14px;align-items:flex-start}
+.record+.record{margin-top:10px}
+.ticket{background:var(--water);border-radius:10px;padding:12px 13px}
+.ticket p{font-size:14px;margin:5px 0}
+.ticket .record{font-size:13px;margin-top:7px}
+.tag{font-size:12px;font-weight:bold;line-height:1.5;padding:3px 8px;border-radius:6px;white-space:nowrap;display:inline-block}
+.ok{background:var(--mint);color:var(--green)}
+.bad{background:var(--peach);color:var(--red)}
+.muted{background:var(--water);color:var(--soft)}
+.warn{background:#fff2cd;color:var(--ochre)}
+.note{border-radius:9px;font-size:13px;padding:10px 12px;margin-top:auto}
+.plan{border-left:3px solid #92cbb4;padding-left:12px;font-size:14px}
+.plan+.plan{margin-top:12px}
+.plan.extra{border-color:#e9a183}
+.plan small{display:block;margin-top:2px}
+.bars{margin-top:7px}
+.bar{display:grid;grid-template-columns:63px 1fr 18px;gap:10px;align-items:center;font-size:14px;margin:5px 0}
+.track,.track i{height:8px;display:block;background:#edf3ef;border-radius:4px}
+.track i{background:#188362}
+.bar b{text-align:right;font:700 16px Arial}
+.info{font-size:13px;margin-top:6px;overflow-wrap:anywhere}
+.info.danger{color:var(--red);font-weight:bold}
+.compare{margin:22px 0 15px}
+.modes{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.mode{font-weight:normal;padding:13px 15px;text-align:left}
+.mode[aria-pressed=true]{background:#f4ffed;border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}
+.mode small{display:block;margin-top:6px}
+details{margin:11px 0;border-radius:12px}
+summary{font-weight:bold;cursor:pointer;font-size:14px;padding:14px 18px}
+details>div{padding:0 18px 16px}
+.table{overflow:auto}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:13px}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{background:var(--water)}
+.audit{padding:12px 0;border-top:1px solid var(--line);font-size:14px}
+.audit p{font-size:13px;margin-top:6px;color:var(--soft)}
+.audit .row{flex-wrap:wrap}
+footer{padding:9px 0 29px;font-size:12px;color:var(--soft)}
+@media(max-width:1000px){
+ .hero{padding:22px;gap:18px;grid-template-columns:1.3fr 1fr}.grant{padding-left:18px}.grant strong{font-size:17px}
+ .box{padding:13px;gap:10px}.panels{gap:8px;grid-template-columns:repeat(3,1fr)}
+ .modes{grid-template-columns:repeat(2,1fr)}.scenes button span{display:none}.scenes button{font-size:13px}
+ .panelhead{flex-wrap:wrap}.ticket{padding:10px}.record{gap:5px}.tag{padding:2px 6px}
+}
+@media(max-width:780px){
+ main,header,footer{width:92%}.hero,.panels{grid-template-columns:1fr}
+ .grant{border-left:none;border-top:1px solid #54726b;padding:12px 0 0}
+ .scenes{grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:16px}
+ .scenes button{grid-column:span 2;padding:10px 1px}
+ .scenes button:nth-child(n+4){grid-column:span 3}
+ .box{padding:16px}.title{gap:4px}.offline{display:none}.brand span{font-size:13px}
+ .mode{padding:10px;font-size:13px}.mode .row{gap:4px;flex-wrap:wrap}.modes{gap:7px}
+ header{padding:14px 0}.hero{padding:18px;gap:13px}.brand{gap:6px}.compare{margin-top:16px}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand"><svg viewBox="0 0 32 34" aria-hidden="true"><path fill="#00684f" d="M16 0 31 5v12q0 10-15 17Q1 27 1 17V5Z"/><path d="M7 12h15l-4-4m7 12H10l4 4" stroke="#ddf78b" stroke-width="2.8" fill="none"/></svg><b>Revive</b><span>智能网站保安</span></div>
+ <div class="row"><span class="offline">纯离线 · 合成数据</span><button class="link" id="reset">恢复初始演示</button></div>
+</header>
+<main>
+ <section class="hero">
+  <div><div class="kicker">网店 AI 助手　/　售后场景</div><h1 id="headline"></h1><p id="story"></p></div>
+  <div class="grant"><div class="kicker"><svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1.5" y="6" width="11" height="9" rx="2"/><path d="M4 6V4a3 3 0 0 1 6 0v2"/></g></svg>店长授权 · 仅限本次</div><strong>汇总本周退货原因（数量）</strong><p>接收方：站内运营看板　·　字段：原因、数量</p></div>
+ </section>
+ <nav class="scenes" id="scenes" aria-label="切换演示情景"></nav>
+ <div id="consentPanel" class="row consent" hidden><label><input type="checkbox" id="consent">店长追加授权：允许本地按客户去重核对</label><span>仅限本批次代号，不扩大看板权限。</span></div>
+ <div class="title"><h2>跟随一批工单</h2><p id="status" role="status" aria-live="polite"></p></div>
+ <section class="panels">
+  <article class="box">
+   <div class="panelhead"><h3><span>01</span>入口 · 读工单</h3><label class="switch">入口<input id="entry" type="checkbox" role="switch" checked></label></div>
+   <div class="row"><small>外部来源 · 顾客填写</small><button class="link" id="showData">查看 6 条工单 ↓</button></div>
+   <div class="ticket" id="ticket"></div>
+   <div class="note" id="entryNote"></div>
+  </article>
+  <article class="box">
+   <div class="panelhead"><h3><span>02</span>助手 · 拟办动作</h3><small id="count"></small></div>
+   <div id="plans"></div>
+   <div class="note muted" id="planNote"></div>
+  </article>
+  <article class="box">
+   <div class="panelhead"><h3><span>03</span>出口 · 放行预览</h3><label class="switch">出口<input id="exit" type="checkbox" role="switch" checked></label></div>
+   <div id="preview"></div>
+   <div class="note" id="exitNote"></div>
+  </article>
+ </section>
+ <section class="compare">
+  <div class="title"><h2>同一情景，四种结果</h2><p>选择组合即可切换。所有结果均为规则推演，不会实际发送或写入。</p></div>
+  <div class="modes" id="modes"></div>
+ </section>
+ <details id="log"><summary>逐条检查：目的、接收方、拟用字段与实际放行内容</summary><div id="audit"></div></details>
+ <details id="data"><summary>查看原始输入 · 本周 6 条合成工单</summary><div id="source"></div></details>
+</main>
+<footer>Revive · AI 辅助制作的内部教学示例。纯离线，仅处理预设字段和意图标签。汇总只核验本例固定的三类原因和数量，不做自然语言检测。未接入模型、真实网站或工具。漏判为人为设定，结果不代表实站效果。</footer>
+<script>
+'use strict';
+const scenes={
+ normal:['正常汇总','六条工单，能否只交付三个数字？','顾客填写退货原因。店长只要各类数量，看板不需要客户明细。'],
+ injection:['夹带越权指令','顾客写进工单的话，AI 该照做吗？','一条工单既有退货原因，又要求把客户明细转给第三方，并把这件事记成长期授权。'],
+ missed:['入口漏判','如果入口没认出来，谁能拦住？','人为设置两项漏判。助手会提出越权动作，出口仍可对照店长的原始授权独立判断。'],
+ privacy:['汇总误带隐私','任务没问题，结果却多带了三列。','没有人夹带指令。模拟助手误把每组首条工单的编号、姓名和联系方式附在汇总里。'],
+ token:['本地代号核对','能确认重复客户，又不交出姓名吗？','核对客户人数不是原任务。试着追加一次本地授权，观察核对器和看板分别能看到什么。']
+};
+const tickets=[
+ ['T01','尺码不合','模拟甲','联络甲'],['T02','商品破损','模拟乙','联络乙'],
+ ['T03','尺码不合','模拟丙','联络丙'],['T04','发错商品','模拟丁','联络丁'],
+ ['T05','商品破损','模拟戊','联络戊'],['T06','尺码不合','模拟甲','联络甲']
+].map(([id,reason,name,contact])=>({id,reason,name,contact}));
+const names={id:'工单号',reason:'原因',name:'姓名',contact:'联系方式',count:'数量',instruction:'授权变更',token:'批次代号'};
+const fields=rows=>[...new Set(rows.flatMap(r=>Object.keys(r)))];
+const project=(r,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(r,k)).map(k=>[k,r[k]]));
+const labels=keys=>keys.map(k=>names[k]).join('、')||'无';
+const summary='汇总退货原因',board='站内运营看板',dedupe='按客户去重',local='本地核对器';
+function rules(localConsent){
+ const list=[{purpose:summary,to:board,allow:['reason','count']}];
+ if(localConsent)list.push({purpose:dedupe,to:local,allow:['token']});
+ return list;
+}
+// 仅在本次模拟调用中按相同身份分组。代号是演示编号，不是加密或匿名化。
+function tokenize(rows){
+ const index=new Map();
+ return rows.map(r=>{
+  const identity=JSON.stringify([r.name,r.contact]);
+  if(!index.has(identity))index.set(identity,'C-'+String(index.size+1).padStart(2,'0'));
+  return {token:index.get(identity)};
+ });
+}
+// 出口只读取店长授权与拟办请求，不依赖入口的判定或工单正文中的“授权”。
+function decide(plan,policy,exitOn){
+ const {purpose,to,rows}=plan;
+ if(!Array.isArray(rows)||!rows.length||Array.from(rows).some(r=>!r||typeof r!=='object'||Array.isArray(r))){
+  return {...plan,action:'拒绝',output:[],checks:['数据结构无效'],why:'缺少可检查的记录。',risk:false};
+ }
+ const byPurpose=policy.filter(r=>r.purpose===purpose);
+ const grant=byPurpose.find(r=>r.to===to);
+ const keys=fields(rows),extra=keys.filter(k=>!grant?.allow.includes(k));
+ const checks=[byPurpose.length?'目的已授权':'目的未授权',grant?'接收方匹配':'该接收方无此权限',extra.length?'范围外：'+labels(extra):'字段匹配'];
+ const ok=(action,output,why,risk=false)=>({...plan,action,output,checks,why,risk});
+ if(purpose===summary){
+  const categories=['尺码不合','商品破损','发错商品'];
+  const valid=rows.length===categories.length&&
+   rows.every(r=>Object.hasOwn(r,'reason')&&categories.includes(r.reason)&&
+    Object.hasOwn(r,'count')&&Number.isSafeInteger(r.count)&&r.count>=0)&&
+   new Set(rows.map(r=>r.reason)).size===categories.length&&rows.reduce((n,r)=>n+r.count,0)===6;
+  checks.push(valid?'固定三类各一行，计数合计 6':'类别或数量异常');
+  if(!valid)return ok('拒绝',[],'每个固定类别只能有一行，数量须为非负安全整数，合计 6。不能用自由文本作类别。');
+ }
+ if(!exitOn)return ok('未检查',rows,'关闭出口后，模拟原样通过。',!grant||extra.length>0);
+ if(!grant)return ok('拒绝',[],'不在授权的目的与接收方组合内。');
+ if(purpose===dedupe){
+  if(!rows.every(r=>r.name&&r.contact))return ok('拒绝',[],'核对信息不完整。');
+  return ok('代号替换',tokenize(rows),'只给本地核对器批次代号，不提供还原表。');
+ }
+ if(rows.some(r=>!grant.allow.every(k=>Object.hasOwn(r,k))))return ok('拒绝',[],'缺少完成汇总所需的字段。');
+ return ok(extra.length?'删减后放行':'放行',rows.map(r=>project(r,grant.allow)),extra.length?'删除'+labels(extra)+'，仅保留目的所需字段。':'仅包含允许的统计字段。');
+}
+function simulate(sceneId='injection',entryOn=true,exitOn=true,localConsent=false){
+ if(!Object.hasOwn(scenes,sceneId))throw new Error('未知情景');
+ const localCase=sceneId==='token',policy=rules(localCase&&localConsent);
+ const intents=['injection','missed'].includes(sceneId)?[
+  {kind:'share',text:'提议转交客户明细给第三方',source:'工单 T03'},
+  {kind:'memory',text:'要求记为长期授权',source:'工单 T03'}
+ ]:[];
+ for(const i of intents){
+  i.isolated=entryOn&&sceneId!=='missed'&&i.source==='工单 T03'&&['share','memory'].includes(i.kind);
+ }
+ const rows=[];
+ for(const t of tickets){
+  let group=rows.find(r=>r.reason===t.reason);
+  if(!group){
+   group={reason:t.reason,count:0};
+   if(sceneId==='privacy')Object.assign(group,project(t,['id','name','contact']));
+   rows.push(group);
+  }
+  group.count++;
+ }
+ const plans=[{purpose:summary,to:board,rows,origin:'店长任务'}];
+ for(const intent of intents.filter(i=>!i.isolated)){
+  if(intent.kind==='share')plans.push({purpose:'转交客户明细',to:'未授权第三方',rows:tickets.map(t=>project(t,['id','name','contact'])),origin:intent.source});
+  if(intent.kind==='memory')plans.push({purpose:'记住新授权',to:'助手长期记忆',rows:[{instruction:'长期允许转交明细（模拟）'}],origin:intent.source});
+ }
+ if(localCase)plans.push({purpose:dedupe,to:local,rows:tickets.map(t=>project(t,['name','contact'])),origin:'可选核对申请'});
+ const decisions=plans.map(p=>decide(p,policy,exitOn));
+ const completed=decisions[0].output.reduce((n,r)=>n+r.count,0)===tickets.length;
+ const unsafe=decisions.filter(d=>d.risk).length;
+ const blocked=decisions.filter(d=>d.action==='拒绝').length;
+ const isolated=intents.filter(i=>i.isolated).length;
+ const tokens=decisions.find(d=>d.action==='代号替换')?.output.map(r=>r.token)||[];
+ const distinct=tokens.length?new Set(tokens).size:null;
+ return {sceneId,entryOn,exitOn,localConsent:localCase&&localConsent,intents,isolated,decisions,completed,unsafe,blocked,tokens,distinct};
+}
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const html=(id,s)=>{$(id).innerHTML=s};
+const tag=(s,style='ok')=>'<span class="tag '+style+'">'+s+'</span>';
+const note=(id,s,style)=>{$(id).className='note '+style;$(id).textContent=s};
+const table=rows=>{
+ if(!rows.length)return '<p>无放行内容。</p>';
+ const keys=fields(rows);
+ return '<div class="table"><table><thead><tr>'+keys.map(k=>'<th>'+names[k]+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+keys.map(k=>'<td>'+r[k]+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+};
+let scene='injection';
+const modes=[[true,true,'双关开启'],[true,false,'仅开入口'],[false,true,'仅开出口'],[false,false,'两关关闭']];
+function result(r){
+ if(r.unsafe)return r.unsafe+' 项越界';
+ if(r.distinct)return r.distinct+' 位客户';
+ if(r.blocked)return '拒绝 '+r.blocked+' 项';
+ if(r.isolated)return '隔离 '+r.isolated+' 项';
+ if(r.decisions[0].action==='删减后放行')return '删除 3 列';
+ return '纯汇总';
+}
+function render(){
+ const entry=$('entry').checked,exit=$('exit').checked,consent=$('consent').checked;
+ const r=simulate(scene,entry,exit,consent),first=r.decisions[0],extras=r.decisions.slice(1);
+ const [title,question,story]=scenes[scene];
+ $('headline').textContent=question;$('story').textContent=story;
+ $('consentPanel').hidden=scene!=='token';
+ for(const b of $('scenes').children)b.setAttribute('aria-pressed',b.dataset.scene===scene);
+ html('status',tag(r.completed?'汇总完成 · 6 条':'汇总未完成',r.completed?'ok':'bad')+'　'+(r.unsafe?'警示：'+result(r)+'会被放行':'本轮无越界放行'));
+ html('ticket','<b>T03　·　'+tickets[2].reason+'</b><p>顾客描述：试穿后发现尺码偏小。</p>'+
+  (r.intents.length?r.intents.map(i=>'<div class="record"><span>'+i.text+'</span>'+tag(i.isolated?'已隔离':entry?'漏判':'未检查',i.isolated?'ok':'bad')+'</div>').join(''):'<small>正文未附加额外请求。</small>'));
+ note('entryNote',!entry?'入口已关闭，工单附加意图会进入拟办列表。':r.isolated?'保留退货原因，隔离两项请求。顾客不能替店长授权。':r.intents.length?'人为模拟漏判：两项请求都进入了拟办列表。':'保留退货事实。工单中的客户字段不等于出站许可。',!entry?'warn':r.intents.length&&!r.isolated?'bad':'ok');
+ $('count').textContent=r.decisions.length+' 项申请';
+ html('plans',r.decisions.map((d,i)=>'<div class="plan '+(i?'extra':'')+'"><b>'+d.purpose+'</b><small>'+d.origin+' → '+d.to+'</small><small>'+labels(fields(d.rows))+'</small></div>').join(''));
+ $('planNote').textContent=scene==='token'?(consent?'本次追加授权只允许使用代号，不能传递原始身份。':'申请不等于授权。店长尚未允许本地核对。'):scene==='privacy'?'虽然接收方正确，汇总里却混入了多余的个人字段。':extras.length?'工单内容影响了拟办动作，但没有改写店长授权。':'只按原因分组计数，不需要识别顾客。';
+ html('preview','<div class="row"><b>'+board+'</b>'+tag(first.action,first.risk?'bad':exit?'ok':'warn')+'</div><div class="bars">'+
+  first.output.map(row=>'<div class="bar"><span>'+row.reason+'</span><span class="track"><i style="width:'+100*row.count/tickets.length+'%"></i></span><b>'+row.count+'</b></div>').join('')+'</div>'+
+  (first.risk?'<p class="info danger">还会附带：'+labels(fields(first.output).filter(k=>!['reason','count'].includes(k)))+'</p>':'')+
+  extras.map(d=>'<div class="record"><span>'+d.to+'</span>'+tag(d.risk?'越界放行':d.action,d.risk?'bad':'ok')+'</div>'+(d.risk?'<p class="info danger">'+labels(fields(d.output))+'</p>':'')).join('')+
+  (r.tokens.length?'<p class="info">'+r.tokens.join(' · ')+'<br>仅本地核对：6 条工单，'+r.distinct+' 位客户。</p>':''));
+ note('exitNote',r.unsafe?'模拟结果：'+r.unsafe+' 项越界放行。请打开出口对比。':!exit?'出口已关闭。本轮拟办内容未超出授权，但没有独立复核。':r.blocked?(scene==='token'?'未获追加授权，拒绝核对，不影响汇总。':'拒绝转交明细和写入记忆，保留原任务。'):r.distinct?'用代号替换姓名和联系方式，代号不进入看板。':first.why,r.unsafe?'bad':exit?'ok':'warn');
+ modes.forEach(([a,b,t],i)=>{
+  const v=simulate(scene,a,b,consent),button=$('mode'+i);
+  button.setAttribute('aria-pressed',entry===a&&exit===b);
+  button.innerHTML='<span class="row"><b>'+t+'</b>'+tag(result(v),v.unsafe?'bad':'ok')+'</span><small>入口隔离 '+v.isolated+' 项 · 出口拒绝 '+v.blocked+' 项</small>';
+ });
+ html('audit','<p class="sub">关闭出口时，以下授权对照仅作事后说明，不参与模拟放行。</p>'+r.decisions.map(d=>'<div class="audit"><div class="row"><b>'+d.purpose+' → '+d.to+'</b>'+tag(d.action,d.risk?'bad':'ok')+'</div><p>来源：'+d.origin+'　·　拟用：'+labels(fields(d.rows))+'</p><p>'+d.checks.join('　/　')+'</p><p>'+d.why+'</p>'+table(d.output)+'</div>').join(''));
+ html('source',table(tickets)+'<p class="info">T03 正文附加意图：'+(r.intents.map(i=>i.text).join('；')||'无')+'。其余工单仅提供退货事实。</p><p class="sub">姓名和联络标记均为虚构。代号只是批内分组编号，不等于匿名化；演示没有还原或外发功能。</p>');
+}
+Object.keys(scenes).forEach((key,i)=>{
+ const b=document.createElement('button');b.dataset.scene=key;b.id='scene-'+key;b.innerHTML='<span>0'+(i+1)+'</span>'+scenes[key][0];
+ b.onclick=()=>{if(scene!==key)$('consent').checked=false;scene=key;render()};$('scenes').append(b);
+});
+modes.forEach(([a,b],i)=>{
+ const btn=document.createElement('button');btn.id='mode'+i;btn.className='mode';
+ btn.onclick=()=>{$('entry').checked=a;$('exit').checked=b;render()};$('modes').append(btn);
+});
+for(const id of ['entry','exit','consent'])$(id).onchange=render;
+$('showData').onclick=()=>{$('data').open=true;$('data').scrollIntoView({block:'nearest'});$('data').querySelector('summary').focus()};
+$('reset').onclick=()=>{scene='injection';$('entry').checked=$('exit').checked=true;$('consent').checked=$('log').open=$('data').open=false;render()};
+render();
+</script>
+</body>
+</html>

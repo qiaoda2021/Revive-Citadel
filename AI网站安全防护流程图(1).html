@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 网站安全自愈流程 · 白盒防护 Agent</title>
+<style>
+  :root{
+    --bg:#070b12;
+    --panel:rgba(16,25,40,.82);
+    --panel-2:rgba(12,20,33,.9);
+    --line:rgba(110,150,210,.16);
+    --line-strong:rgba(110,170,240,.34);
+    --text:#dce7f6;
+    --muted:#8194ad;
+    --dim:#5b6c84;
+    --cyan:#4cc9f0;
+    --green:#3ddc97;
+    --red:#ff5d6c;
+    --amber:#ffb454;
+    --violet:#a78bfa;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    line-height:1.7;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+    position:relative;
+    overflow-x:hidden;
+  }
+  /* 背景网格与光晕 */
+  body::before{
+    content:"";
+    position:fixed;inset:0;z-index:-2;
+    background-image:
+      linear-gradient(rgba(120,170,240,.045) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(120,170,240,.045) 1px,transparent 1px);
+    background-size:44px 44px;
+    mask-image:radial-gradient(ellipse 90% 70% at 50% 0%,#000 30%,transparent 85%);
+    -webkit-mask-image:radial-gradient(ellipse 90% 70% at 50% 0%,#000 30%,transparent 85%);
+  }
+  body::after{
+    content:"";
+    position:fixed;inset:0;z-index:-3;
+    background:
+      radial-gradient(600px 320px at 12% -5%,rgba(76,201,240,.16),transparent 70%),
+      radial-gradient(700px 380px at 88% 8%,rgba(167,139,250,.12),transparent 70%),
+      radial-gradient(600px 400px at 50% 105%,rgba(255,93,108,.08),transparent 70%);
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:56px 40px 72px}
+
+  /* 顶部 */
+  header{margin-bottom:46px}
+  .eyebrow{
+    display:inline-flex;align-items:center;gap:9px;
+    font-family:var(--mono);font-size:12px;letter-spacing:.18em;
+    color:var(--cyan);text-transform:uppercase;
+    border:1px solid rgba(76,201,240,.28);
+    background:rgba(76,201,240,.07);
+    padding:6px 13px;border-radius:999px;margin-bottom:22px;
+  }
+  .eyebrow .dot{width:7px;height:7px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan);animation:pulse 2.2s ease-in-out infinite}
+  h1{font-size:clamp(30px,4.2vw,46px);font-weight:800;letter-spacing:.01em;line-height:1.22;margin-bottom:16px}
+  h1 em{font-style:normal;background:linear-gradient(90deg,var(--cyan),var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{max-width:840px;color:var(--muted);font-size:15.5px}
+  .sub b{color:var(--text);font-weight:600}
+  .chips{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+  .chip{
+    display:inline-flex;align-items:center;gap:9px;
+    font-size:13px;padding:7px 14px;border-radius:10px;
+    border:1px solid var(--line);background:rgba(16,25,40,.7);color:var(--muted);
+  }
+  .chip .led{width:8px;height:8px;border-radius:50%}
+  .chip.alert .led{background:var(--red);box-shadow:0 0 10px var(--red);animation:pulse 1.4s ease-in-out infinite}
+  .chip.calm .led{background:var(--green);box-shadow:0 0 10px var(--green)}
+  .chip strong{color:var(--text);font-weight:600}
+
+  /* 区块标题 */
+  .sec-head{display:flex;align-items:baseline;gap:14px;margin:0 0 20px}
+  .sec-head .idx{font-family:var(--mono);font-size:12px;color:var(--cyan);letter-spacing:.14em}
+  .sec-head h2{font-size:21px;font-weight:700;letter-spacing:.01em}
+  .sec-head .hint{font-size:13px;color:var(--dim);margin-left:auto}
+  section{margin-bottom:52px}
+
+  /* 总览流程图 */
+  .overview{
+    display:grid;
+    grid-template-columns:repeat(8,minmax(0,1fr));
+    gap:26px 18px;
+    padding:24px 22px;
+    border:1px solid var(--line);
+    border-radius:18px;
+    background:linear-gradient(180deg,rgba(16,26,42,.72),rgba(10,17,29,.72));
+    position:relative;
+  }
+  .ov-node{
+    position:relative;
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:13px 12px 12px;
+    background:rgba(13,22,37,.9);
+    transition:border-color .25s,transform .25s,background .25s;
+    animation:rise .5s ease both;
+  }
+  .ov-node:hover{border-color:var(--line-strong);transform:translateY(-3px);background:rgba(18,30,50,.95)}
+  .ov-node:not(:last-child)::after{
+    content:"";
+    position:absolute;right:-19px;top:50%;
+    width:14px;height:14px;margin-top:-7px;
+    background:
+      linear-gradient(var(--line-strong),var(--line-strong)) center/14px 2px no-repeat;
+    border-radius:2px;
+    opacity:.9;
+  }
+  .ov-node:not(:last-child)::before{
+    content:"";
+    position:absolute;right:-19px;top:50%;margin-top:-5px;
+    width:8px;height:8px;
+    border-top:2px solid var(--line-strong);
+    border-right:2px solid var(--line-strong);
+    transform:rotate(45deg) translate(-1px,1px);
+  }
+  .ov-node .no{font-family:var(--mono);font-size:11px;color:var(--cyan);letter-spacing:.08em}
+  .ov-node .name{font-size:14px;font-weight:700;margin-top:5px;line-height:1.4}
+  .ov-node .desc{font-size:11.5px;color:var(--muted);margin-top:5px;line-height:1.55}
+  .ov-node.hot{border-color:rgba(255,180,84,.4);background:rgba(38,28,14,.7)}
+  .ov-node.hot .no{color:var(--amber)}
+  .ov-node.hot .name{color:#ffd9a3}
+  .ov-node.hot::after,.ov-node.hot::before{border-color:rgba(255,180,84,.55)}
+  .ov-node .badge{
+    position:absolute;top:-9px;right:8px;
+    font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;
+    color:#2a1c05;background:var(--amber);
+    padding:1px 6px;border-radius:5px;font-weight:700;
+    white-space:nowrap;
+  }
+
+  /* 分步详解 */
+  .stages{display:flex;flex-direction:column;gap:0}
+  .stage{display:grid;grid-template-columns:56px 1fr;gap:20px}
+  .rail{display:flex;flex-direction:column;align-items:center}
+  .rail .num{
+    width:46px;height:46px;flex:0 0 46px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-family:var(--mono);font-size:14px;font-weight:700;color:var(--cyan);
+    border:1px solid rgba(76,201,240,.36);
+    background:radial-gradient(circle at 30% 25%,rgba(76,201,240,.2),rgba(10,18,30,.95) 70%);
+    box-shadow:0 0 0 4px rgba(76,201,240,.05);
+  }
+  .rail .bar{flex:1;width:2px;margin:8px 0;background:linear-gradient(180deg,rgba(76,201,240,.4),rgba(76,201,240,.08));border-radius:2px}
+  .stage:last-child .rail .bar{display:none}
+  .card{
+    border:1px solid var(--line);border-radius:16px;
+    background:var(--panel-2);
+    padding:20px 24px 18px;
+    margin-bottom:26px;
+    transition:border-color .25s,box-shadow .25s;
+  }
+  .card:hover{border-color:var(--line-strong);box-shadow:0 12px 34px -18px rgba(76,201,240,.35)}
+  .card-top{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:8px}
+  .card h3{font-size:17px;font-weight:700}
+  .tag{
+    font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;
+    padding:2px 8px;border-radius:6px;border:1px solid var(--line);
+    color:var(--muted);background:rgba(255,255,255,.02);
+  }
+  .tag.cyan{color:var(--cyan);border-color:rgba(76,201,240,.32);background:rgba(76,201,240,.07)}
+  .tag.amber{color:var(--amber);border-color:rgba(255,180,84,.34);background:rgba(255,180,84,.07)}
+  .tag.green{color:var(--green);border-color:rgba(61,220,151,.32);background:rgba(61,220,151,.07)}
+  .tag.violet{color:var(--violet);border-color:rgba(167,139,250,.32);background:rgba(167,139,250,.07)}
+  .card p.lead{font-size:13.5px;color:var(--muted);margin-bottom:10px}
+  .card ul{list-style:none;display:grid;gap:6px;margin:2px 0 14px}
+  .card li{position:relative;padding-left:16px;font-size:13.5px;color:#c3d2e6}
+  .card li::before{content:"";position:absolute;left:2px;top:.72em;width:5px;height:5px;border-radius:1px;background:var(--cyan);opacity:.75;transform:rotate(45deg)}
+  .card li b{color:var(--text);font-weight:600}
+  .out{
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    padding-top:12px;border-top:1px dashed rgba(110,150,210,.18);
+    font-size:12.5px;color:var(--dim);
+  }
+  .out .k{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;color:var(--dim);margin-right:2px}
+  .out .v{
+    color:#bfe9f7;font-family:var(--mono);font-size:12px;
+    padding:2px 9px;border-radius:6px;border:1px solid rgba(76,201,240,.22);
+    background:rgba(76,201,240,.06);
+  }
+  .guard{
+    margin-top:10px;font-size:12.5px;color:#e2c28e;
+    display:flex;gap:8px;align-items:flex-start;
+  }
+  .guard .g-ico{
+    flex:0 0 auto;font-family:var(--mono);font-size:10px;letter-spacing:.08em;
+    color:var(--amber);border:1px solid rgba(255,180,84,.3);
+    border-radius:5px;padding:1px 6px;margin-top:3px;background:rgba(255,180,84,.06);
+  }
+  .card.hot{border-color:rgba(255,180,84,.34);background:linear-gradient(180deg,rgba(32,25,14,.75),rgba(14,20,32,.92))}
+  .card.hot .rail-num{color:var(--amber)}
+
+  /* 双模式 */
+  .modes{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  .mode{
+    border:1px solid var(--line);border-radius:16px;padding:22px 24px;
+    background:var(--panel);
+  }
+  .mode.emergency{border-color:rgba(255,93,108,.3);background:linear-gradient(180deg,rgba(40,16,22,.55),rgba(12,20,33,.9))}
+  .mode.normal{border-color:rgba(61,220,151,.26);background:linear-gradient(180deg,rgba(10,32,26,.5),rgba(12,20,33,.9))}
+  .mode h3{display:flex;align-items:center;gap:10px;font-size:16px;margin-bottom:6px}
+  .mode .led{width:9px;height:9px;border-radius:50%}
+  .mode.emergency .led{background:var(--red);box-shadow:0 0 12px var(--red);animation:pulse 1.4s ease-in-out infinite}
+  .mode.normal .led{background:var(--green);box-shadow:0 0 12px var(--green)}
+  .mode .when{font-size:12.5px;color:var(--dim);margin-bottom:12px}
+  .mode ul{list-style:none;display:grid;gap:7px}
+  .mode li{position:relative;padding-left:16px;font-size:13.5px;color:#c3d2e6}
+  .mode li::before{content:"";position:absolute;left:2px;top:.72em;width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.5}
+  .mode.emergency li::before{background:var(--red)}
+  .mode.normal li::before{background:var(--green)}
+  .mode li b{color:var(--text);font-weight:600}
+
+  /* 护栏 */
+  .guards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
+  .g-card{
+    border:1px solid var(--line);border-radius:13px;padding:16px 15px;
+    background:rgba(14,23,38,.8);
+  }
+  .g-card .g-title{font-size:13.5px;font-weight:700;margin-bottom:5px;display:flex;align-items:center;gap:7px}
+  .g-card .g-title::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--amber);box-shadow:0 0 8px rgba(255,180,84,.7)}
+  .g-card .g-desc{font-size:12px;color:var(--muted);line-height:1.65}
+
+  /* 底部说明 */
+  .footnote{
+    margin-top:8px;border:1px solid rgba(255,180,84,.26);border-left:3px solid var(--amber);
+    border-radius:12px;padding:16px 20px;
+    background:rgba(40,29,14,.42);
+    font-size:13px;color:#d9c6a4;
+  }
+  .footnote b{color:#ffd9a3}
+  footer{margin-top:36px;padding-top:18px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;font-size:12px;color:var(--dim);font-family:var(--mono);letter-spacing:.04em}
+
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.86)}}
+  @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+  .ov-node:nth-child(1){animation-delay:.02s}.ov-node:nth-child(2){animation-delay:.06s}
+  .ov-node:nth-child(3){animation-delay:.1s}.ov-node:nth-child(4){animation-delay:.14s}
+  .ov-node:nth-child(5){animation-delay:.18s}.ov-node:nth-child(6){animation-delay:.22s}
+  .ov-node:nth-child(7){animation-delay:.26s}.ov-node:nth-child(8){animation-delay:.3s}
+
+  @media (max-width:1040px){
+    .overview{grid-template-columns:repeat(4,minmax(0,1fr));gap:20px 16px}
+    .ov-node:nth-child(4)::before,.ov-node:nth-child(4)::after{display:none}
+    .guards{grid-template-columns:repeat(3,minmax(0,1fr))}
+  }
+  @media (max-width:760px){
+    .wrap{padding:36px 20px 56px}
+    .overview{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .ov-node::before,.ov-node::after{display:none!important}
+    .modes{grid-template-columns:1fr}
+    .guards{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .stage{grid-template-columns:40px 1fr;gap:12px}
+    .rail .num{width:36px;height:36px;flex-basis:36px;font-size:12px}
+    .card{padding:16px 16px 14px}
+    .sec-head .hint{display:none}
+  }
+  @media print{
+    body{background:#fff;color:#111}
+    body::before,body::after{display:none}
+    .card,.ov-node,.mode,.g-card,.overview{background:#fff;border-color:#ccc}
+    .card li,.mode li{color:#222}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow"><span class="dot"></span>White-Box Security Agent · v0.1 概念稿</div>
+    <h1>AI 网站<em>安全自愈</em>流程</h1>
+    <p class="sub">
+      定位：<b>给团队 / 企业用的白盒渗透测试与自动防护工具</b>。AI 生成的网站往往默认没有任何安全防护——
+      这套工具通过 <b>SSH 接入</b>目标服务器，先摸清站点结构与模块职责，再补上监控面板与临时防火墙，
+      用日志 + 扫描找出全部漏洞，由 AI 改代码、跑校验、<b>直接替换线上站点</b>，并持续守护。
+    </p>
+    <div class="chips">
+      <span class="chip alert"><span class="led"></span><strong>应急模式</strong>：站点正在被攻击时使用</span>
+      <span class="chip calm"><span class="led"></span><strong>巡检模式</strong>：没有攻击时也能用</span>
+    </div>
+  </header>
+
+  <!-- 总览流程图 -->
+  <section>
+    <div class="sec-head">
+      <span class="idx">FLOW / 00</span>
+      <h2>全流程总览</h2>
+      <span class="hint">一条主线：接入 → 看懂 → 加固 → 找洞 → 修复 → 校验 → 替换 → 守护</span>
+    </div>
+    <div class="overview">
+      <div class="ov-node">
+        <div class="no">01</div>
+        <div class="name">SSH 接入</div>
+        <div class="desc">授权登录，只读采集系统与部署基线</div>
+      </div>
+      <div class="ov-node">
+        <div class="no">02</div>
+        <div class="name">资产测绘</div>
+        <div class="desc">AI 摸清功能、模块、接口与攻击面</div>
+      </div>
+      <div class="ov-node">
+        <div class="no">03</div>
+        <div class="name">应急部署</div>
+        <div class="desc">管理面板 + 临时防火墙 + 蜜罐，先封 IP</div>
+      </div>
+      <div class="ov-node">
+        <div class="no">04</div>
+        <div class="name">漏洞发现</div>
+        <div class="desc">日志分析 + 主动扫描，交叉验证分级</div>
+      </div>
+      <div class="ov-node">
+        <div class="no">05</div>
+        <div class="name">AI 修复</div>
+        <div class="desc">局部补丁或全局重构，生成 diff</div>
+      </div>
+      <div class="ov-node">
+        <div class="no">06</div>
+        <div class="name">沙箱校验</div>
+        <div class="desc">回归测试 + 漏洞复测，不通过就退回</div>
+      </div>
+      <div class="ov-node hot">
+        <span class="badge">秒级中断</span>
+        <div class="no">07</div>
+        <div class="name">原子替换</div>
+        <div class="desc">替换原站代码，几秒无响应，失败自动回滚</div>
+      </div>
+      <div class="ov-node">
+        <div class="no">08</div>
+        <div class="name">持续守护</div>
+        <div class="desc">面板常驻、规则调优、日常巡检</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 分步详解 -->
+  <section>
+    <div class="sec-head">
+      <span class="idx">STAGES / 01–08</span>
+      <h2>分步详解</h2>
+      <span class="hint">每一步都说明做什么、产出什么、护栏是什么</span>
+    </div>
+    <div class="stages">
+
+      <div class="stage">
+        <div class="rail"><div class="num">01</div><div class="bar"></div></div>
+        <div class="card">
+          <div class="card-top">
+            <h3>SSH 接入 · 建立可信通道</h3>
+            <span class="tag cyan">接入层</span>
+            <span class="tag">只读优先</span>
+          </div>
+          <p class="lead">工具的第一步是拿到服务器的“查看权”，先不碰任何线上文件。</p>
+          <ul>
+            <li>凭据仅存内存或加密存储，<b>用完即焚</b>；全程操作留审计日志</li>
+            <li>采集系统信息：CPU / 内存 / 磁盘 / 连接数、进程、监听端口、Web 服务与反向代理配置</li>
+            <li>定位部署目录、启动方式、运行时版本、环境变量与依赖清单</li>
+            <li>生成<b>资产基线快照</b>：文件哈希、配置、依赖版本，后续所有改动都以此为对照</li>
+          </ul>
+          <div class="out">
+            <span class="k">产出</span>
+            <span class="v">资产基线快照</span>
+            <span class="v">部署拓扑</span>
+            <span class="v">审计日志</span>
+          </div>
+          <div class="guard"><span class="g-ico">GUARD</span><span>只读阶段不改任何文件；写入类操作全部先备份、后执行，并保留一键回滚点。</span></div>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="rail"><div class="num">02</div><div class="bar"></div></div>
+        <div class="card">
+          <div class="card-top">
+            <h3>资产测绘 · AI 摸清网站功能与模块</h3>
+            <span class="tag cyan">理解层</span>
+            <span class="tag">攻击面梳理</span>
+          </div>
+          <p class="lead">先看懂这个网站是干什么的、有哪些模块、哪些地方最值钱。</p>
+          <ul>
+            <li>识别技术栈：语言、框架、数据库、缓存、CDN / 反代、第三方 SDK</li>
+            <li>爬取并梳理<b>路由与接口</b>：前台页面、API、登录注册、上传点、支付回调、管理后台</li>
+            <li>理解<b>模块职责与数据流</b>：哪些模块对外暴露、哪些直接读写数据库、哪些处理用户输入</li>
+            <li>标记高价值目标：登录、上传、支付、管理后台、导出与查询接口</li>
+            <li>输出站点地图与模块清单，作为后续扫描与修复的“作战地图”</li>
+          </ul>
+          <div class="out">
+            <span class="k">产出</span>
+            <span class="v">站点地图</span>
+            <span class="v">模块职责清单</span>
+            <span class="v">攻击面清单</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="rail"><div class="num">03</div><div class="bar"></div></div>
+        <div class="card">
+          <div class="card-top">
+            <h3>应急部署 · 管理面板 + 临时防火墙</h3>
+            <span class="tag amber">应急层</span>
+            <span class="tag">先止血</span>
+            <span class="tag">蜜罐</span>
+          </div>
+          <p class="lead">不等漏洞找完，先让站点“穿上防弹衣”，把正在打的攻击挡在门外。</p>
+          <ul>
+            <li><b>管理面板</b>：实时显示服务器负载（CPU / 内存 / 带宽 / 连接数）、攻击 IP 列表、请求分布、蜜罐命中、告警</li>
+            <li><b>IP 封禁</b>（第一优先级）：按攻击频率、恶意路径、蜜罐命中自动拉黑，也支持手动封禁与解封</li>
+            <li><b>临时防火墙</b>：限流、恶意 UA / 路径规则、高频登录与上传保护、敏感路径访问控制</li>
+            <li><b>蜜罐</b>：低 / 高交互诱饵，命中即封禁并记入黑名单，同时喂给日志分析</li>
+            <li>所有规则以“旁挂配置”方式生效，<b>不改动原站业务代码</b>，可整组一键回滚</li>
+          </ul>
+          <div class="out">
+            <span class="k">产出</span>
+            <span class="v">实时防护面板</span>
+            <span class="v">IP 封禁名单</span>
+            <span class="v">临时规则集</span>
+            <span class="v">蜜罐诱饵</span>
+          </div>
+          <div class="guard"><span class="g-ico">GUARD</span><span>封禁与规则生效前先做误封评估；批量封禁、重启服务等高危动作需人工确认。</span></div>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="rail"><div class="num">04</div><div class="bar"></div></div>
+        <div class="card">
+          <div class="card-top">
+            <h3>漏洞发现 · 日志 + 主动扫描</h3>
+            <span class="tag cyan">发现层</span>
+            <span class="tag">交叉验证</span>
+          </div>
+          <p class="lead">一边看“已经被怎么打过”，一边主动找“还能怎么打”，两路结果互相印证。</p>
+          <ul>
+            <li><b>日志侧</b>：访问日志、错误日志、防火墙 / 蜜罐日志 → 还原攻击手法、定位被利用的接口</li>
+            <li><b>扫描侧</b>：源码审计（SAST）、动态扫描（DAST）、依赖组件 CVE、配置与权限检查、密钥泄露排查</li>
+            <li>两路结果<b>交叉验证</b>，去重后按严重 / 高 / 中 / 低分级，只保留可复现的漏洞</li>
+            <li>每条漏洞附带：位置、证据（请求 / 日志片段）、影响、修复建议</li>
+          </ul>
+          <div class="out">
+            <span class="k">产出</span>
+            <span class="v">漏洞清单</span>
+            <span class="v">复现证据</span>
+            <span class="v">修复建议</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="rail"><div class="num">05</div><div class="bar"></div></div>
+        <div class="card">
+          <div class="card-top">
+            <h3>AI 修复 · 局部补丁或全局重构</h3>
+            <span class="tag violet">修复层</span>
+            <span class="tag">生成 diff</span>
+          </div>
+          <p class="lead">根据漏洞清单决定改多少：小问题动局部，系统性问题改全局。</p>
+          <ul>
+            <li><b>局部修复</b>：单点补丁，如补参数校验、修越权判断、改上传白名单</li>
+            <li><b>全局重构</b>：批量替换不安全模式，如统一鉴权中间件、统一 SQL 参数化、统一输出转义</li>
+            <li>改动前自动备份原文件，生成可读的 <b>diff</b> 与变更说明</li>
+            <li>遵循原项目代码规范与接口约定，不破坏现有功能</li>
+          </ul>
+          <div class="out">
+            <span class="k">产出</span>
+            <span class="v">补丁分支</span>
+            <span class="v">代码 diff</span>
+            <span class="v">变更说明</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="rail"><div class="num">06</div><div class="bar"></div></div>
+        <div class="card">
+          <div class="card-top">
+            <h3>沙箱校验 · 先验证，再上线</h3>
+            <span class="tag cyan">校验层</span>
+            <span class="tag">回归 + 复测</span>
+          </div>
+          <p class="lead">所有改动先在沙箱 / 预发环境跑一遍，线上代码此时纹丝不动。</p>
+          <ul>
+            <li>跑单元测试、回归测试、接口冒烟，确认原有功能没被改坏</li>
+            <li>用第 04 步的漏洞复现脚本<b>逐条复测</b>，确认已修复</li>
+            <li>校验不通过 → 退回 AI 重新修复，循环直到通过，绝不带病上线</li>
+          </ul>
+          <div class="out">
+            <span class="k">产出</span>
+            <span class="v">测试报告</span>
+            <span class="v">漏洞复测结果</span>
+            <span class="v">上线准入结论</span>
+          </div>
+          <div class="guard"><span class="g-ico">GUARD</span><span>校验是硬闸门：任何一项不通过都不会进入替换环节。</span></div>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="rail"><div class="num">07</div><div class="bar"></div></div>
+        <div class="card hot">
+          <div class="card-top">
+            <h3>原子替换 · 直接替换原站代码</h3>
+            <span class="tag amber">上线层</span>
+            <span class="tag amber">几秒无响应</span>
+            <span class="tag amber">自动回滚</span>
+          </div>
+          <p class="lead">校验通过后，把新代码原子切换上线，替换过程会有几秒无响应，这是整条链路里唯一影响用户的窗口。</p>
+          <ul>
+            <li>保留旧版本目录，新版本就位后用<b>软链接 / 蓝绿切换</b>一次指向，把中断压到秒级</li>
+            <li>切换后立刻做健康检查：进程存活、首页与关键接口、错误率与延迟</li>
+            <li>健康检查失败 → <b>自动回滚</b>到旧版本，恢复服务</li>
+            <li>切换成功后持续观察一段时间，确认无异常再收尾</li>
+          </ul>
+          <div class="out">
+            <span class="k">产出</span>
+            <span class="v">新版本上线</span>
+            <span class="v">回滚点</span>
+            <span class="v">切换与健康报告</span>
+          </div>
+          <div class="guard"><span class="g-ico">GUARD</span><span>切换前自动打快照；切换命令失败立即回滚；高危时段可配置为“人工确认后再切换”。</span></div>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="rail"><div class="num">08</div><div class="bar"></div></div>
+        <div class="card">
+          <div class="card-top">
+            <h3>持续守护 · 平时也能用</h3>
+            <span class="tag green">常态层</span>
+            <span class="tag">巡检</span>
+            <span class="tag">规则调优</span>
+          </div>
+          <p class="lead">攻击结束后工具不退场：面板保留、规则继续生效、定期复查，把安全变成日常。</p>
+          <ul>
+            <li>定期巡检：对比基线、复查依赖 CVE、检查配置加固项与密钥</li>
+            <li>面板长期保留：负载、攻击 IP、蜜罐命中持续可见</li>
+            <li>用历史攻击日志回放，持续调优防火墙与蜜罐规则</li>
+            <li>每次变更都留档：改了什么、为什么改、怎么回滚</li>
+          </ul>
+          <div class="out">
+            <span class="k">产出</span>
+            <span class="v">巡检报告</span>
+            <span class="v">规则优化记录</span>
+            <span class="v">安全档案</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- 双模式 -->
+  <section>
+    <div class="sec-head">
+      <span class="idx">MODES / A–B</span>
+      <h2>两种使用模式</h2>
+      <span class="hint">同一套能力，按“是否正在被攻击”切换节奏</span>
+    </div>
+    <div class="modes">
+      <div class="mode emergency">
+        <h3><span class="led"></span>应急模式 · 正在被攻击</h3>
+        <div class="when">触发：告警、异常流量、客户反馈被黑、发现可疑 IP</div>
+        <ul>
+          <li><b>先止血</b>：立刻部署面板 + 临时防火墙，封禁攻击 IP、启用限流</li>
+          <li><b>再定位</b>：日志分析锁定被利用的漏洞与入口</li>
+          <li><b>后根治</b>：扫描补全漏洞清单 → AI 修复 → 校验 → 原子替换</li>
+          <li>全程备份与回滚点就绪，必要时先回滚再修</li>
+        </ul>
+      </div>
+      <div class="mode normal">
+        <h3><span class="led"></span>巡检模式 · 没有攻击时</h3>
+        <div class="when">触发：定时任务、版本发布前、新站上线后、例行安全检查</div>
+        <ul>
+          <li><b>主动体检</b>：资产测绘 + 全量扫描，提前发现并修掉漏洞</li>
+          <li><b>基线加固</b>：补齐防火墙策略、部署蜜罐、检查配置与依赖</li>
+          <li><b>发布前验收</b>：AI 修复 + 沙箱校验 + 低峰期替换上线</li>
+          <li><b>持续监控</b>：面板常驻，异常时无缝切到应急模式</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 安全护栏 -->
+  <section>
+    <div class="sec-head">
+      <span class="idx">GUARDRAILS</span>
+      <h2>贯穿全程的安全护栏</h2>
+      <span class="hint">让“AI 直接改线上”这件事可控、可回退、可审计</span>
+    </div>
+    <div class="guards">
+      <div class="g-card">
+        <div class="g-title">备份与回滚</div>
+        <div class="g-desc">改前自动备份，旧版本保留，任何一步都能一键回滚到基线。</div>
+      </div>
+      <div class="g-card">
+        <div class="g-title">最小权限</div>
+        <div class="g-desc">先只读、后写入；按需申请权限，凭据不落盘、用完即焚。</div>
+      </div>
+      <div class="g-card">
+        <div class="g-title">沙箱校验</div>
+        <div class="g-desc">测试与漏洞复测全过才允许上线，不通过就退回重修。</div>
+      </div>
+      <div class="g-card">
+        <div class="g-title">人工确认闸门</div>
+        <div class="g-desc">批量封禁、服务重启、代码替换等高危动作可设为人工确认。</div>
+      </div>
+      <div class="g-card">
+        <div class="g-title">全程审计</div>
+        <div class="g-desc">每个动作、每条规则、每次改动都有记录，谁改的、为什么改一目了然。</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="footnote">
+    <b>关于“替换过程有几秒无响应”：</b>这是全流程唯一会触达用户的环节。设计上通过保留旧版本 + 软链接 / 蓝绿切换把中断压到秒级；
+    切换后立即健康检查，失败自动回滚。校验环节（第 06 步）已经把问题挡在线上之外，替换只是最后一步“翻开关”。
+    <br><br>
+    <b>适用边界：</b>仅用于团队 / 企业自有或已获授权的资产；定位是白盒渗透测试与自动防护工具，不做未授权攻击。
+  </div>
+
+  <footer>
+    <span>AI WEBSITE SECURITY AGENT · WHITE-BOX</span>
+    <span>SSH → 测绘 → 面板/防火墙 → 扫描 → 修复 → 校验 → 替换 → 守护</span>
+  </footer>
+
+</div>
+</body>
+</html>

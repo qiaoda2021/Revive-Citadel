@@ -1,0 +1,90 @@
+﻿Revive 项目资料与演示核验记录
+日期：2026-12-19T23:05:37+08:00
+
+适用范围：只验证本次新增的中文讨论稿和交互示意，不是商店实测结果，也不能证明旧版英文稿所写的历史测试。
+原文件未改动。新增文件均在“成果”目录。若不保留本轮成果，仅移走本次新增文件即可，不需恢复原件。
+
+一、浏览器交互检查（Playwright 离线运行，退出码 0）
+Revive_复业决策演示.html  SHA256 B77235331FB2FFCD53EC91B001B3F72ED837817AE2924C248534E8188EA5150E
+环境：Microsoft Edge 159.0.4402.55，模拟浏览器视口，非六台物理设备。
+主流程：尚未对账 → 检查范围不足 → 只通过结算测试 → 第一版对账通过 → 第一版对账失效 → 第二版对账通过 → 店主批准。
+断言：实付 1 件的模拟故事中，待发数由 3 改为 1，库存由 8 修正为 9。新增退货任务后旧证据失效，审批前不允许发货。切换到来源未知时，结算和发货均暂停；返回主情景保留原步骤。
+在各尺寸检查 7 个主状态、7 次切换对照情景、决策记录条数、上一步、重置及文档横向溢出。
+
+360 × 800  主状态 7/7  对照 7/7  通过
+390 × 844  主状态 7/7  对照 7/7  通过
+768 × 1024  主状态 7/7  对照 7/7  通过
+1024 × 768  主状态 7/7  对照 7/7  通过
+1366 × 768  主状态 7/7  对照 7/7  通过
+1440 × 900  主状态 7/7  对照 7/7  通过
+
+二、文档复核
+Revive_项目详解与初选改进建议.docx  SHA256 EB454A72577B4982FA05299322298023ABFD7B90C06FA0AF29320820B0DF4879
+源 DOCX 按空白计数：12 栏 372 词，10 部分 1,669 词。包括团队占位内容，不代替平台计数。
+报告已用 python-docx 重开，核验表格与链接，使用随附文档渲染器预览 10 页。不同阅读器的分页可能略有区别。
+报告是中文研讨材料。文中客户、价格、收入、实验设计与目标并非商业或性能实绩。
+
+三、原始材料 SHA256（已与整理前逐一比对）
+2026-2027 Conrad Challenge China Student Guide(1).pdf  E4D3C3F506F9AD16DB6D20C3D7253B833ACCC250857E222546995C25801D1FE4
+微信图片_20261208194553_20_1381.png  D173960694E16EF49C92CBD19CA1BF26E5F3E4EB47C5B21F05B33B16457A93F2
+微信图片_20261217071606_25_1381.jpg  881B06969448C9D788AAFB56CFC9C89B61D3BFF8012180B597F3D219126B6AA6
+微信图片_20261217071607_26_1381.jpg  CC290E9972D9756DC472E35660429D3B3EF39D99479F46D33689D05796CABA1B
+AI网站安全防护流程图(1).html  27DFDFDB7B83AB1C0173E490B2E7BC38EE642E8BB95D85719194353E476A356A
+Revive-01-Lean-Canvas.docx  FB88B8DD550D0403C92DC01936EDE6D50EAB65E2D2CB70F81EEF524EF019EC44
+Revive-02-Innovation-Brief.docx  8AAF3F01B0F1DACCF1274E3481185531CAAE3BE690D9B1D16362735C7922BC0D
+Revive-03-References(1).docx  1700CB275B9BA2FC04E57F2618455D202FE802737BDAE4B549DD3CC86F5263C9
+
+四、本次浏览器测试原始结果（时间为 UTC，路径仅指本地文件）
+{
+  "time": "2026-12-19T15:05:37.525Z",
+  "src": "D:\\下载\\康莱德\\成果\\Revive_复业决策演示.html",
+  "hash": "b77235331fb2ffcd53ec91b001b3f72ed837817ae2924c248534e8188ea5150e",
+  "engine": "Microsoft Edge 159.0.4402.55",
+  "offline": true,
+  "reports": [
+    {
+      "width": 360,
+      "height": 800,
+      "mainFrames": 7,
+      "unknownBranches": 7,
+      "historyAndReset": true
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "mainFrames": 7,
+      "unknownBranches": 7,
+      "historyAndReset": true
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "mainFrames": 7,
+      "unknownBranches": 7,
+      "historyAndReset": true
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "mainFrames": 7,
+      "unknownBranches": 7,
+      "historyAndReset": true
+    },
+    {
+      "width": 1366,
+      "height": 768,
+      "mainFrames": 7,
+      "unknownBranches": 7,
+      "historyAndReset": true
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "mainFrames": 7,
+      "unknownBranches": 7,
+      "historyAndReset": true
+    }
+  ],
+  "errors": [],
+  "urls": []
+}

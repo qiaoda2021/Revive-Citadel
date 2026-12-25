@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Revive 复业决策演示</title>
+<style>
+:root {
+  --paper:#f4f5ef; --ink:#142f2d; --secondary:#536965; --line:#d9e1d9;
+  --green:#096851; --mint:#e3f4eb; --rust:#a43b21; --peach:#ffede5;
+  --amber:#875713; --cream:#fcf2d3; --dark:#103d39; --lime:#e0f68b;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 "Microsoft YaHei UI","PingFang SC","Noto Sans CJK SC",sans-serif;-webkit-font-smoothing:antialiased}
+button,input,summary,label{cursor:pointer}
+button{color:inherit;background:none;border:0;font:inherit;padding:0}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #3593cb;outline-offset:4px}
+button:disabled{cursor:default;opacity:.42}
+p,h1,h2,ol{margin:0}
+svg{display:block;flex-shrink:0}
+.wrap{max-width:1160px;width:calc(100% - 64px);margin:auto}
+header,.between,.brand,.links,.reset,.kicker,.action,.stat,.receipt,.row-name,.scenario,footer,.cap{display:flex;align-items:center}
+header,.between,footer{justify-content:space-between}
+header{min-height:84px;gap:15px}
+.brand{gap:9px}
+.brand strong{font:750 27px/1 Arial,sans-serif;letter-spacing:-1.2px}
+.brand .app{margin-left:6px;padding-left:15px;border-left:1px solid #c6d2cb;line-height:1.2;font-weight:600;color:#3b5551}
+.links{gap:22px;color:var(--secondary);font-size:13px}
+.reset{gap:6px;color:var(--green);font-weight:700}
+.reset:hover{color:#003c34;text-decoration:underline}
+.hero{background:var(--dark);border-radius:20px;padding:27px 30px 28px;color:#fff;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:18px}
+.kicker{gap:10px;color:#b7d6ce;font-size:13px;letter-spacing:.04em}
+#pos{color:var(--lime);font:600 14px/1.4 Consolas,monospace}
+#track{display:flex;gap:4px;margin-left:4px}
+#track i{height:4px;width:20px;border-radius:4px;background:#4c726a}
+#track i.done{background:var(--lime)}
+h1{font-size:clamp(22px,2.5vw,31px);letter-spacing:.01em;line-height:1.37;margin:11px 0 7px}
+.hero p{max-width:740px;color:#d9ebe6;line-height:1.72}
+.actions{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:12px}
+.action{justify-content:center;gap:15px;font-size:15px;font-weight:700;background:var(--lime);color:#143b29;min-height:48px;padding:12px 19px;border-radius:10px;box-shadow:0 1px 4px #0c2c292f}
+.action:hover{background:#f0ffb8}
+.action:active{transform:translateY(1px)}
+.previous{font-size:13px;display:flex;gap:6px;align-items:center;color:#e1eee8;min-height:25px}
+.previous:not(:disabled):hover{text-decoration:underline}
+.grid{display:grid;grid-template-columns:minmax(0,1.52fr) minmax(0,1fr);gap:18px;margin-top:18px}
+.panel{background:white;border:1px solid var(--line);border-radius:17px;padding:22px 24px;display:flex;flex-direction:column;min-width:0}
+h2{font-size:18px;line-height:1.4;letter-spacing:.02em}
+.meta{font-size:13px;color:var(--secondary)}
+.mono{font-family:Consolas,"Courier New",monospace;letter-spacing:.02em}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);padding:17px 0 16px}
+.metric{border-left:1px solid var(--line);padding-left:20px;line-height:1.4}
+.metric:first-child{border:0;padding:0}
+.metric span{font-size:13px;color:var(--secondary)}
+.metric strong{display:block;font:700 31px/1.15 Arial,sans-serif;margin:4px 0}
+.metric strong:after{content:' 件';font:normal 13px/1.2 "Microsoft YaHei UI",sans-serif}
+.metric small{display:block;font-size:12px;color:var(--secondary)}
+.bad{--fg:var(--rust);--bg:var(--peach)}
+.ok{--fg:var(--green);--bg:var(--mint)}
+.wait{--fg:var(--amber);--bg:var(--cream)}
+.mute{--fg:var(--secondary);--bg:#f1f4ef}
+.metric strong{color:var(--fg,var(--ink))}
+.map{background:#f6f8f5;border-radius:12px;padding:13px 15px 15px;margin:auto 0 0}
+.map .between{gap:12px;margin-bottom:13px}
+.map .between strong{font-size:14px}
+.diagram{display:grid;position:relative;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:60px 44px 60px;align-items:stretch;justify-items:center}
+.node{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.4;text-align:center;width:86%;background:#fff;font-size:14px;border:1px solid #c9d6cd;box-shadow:0 2px 4px #263f3510;border-radius:10px}
+.node small{font-size:12px;margin-top:3px;color:var(--fg)}
+.node.core{color:var(--fg);background:var(--bg);border-color:transparent}
+.node.ghost{background:transparent;border-style:dashed;color:#61756d;box-shadow:none}
+.node.new{border-color:#bc674c;background:#fff7f3}
+.node.split{background:#ebf6ee;border-color:transparent}
+.lower{grid-row:3}
+.connect{position:absolute;left:0;top:60px;width:100%;height:44px;overflow:visible}
+.connect path{stroke-width:1.65;stroke:#76948a;vector-effect:non-scaling-stroke;fill:none}
+.connect path.ext{stroke:#b14824;stroke-width:2}
+.tip{position:absolute;width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:6px solid #76948a;top:98px;z-index:2}
+.tip.a{left:calc(44% - 4px)}
+.tip.b{left:calc(50% - 4px)}
+.tip.c{left:calc(56% - 4px)}
+.tip.c.ext{border-top-color:#b14824}
+.arrow{position:absolute;width:4.8%;height:2px;top:133px;background:#76948a;left:64.25%}
+.arrow:after{content:'';position:absolute;right:-1px;top:-3px;border-left:6px solid #76948a;border-top:4px solid transparent;border-bottom:4px solid transparent}
+.receipt{margin-top:14px;gap:10px;align-items:flex-start;font-size:13px;line-height:1.55;color:var(--fg)}
+.receipt svg{margin-top:2px}
+.receipt b{margin-right:5px}
+.decision .between:first-child{margin:0 0 4px}
+.row{padding:15px 0;border-bottom:1px solid #e5eae3}
+.row:last-of-type{border-bottom:0}
+.row-name{gap:9px;font-weight:700;font-size:15px}
+.row-name svg{color:#4b6761}
+.row p{font-size:14px;line-height:1.6;color:var(--secondary);margin:5px 0 0 29px}
+.stat{gap:6px;border-radius:6px;font-size:13px;padding:4px 9px;color:var(--fg);background:var(--bg);font-weight:700}
+.stat:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.scenario{background:#f6f8f5;min-height:72px;align-items:center;justify-content:space-between;padding:12px 14px;gap:15px;border-radius:10px;margin-top:auto;font-size:14px}
+.scenario small{font-size:12px;margin-top:3px;display:block;color:var(--secondary)}
+.scenario.on{background:var(--peach);color:var(--rust)}
+.scenario input{appearance:none;-webkit-appearance:none;position:relative;width:42px;height:24px;background:#778c84;flex:none;margin:0;border-radius:18px;border:1px solid transparent}
+.scenario input:before{content:"";width:18px;height:18px;background:white;position:absolute;left:2px;top:2px;border-radius:50%}
+.scenario input:checked{background:var(--rust)}
+.scenario input:checked:before{left:20px}
+details{padding:14px 20px;background:#f9faf6;border:1px solid var(--line);border-radius:12px;margin:17px 0 0}
+summary{font-size:14px;color:var(--green);font-weight:700}
+summary .meta{margin-left:14px;font-weight:400}
+ol{padding:12px 0 0 28px;color:var(--secondary);font-size:14px}
+li{padding:4px 0}
+li:last-child{color:var(--ink);font-weight:700}
+footer{gap:10px;align-items:flex-start;color:var(--secondary);font-size:12px;padding:16px 0 26px}
+footer span{flex-shrink:0}
+[hidden]{display:none!important}
+@media(max-width:1000px){
+  .wrap{width:calc(100% - 36px)}
+  .panel{padding:18px}
+  .grid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px}
+  .hero{padding:22px;gap:17px}
+  .map{padding:12px 8px}
+  .metric{padding-left:14px}
+  .node{font-size:13px}
+}
+@media(max-width:820px){
+  .wrap{max-width:660px}
+  header{min-height:72px}
+  .grid{grid-template-columns:1fr}
+  .decision{grid-row:1}
+  .scenario{margin-top:12px}
+  .hero{grid-template-columns:1fr;gap:14px}
+  .actions{flex-direction:row;align-items:center;justify-content:space-between}
+  .links{gap:12px}
+  .brand .app{display:none}
+  .row{padding:12px 0}
+}
+@media(max-width:520px){
+  .wrap{width:calc(100% - 24px)}
+  header,.links{gap:7px}
+  header{min-height:62px}
+  .brand{gap:5px}
+  .brand svg{width:26px}
+  .brand strong{font-size:22px}
+  .links{font-size:12px}
+  .links .extra{display:none}
+  .reset{gap:3px}
+  .reset svg{width:14px}
+  .hero,.panel{padding:16px;border-radius:14px}
+  .hero p{font-size:14px}
+  .action{padding:10px 13px;gap:6px;font-size:14px;min-height:44px}
+  .kicker{font-size:12px}
+  #track i{width:12px}
+  .grid{margin-top:12px;gap:12px}
+  .map{margin-left:-7px;margin-right:-7px;padding:12px 4px}
+  .map .between{margin-left:6px;margin-right:6px}
+  .map .meta,.metric small{font-size:11px}
+  .metric strong{font-size:26px}
+  .metric{padding-left:9px}
+  .node{font-size:12px;border-radius:8px}
+  .node small{font-size:11px}
+  .row p{font-size:13px}
+  .receipt{gap:6px}
+  summary .meta{display:block;margin:5px 0 0}
+  footer{display:block}
+  footer span{display:block;margin-top:4px}
+}
+@media(max-width:360px){
+  .hero,.panel{padding:13px}
+  .links{gap:5px}
+  .node small{font-size:10px}
+  .scenario{padding:10px}
+  .previous{gap:1px}
+  .action{gap:4px;padding:10px}
+  .node{font-size:11px}
+}
+@media(forced-colors:active){.scenario input{appearance:auto}.scenario input:before{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand">
+    <svg aria-hidden="true" viewBox="0 0 36 36" width="34" height="34">
+      <rect width="36" height="36" rx="10" fill="#103d39"/>
+      <path d="M11 11a10 10 0 1 1 -2 12M7.3 6v8h8" fill="none" stroke="#e0f68b" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+      <path d="m14 19 3 3 6-7" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <strong>Revive</strong><span class="app">复业决策演示</span>
+  </div>
+  <div class="links">
+    <span><span class="extra">离线故事板，</span>合成数据，非实测</span>
+    <button class="reset" id="reset" type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4v6h6M3.6 10a8.5 8.5 0 1 1 1 7"/></svg>重新开始</button>
+  </div>
+</header>
+<main>
+  <section class="hero" aria-labelledby="title">
+    <div aria-live="polite" aria-atomic="true">
+      <div class="kicker"><span id="pos"></span><span id="phase"></span><span id="track" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+      <h1 id="title">顾客只付了 1 件，仓库却准备发 3 件。</h1>
+      <p id="intro">请开启浏览器的 JavaScript 来体验离线演示。此文件不会连接真实店铺。</p>
+    </div>
+    <div class="actions">
+      <button class="action" id="next" type="button"><span id="actionText">开始推演</span><svg width="19" height="19" aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2"><path d="M3 12h17M13 5l7 7-7 7"/></svg></button>
+      <button id="prev" type="button" class="previous" disabled><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" fill="none" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg>上一步</button>
+    </div>
+  </section>
+  <div class="grid">
+    <section class="panel" aria-labelledby="orderTitle">
+      <div class="between"><h2 id="orderTitle">订单与库存</h2><span class="meta mono">#RV-0248</span></div>
+      <div class="metrics">
+        <div class="metric"><span>已付款</span><strong>1</strong><small>以支付记录为准</small></div>
+        <div class="metric"><span>待发货</span><strong id="qty">3</strong><small id="qtyNote">多出 2 件</small></div>
+        <div class="metric"><span>剩余库存</span><strong id="stock">8</strong><small id="stockNote">初始 10，应余 9</small></div>
+      </div>
+      <div class="map">
+        <div class="between"><strong>库存依赖图</strong><span id="version" class="meta"></span></div>
+        <div class="diagram">
+          <div class="node" id="checkoutNode"><b>结算服务</b><small id="checkoutLabel"></small></div>
+          <div class="node" id="syncNode"><b>库存同步</b><small id="syncLabel"></small></div>
+          <div class="node" id="returnsNode"><b id="returnsName"></b><small id="returnsLabel"></small></div>
+          <svg aria-hidden="true" class="connect" viewBox="0 0 600 44" preserveAspectRatio="none">
+            <path d="M100 0V11Q100 21 110 21H254Q264 21 264 31V42M300 0V42"/>
+            <path id="extraLine" d="M500 0V11Q500 21 490 21H346Q336 21 336 31V42"/>
+          </svg>
+          <i class="tip a" aria-hidden="true"></i><i class="tip b" aria-hidden="true"></i><i class="tip c" id="extraTip" aria-hidden="true"></i>
+          <div class="node lower split ok"><b>静态目录</b><small>不读取库存</small></div>
+          <div class="node lower core" id="stockNode"><b>库存台账</b><small id="stockLabel"></small></div>
+          <i class="arrow" aria-hidden="true"></i>
+          <div class="node lower" id="deliveryNode"><b>发货审核</b><small id="deliveryLabel"></small></div>
+        </div>
+      </div>
+      <div class="receipt" id="receipt">
+        <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5M12 7v.5"/></svg>
+        <div><b id="evidence"></b><span id="why"></span></div>
+      </div>
+    </section>
+    <section class="panel decision" aria-labelledby="decisionTitle">
+      <div class="between"><h2 id="decisionTitle">店主现在能做什么？</h2></div>
+      <div class="row">
+        <div class="between">
+          <div class="row-name"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12Q12-3 22 12 12 27 2 12Z"/><circle cx="12" cy="12" r="3.5"/></svg>商品浏览</div>
+          <span class="stat ok">保持开放</span>
+        </div>
+        <p>已确认这个页面只显示图片和文字，不读实时库存。</p>
+      </div>
+      <div class="row">
+        <div class="between">
+          <div class="row-name"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>结算下单</div>
+          <span id="checkoutStatus" class="stat"></span>
+        </div>
+        <p id="checkoutReason"></p>
+      </div>
+      <div class="row">
+        <div class="between">
+          <div class="row-name"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 20V12M3 7l9 5 9-5M7.5 4.5l9 5"/></svg>仓库发货</div>
+          <span id="deliveryStatus" class="stat"></span>
+        </div>
+        <p id="deliveryReason"></p>
+      </div>
+      <label class="scenario" id="scenario">
+        <span><b>若还有未知任务在改库存？</b><small id="scenarioNote">切换到依赖不明的对照情景</small></span>
+        <input type="checkbox" id="unknown" role="switch" aria-label="切换到库存写入来源不明的对照情景">
+      </label>
+    </section>
+  </div>
+  <details>
+    <summary>查看决策记录<span class="meta" id="logSummary"></span></summary>
+    <ol id="log"></ol>
+  </details>
+</main>
+<footer><p>AI 辅助制作的内部学习样例。所有事件均按预设剧本推演，不连接店铺，不执行检测、修复或交易。</p><span>Revive 复业决策演示</span></footer>
+</div>
+<script>
+'use strict';
+// Each frame is a predetermined teaching example, not a reading from a real service.
+const frames = [
+ {
+  phase:'发现异常',title:'顾客只付了 1 件，仓库却准备发 3 件。',
+  intro:'这家小店起初有 10 件库存。顾客只买了 1 件，系统却显示还剩 8 件。你会关掉全站，还是先暂停结算和发货？',
+  action:'暂停结算与发货', checkout:['应暂停','库存数字不一致，先别让新订单继续写入。'], delivery:['应拦截','按这张发货单出库，顾客会多收到 2 件。'],
+  receipt:['尚未对账','本例无其他交易，正确结果应是发 1 件、余 9 件。'],
+  log:'发现异常：支付 1 件、待发 3 件、库存 8 件。静态目录独立。'
+ },
+ {
+  phase:'暂停受影响业务',title:'结算停了，后台任务也停了吗？',
+  intro:'新订单和发货已暂停，商品仍可浏览。后台同步任务却能独立运行。先在隔离副本里检查结算，看看它能证明什么。',
+  action:'只测试结算', checkout:['已暂停','新订单已暂停，后台同步任务仍可改写库存。'],delivery:['已暂停','发货单已搁置，待发数量仍然不对。'],
+  receipt:['检查范围不足','限制前台操作，不代表后台写入也停止。'],
+  log:'暂停结算和发货，保留独立目录。发现库存同步仍可运行。'
+ },
+ {
+  phase:'局部测试',title:'结算测试通过，为什么还不能发货？',
+  intro:'隔离测试确认结算能正确记录 1 件。后台同步却把同一笔订单扣了两次。下一步先暂停该任务，再在副本中修正待发数，验证重复同步只扣一次。',
+  action:'模拟修正并复跑同步', checkout:['仍暂停','结算单测已通过，但它依赖的库存还不可信。'],delivery:['仍暂停','待发 3 件和实付 1 件不符，结算通过不能替代核对。'],
+  receipt:['只通过了结算测试','库存任务、发货数量和最终库存都要单独核对。'],
+  log:'结算单测通过；重复同步扣了两次库存，发货单也未修正。'
+ },
+ {
+  phase:'首次对账',title:'数字对了，还要确认谁能再改库存。',
+  intro:'在隔离副本中，同一任务运行两次后仍只扣 1 件，待发数也已改为 1。对账仅覆盖图中已知服务。复业前，再对照后台任务清单。',
+  action:'复核后台，发现退货任务', checkout:['待复核','本轮已测的服务通过，还需复核后台任务清单。'],delivery:['待复核','支付与待发已相符，先确认是否还有任务能改库存。'],
+  receipt:['第一版对账通过','只覆盖结算和库存同步。初始 10 件，扣 1 件，余 9 件。'],
+  log:'在隔离副本中修正待发数，重复同步两次后余 9 件。第一版对账通过。'
+ },
+ {
+  phase:'依赖变化',title:'退货任务也能改库存，旧对账失效。',
+  intro:'账面仍是 9 件，但第一版对账没覆盖退货任务。需要补测这个任务并重新对账。独立的商品页没有变化，不用重测。',
+  action:'补测退货并重新对账', checkout:['仍暂停','结算单测仍有效，但旧对账不覆盖新增的库存写入来源。'],delivery:['仍暂停','未确认退货任务的影响，不能凭旧记录放行。'],
+  receipt:['第一版对账失效','第二版依赖图多了退货任务。待补测、再对账。'],
+  log:'复核发现退货任务也能写库存。第一版对账失效，独立目录的检查仍有效。'
+ },
+ {
+  phase:'人工审批',title:'补测通过，由店主决定是否复业。',
+  intro:'这笔订单没有退货，复跑退货任务后库存仍为 9 件。模拟核对已覆盖第二版清单，支付和待发均为 1 件。系统不能替店主放行。',
+  action:'店主批准模拟复业', checkout:['待批准','结算测试通过，依赖的库存也完成了重新对账。'],delivery:['待批准','待发与实付相符。店主批准后，才可按 1 件放行。'],
+  receipt:['第二版对账通过','已覆盖结算、同步和退货。仍需店主确认。'],
+  log:'补测退货并重新对账：本单无退货，库存仍为 9 件，待发 1 件。'
+ },
+ {
+  phase:'模拟复业',title:'店主已批准：恢复结算，按 1 件放行。',
+  intro:'浏览全程保留。结算和发货等到新证据齐全才恢复。试试下方的对照情景，看看再出现一个未知任务时，会发生什么。',
+  action:'再演示一次',checkout:['模拟恢复','第二版对账通过且已获店主批准，可以接收新订单。'],delivery:['准发 1 件','批准的是修正后的数量。故事板不会实际出库。'],
+  receipt:['批准范围：第二版','若库存依赖发生变化，需要重新评估。'],
+  log:'店主批准模拟恢复结算，本单准发 1 件。未发生真实交易。'
+ }
+];
+const branch = {
+ phase:'对照情景', title:'库存来源不明，先暂停相关业务。',
+ intro:'假设另有未知任务能写库存。已有结果不能覆盖该来源，应扩大核查范围，待查明后再补测、对账和审批。已验证独立的目录仍可浏览。',
+ action:'返回原情景',checkout:['暂停','无法确认库存是否还会变化。新订单先等一等。'],delivery:['暂停','库存写入来源不明，不能沿用原有放行依据。'],
+ receipt:['依赖不明','暂不接受库存对账。只有不依赖库存的检查仍可沿用。'],
+ log:'对照分支：出现未知库存写入来源，结算与发货均暂停，独立浏览保留。'
+};
+const $ = id => document.getElementById(id);
+const label = (id,value) => { $(id).textContent=value; };
+let step = 0;
+function render(){
+ const unknown = $('unknown').checked;
+ const frame = unknown ? branch : frames[step];
+ const corrected = step>=3, extra = step>=4, valid = !unknown && (step===3 || step>=5);
+ const approved = step===6 && !unknown;
+ const severity = unknown || step===4 || step<2 ? 'bad' : approved ? 'ok' : 'wait';
+ label('pos','0'+(step+1)+' / 07');
+ label('phase',frame.phase);
+ label('title',frame.title);
+ label('intro',frame.intro);
+ label('actionText',frame.action);
+ $('prev').disabled = unknown || step===0;
+ Array.from($('track').children).forEach((item,i)=>item.className=i<=step?'done':'');
+ for (const key of ['checkout','delivery']){
+   label(key+'Status',frame[key][0]);
+   label(key+'Reason',frame[key][1]);
+   $(key+'Status').className='stat '+severity;
+ }
+ label('qty',corrected?'1':'3');
+ $('qty').className=corrected?'ok':'bad';
+ label('qtyNote',corrected?'与支付一致':'多出 2 件');
+ label('stock',corrected?'9':'8');
+ $('stock').className=valid?'ok':corrected?'wait':'bad';
+ label('stockNote',!corrected?'初始 10，应余 9':valid?'10 − 1 = 9':'数值待复核');
+ label('version',unknown?'另有未知来源':extra?'第二版，含退货':'第一版，已知范围');
+ $('checkoutNode').className='node '+(step>=2?'ok':'mute');
+ label('checkoutLabel',step>=2?'单测通过':'提交订单');
+ $('syncNode').className='node '+(corrected?'ok':'bad');
+ label('syncLabel',corrected?'只扣一次':step===2?'重复扣减':'独立运行');
+ $('returnsNode').className='node '+(extra?(step===4?'bad new':'ok'):(unknown?'bad new':'mute ghost'));
+ label('returnsName',extra?'退货任务':unknown?'未知任务':'其他任务');
+ label('returnsLabel',extra?(step===4?'刚发现':'补测通过'):unknown?'来源不明':'待复核');
+ $('extraLine').style.display=extra||unknown?'':'none';
+ $('extraLine').setAttribute('class',step===4||unknown&&!extra?'ext':'');
+ $('extraTip').hidden=!(extra||unknown);
+ $('extraTip').className='tip c'+(step===4||unknown&&!extra?' ext':'');
+ $('stockNode').className='node lower core '+(valid?'ok':'bad');
+ label('stockLabel',unknown?'覆盖不全':step===4?'旧证据失效':valid?'对账通过':'数字异常');
+ $('deliveryNode').className='node lower '+severity;
+ label('deliveryLabel',approved?'已批准':unknown?'暂停':step===5?'等批准':'未放行');
+ $('receipt').className='receipt '+(valid?'ok':'bad');
+ label('evidence',frame.receipt[0]);
+ label('why',frame.receipt[1]);
+ $('scenario').className='scenario'+(unknown?' on':'');
+ label('scenarioNote',unknown?'当前为假设分支，关闭可返回原情景':'切换到依赖不明的对照情景');
+ const history=frames.slice(0,step+1);
+ if(unknown) history.push(branch);
+ $('log').replaceChildren(...history.map(item=>{const li=document.createElement('li');li.textContent=item.log;return li;}));
+ label('logSummary','当前：'+frame.phase+'，共 '+history.length+' 条');
+}
+function restart(){
+ step=0; $('unknown').checked=false; render();
+}
+$('next').addEventListener('click',()=>{
+ if($('unknown').checked){$('unknown').checked=false;render();return;}
+ if(step===6){restart();return;}
+ step++;render();
+});
+$('prev').addEventListener('click',()=>{
+ if(step>0&&!$('unknown').checked){step--;render();}
+});
+$('reset').addEventListener('click',restart);
+$('unknown').addEventListener('change',render);
+restart();
+</script>
+</body>
+</html>

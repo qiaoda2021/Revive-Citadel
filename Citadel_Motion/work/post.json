@@ -1,0 +1,100 @@
+[
+  {
+    "args": [
+      "ffmpeg",
+      "-v",
+      "error",
+      "-xerror",
+      "-y",
+      "-ss",
+      "170",
+      "-i",
+      "Citadel_60fps.mp4",
+      "-frames:v",
+      "1200",
+      "-c",
+      "copy",
+      "-movflags",
+      "+faststart",
+      "Preview_20s.mp4"
+    ],
+    "output": "",
+    "code": 0
+  },
+  {
+    "args": [
+      "ffmpeg",
+      "-v",
+      "error",
+      "-xerror",
+      "-y",
+      "-i",
+      "Citadel_clean_60fps.mp4",
+      "-c",
+      "copy",
+      "-f",
+      "segment",
+      "-segment_time",
+      "10",
+      "-segment_start_number",
+      "1",
+      "-segment_format_options",
+      "movflags=+faststart",
+      "-reset_timestamps",
+      "1",
+      "-initial_offset",
+      "-0.033333",
+      "clips/%02d.mp4"
+    ],
+    "output": "",
+    "code": 0
+  },
+  {
+    "args": [
+      "ffmpeg",
+      "-v",
+      "error",
+      "-xerror",
+      "-y",
+      "-i",
+      "Citadel_60fps.mp4",
+      "-vf",
+      "scale=1280:720:flags=lanczos",
+      "-filter_threads",
+      "3",
+      "-c:v",
+      "libx264",
+      "-threads",
+      "7",
+      "-crf",
+      "17",
+      "-preset",
+      "veryfast",
+      "-movflags",
+      "+faststart",
+      "Citadel_720p60.mp4"
+    ],
+    "output": "",
+    "code": 0
+  },
+  {
+    "args": [
+      "C:\\Users\\Administrator\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\python\\python.exe",
+      "motion_check.py",
+      "Citadel_60fps.mp4",
+      "motion.json"
+    ],
+    "output": "{\n  \"file\": \"Citadel_60fps.mp4\",\n  \"sha256\": \"e7bc78e3aa77f98dadb58b926e6e1f5624c727101c04a6c17e61e4a392bc5f87\",\n  \"size_bytes\": 88409854,\n  \"stream\": {\n    \"codec_name\": \"h264\",\n    \"width\": 1920,\n    \"height\": 1080,\n    \"pix_fmt\": \"yuv420p\",\n    \"avg_frame_rate\": \"60/1\",\n    \"time_base\": \"1/15360\",\n    \"duration\": \"270.000000\",\n    \"nb_frames\": \"16200\"\n  },\n  \"fps\": 60.0,\n  \"decoded_frames\": 16200,\n  \"pts_step_ms_min_max\": [\n    16.666667,\n    16.666667\n  ],\n  \"pts_gaps_over_1_5_frames\": 0,\n  \"adjacent_pairs\": 16199,\n  \"identical_roi_pairs\": 0,\n  \"identical_roi_pct\": 0.0,\n  \"longest_identical_roi\": {\n    \"duration_s\": 0.0,\n    \"start_s\": 0.0,\n    \"end_s\": 0.0\n  },\n  \"nearly_static_pairs\": 2,\n  \"nearly_static_pct\": 0.012,\n  \"longest_nearly_static\": {\n    \"duration_s\": 0.0167,\n    \"start_s\": 114.5,\n    \"end_s\": 114.5167\n  },\n  \"seconds_without_detected_change\": 0\n}\n",
+    "code": 0
+  },
+  {
+    "args": [
+      "C:\\Users\\Administrator\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\python\\python.exe",
+      "motion_check.py",
+      "Citadel_clean_60fps.mp4",
+      "clean.json"
+    ],
+    "output": "{\n  \"file\": \"Citadel_clean_60fps.mp4\",\n  \"sha256\": \"668edb895a82a28f36112dd9a228f683b40ca790b49a4e66cfc9154d9d8f0194\",\n  \"size_bytes\": 84997654,\n  \"stream\": {\n    \"codec_name\": \"h264\",\n    \"width\": 1920,\n    \"height\": 1080,\n    \"pix_fmt\": \"yuv420p\",\n    \"avg_frame_rate\": \"60/1\",\n    \"time_base\": \"1/15360\",\n    \"duration\": \"270.000000\",\n    \"nb_frames\": \"16200\"\n  },\n  \"fps\": 60.0,\n  \"decoded_frames\": 16200,\n  \"pts_step_ms_min_max\": [\n    16.666667,\n    16.666667\n  ],\n  \"pts_gaps_over_1_5_frames\": 0,\n  \"adjacent_pairs\": 16199,\n  \"identical_roi_pairs\": 0,\n  \"identical_roi_pct\": 0.0,\n  \"longest_identical_roi\": {\n    \"duration_s\": 0.0,\n    \"start_s\": 0.0,\n    \"end_s\": 0.0\n  },\n  \"nearly_static_pairs\": 2,\n  \"nearly_static_pct\": 0.012,\n  \"longest_nearly_static\": {\n    \"duration_s\": 0.0167,\n    \"start_s\": 114.5,\n    \"end_s\": 114.5167\n  },\n  \"seconds_without_detected_change\": 0\n}\n",
+    "code": 0
+  }
+]

@@ -1,0 +1,1 @@
+PASS: local-only static bundle, homepage matches, no admin/API/source routes

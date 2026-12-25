@@ -1,0 +1,34 @@
+﻿成员 1  /  小店的难题与 Citadel 的方案
+00:00 – 01:10    |    70 秒
+开头像讲故事。00:15 用疑问语气；SSH 逐个字母读。
+只读英文。每行时间为该句起点。
+
+小店开张
+00:00    Imagine launching a small online shop in a weekend.
+00:05    By Monday, you’re filling orders and running the website alone.
+
+一张收据，两位访客
+00:10    A customer signs in to check an order.
+00:15    What if someone else can see that same receipt?
+
+谁来修复？
+00:20    A firewall can block a request. A scanner can flag a risk.
+00:25    The owner still needs a fix that won’t break checkout.
+
+介绍 Citadel
+00:30    We’re designing Citadel for small teams without security staff.
+00:35    It connects an alert to a tested change and a way back.
+
+限定授权范围
+00:40    The owner chooses one site and grants limited SSH access.
+00:45    Citadel starts in read-only mode. Other sites stay out of scope.
+
+追踪顾客路径
+00:50    Citadel would read code and logs to trace a customer’s path.
+00:55    That path becomes a checklist for testing future changes.
+
+临时防护
+01:00    A temporary web rule can filter suspicious traffic.
+01:05    It buys time while the team works on the underlying code.
+
+01:10  交给成员 2  /  接句：The first check runs when the site connects.

@@ -1,0 +1,3 @@
+Synthetic directory: 72 customers / 180 orders / 30 returns
+Embedded page bytes: 179007 scripts 11
+Revive.html 212509 bytes; cases: 30

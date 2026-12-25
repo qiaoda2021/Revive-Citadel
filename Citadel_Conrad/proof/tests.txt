@@ -1,0 +1,28 @@
+✔ Three business invariants · 9 policies · 3 candidate versions (1.8798ms)
+✔ Rules need explicit demo approval, revalidation and deduplication (0.4028ms)
+✔ Integrated homepage, interactive lab, demo, store and admin route separation (9655.7726ms)
+{"event":"guard","utc":"2026-12-23T11:20:05.490Z","status":404,"decision":"deny","scope":"site","reason":["missing"],"occurrences":1}
+{"event":"guard","utc":"2026-12-23T11:20:05.493Z","status":405,"decision":"deny","scope":"site","reason":["verb"],"occurrences":1}
+revive.monitor_unavailable
+{"event":"guard","utc":"2026-12-23T11:20:05.763Z","status":404,"decision":"deny","scope":"site","reason":["missing"],"occurrences":1}
+✔ Hosted identity boundaries apply independently to page, data and full export (45.0147ms)
+✔ Real SQL decisions, redaction, range, alerts, separate export and monitoring polls (21.5197ms)
+✔ Unavailable database does not expose monitoring data or take down public demo (7.1894ms)
+✔ Isolated browser fixture: authenticated live timeline, filtering, download and expiry (9185.8556ms)
+revive.shop_unavailable
+✔ Fresh DB: owner-only masked directory, no private data in HTML or masked responses (48.9458ms)
+✔ Per-route authorization and audited single-record access (17.0719ms)
+✔ Order transitions, synchronized projection, concurrency, reversible state and atomic audit (22.5262ms)
+✔ Isolated browser: cloud data, owner reveal/hide, change, refresh admin directory, monitoring and mobile (9518.8281ms)
+✔ Dual sign-in: customer data, orders, monitoring and inventory independently require owner (13.1071ms)
+✔ Inventory: all 12 historic products, add/edit and stale revision, no retrospective order updates (11.3988ms)
+✔ Member favorites are isolated and idempotent (9.7163ms)
+✔ Browser: login chooser, role-specific navigation, favorites and stock edits at desktop/mobile (9395.4162ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 19120.2529

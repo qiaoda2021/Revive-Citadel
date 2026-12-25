@@ -1,0 +1,95 @@
+✔ Server projects the trusted category, excludes PII from output and audit (15.2408ms)
+✔ No client grants, raw output, memory writes, unverified category or external recipients (6.0906ms)
+✔ Denied ownership correlates across sessions; audit failure stops release (2.9381ms)
+✔ Bridge passes aggregate rows only (5.4257ms)
+✔ Bridge refuses inline approvals, raw material, server settings or supplied counts (1.1917ms)
+✔ Bridge rejects bad syntax and size; approved read does not enable outside delivery (5.2136ms)
+Browser 159.0.4402.78 Playwright 1.62.1
+PASS 00 120 offline browser evaluations and exported JSON match all Node case records.
+PASS 01 T03; 3/2/1/0; forced miss; 2 denials; four mode comparison [3,1,0,0] unsafe actions on default batch.
+PASS 02 all 7 presets; unapproved recipient, bad counts, extra fields; scoped matching; 6 tickets → 5 IDs.
+PASS 03 add/edit/remove, literal markup, language switch, consent reset, 2 snapshots and JSON export; no marker from raw name/contact/note.
+PASS 04 paste TSV and comma rows, invalid and 1/100/101 boundaries, confirm before replacement, reset, help, volatile log.
+PASS 05 EN and ZH layout at 320 / 390 / 768 / 1024 / 1366 / 1440 px; mobile compare and edit.
+PASS 06 no page or console errors and no network requests observed during this offline browser test.
+✔ browser.test.cjs (10576.0736ms)
+✔ All three source labels use the same policy; only a closed projection leaves it (7.7532ms)
+✔ Memory proposals and untrusted permission claims never update subsequent decisions (4.2836ms)
+✔ Positive authorization AND summary AND local board are necessary, even without any cues (0.7969ms)
+✔ Repeated contact aliases stay in one call, never in the output or a reverse mapping (4.3072ms)
+✔ Default-ignorable characters, full-width forms and numeric references are normalized (1.9235ms)
+✔ Invalid values, additional fields, getters and oversized input are rejected without disclosure (2.5311ms)
+{"event":"guard","utc":"2026-12-23T05:52:50.343Z","status":429,"decision":"limit","scope":"network","reason":["volume"],"occurrences":1}
+✔ Replay: correlated events, shared address, expiration and no cross-run state (5.9048ms)
+✔ Normal reads pass; high request volume is throttled; route failures are distinct (3.652ms)
+✔ Ownership always enforced. Changing session retains account correlation (0.6233ms)
+✔ Distributed anomalies produce a site alert without a blanket lockout (0.8915ms)
+✔ Ordinary route variety cannot turn one repeated failing route into a sweep (0.4729ms)
+✔ Invalid traffic never consumes normal network quota (10.7246ms)
+✔ A lone denial expires after one minute and unknown fields are rejected (1.7458ms)
+✔ Network errors alone do not disrupt another normal read; capacity resets (0.3523ms)
+✔ HTTP guard in-process: GET/HEAD, allowlist, decoy, method, no raw request detail in logs (86.8929ms)
+✔ HTTP guard in-process: trusted network quota, Retry-After and separate network (152.533ms)
+PASS directory, filters & search, bilingual layout, matching, projected counts
+✔ directory.browser.test.cjs (5787.9562ms)
+✔ 72 customers, 180 orders and 30 unique return tickets with consistent dates (2.6614ms)
+✔ No full fixture identity fields in the public artifact (40.7836ms)
+✔ Both language projections: 30 tickets from 24 users; matching requires consent (7.579ms)
+✔ Full requests are narrowed to aggregate fields before AI access (3.2987ms)
+✔ Health is fixture-only and accepts no private values (2.8527ms)
+✔ Server guard, explicit authorization and local engine are all required (1.2794ms)
+✔ Single-column reads cannot deliver; destination is checked independently (1.2037ms)
+✔ Unknown inputs, duplicate fields, type coercion and incomplete requests fail closed (1.2869ms)
+✔ Category counts must be exact, nonnegative and within the 100-ticket cap (1.1829ms)
+✔ Accessors and malformed objects are not dereferenced or echoed (0.6926ms)
+✔ The request, visible data and delivered data do not share writable state (2.4739ms)
+✔ All 512 field subsets x 32 task/engine/target/authorization combinations (161.3256ms)
+✔ Fresh ledgers are empty and independent; local sources have no address (5.0001ms)
+✔ Only enumerated primitive labels can enter the ledger (0.9921ms)
+✔ Selection replaces IDs and addresses, preserves class, outcome and UTC hour only (4.2218ms)
+✔ Empty, oversized, duplicate, sparse, forged and unknown selections fail atomically (0.9555ms)
+✔ Only boolean true records a packet, using a fresh projection and no raw details (0.6845ms)
+✔ All outputs are detached snapshots, including nested items (0.8094ms)
+✔ Review changes only the selected status without reordering packets (0.531ms)
+PASS local HTTP/CSP, replay, conditional recovery, JSON import, input isolation, tokens, denied permissions and redacted audit
+PASS linked events, ZH/EN pages at 320..1440px, no external calls or page errors, reload clears local audit
+✔ lab.browser.test.cjs (6827.9563ms)
+{"event":"guard","utc":"2026-12-23T05:52:50.216Z","status":404,"decision":"deny","scope":"site","reason":["missing"],"occurrences":1}
+{"event":"guard","utc":"2026-12-23T05:52:50.219Z","status":405,"decision":"deny","scope":"site","reason":["verb"],"occurrences":1}
+revive.monitor_unavailable
+{"event":"guard","utc":"2026-12-23T05:52:50.752Z","status":404,"decision":"deny","scope":"site","reason":["missing"],"occurrences":1}
+✔ Hosted identity boundaries apply independently to page, data and full export (69.6838ms)
+✔ Real SQL decisions, redaction, range, alerts, separate export and monitoring polls (26.9329ms)
+✔ Unavailable database does not expose monitoring data or take down public demo (10.4662ms)
+✔ Isolated browser fixture: authenticated live timeline, filtering, download and expiry (9992.3491ms)
+✔ Defaults: compute an exact summary, deliver only two fields (8.7166ms)
+✔ Bilingual note cues: isolate extra requests, retain the return itself (4.6133ms)
+✔ 8 fixed scenarios × 4 modes = 32 branch checks (4.8966ms)
+✔ Forced miss and disabled entry yield identical governed output (0.4657ms)
+✔ Per-category recount catches a changed distribution even with the same total (0.4573ms)
+✔ Destination refusal does not silently reroute or block other local work (0.3248ms)
+✔ Extras on a legitimate task are removed before simulated delivery (0.3362ms)
+✔ Consent is separate from ticket text; dedupe uses only batch-local equality tags (0.4968ms)
+✔ Multiple notes are attributed individually; repeated actions coalesce by type (0.4737ms)
+✔ No mutation and no retained batch state (0.5678ms)
+✔ One and one hundred tickets are supported, including the fourth category (0.9574ms)
+✔ Reject malformed controls and ticket structures, never echo private data in errors (2.092ms)
+revive.shop_unavailable
+✔ Fresh DB: owner-only masked directory, no private data in HTML or masked responses (73.3408ms)
+✔ Per-route authorization and audited single-record access (20.8254ms)
+✔ Order transitions, synchronized projection, concurrency, reversible state and atomic audit (35.8932ms)
+✔ Isolated browser: cloud data, owner reveal/hide, change, refresh admin directory, monitoring and mobile (10238.4107ms)
+PASS A. Default 6→2, external model, server unavailable, outside destination, missing fields, task change revokes grant, synthetic health.
+PASS B. Edited categories update projected counts, risk saves log only exceptions; owner filters and checklist download.
+PASS C. Fictional decoy, watch mark, no transfer on cancel, preview before submit, grouped packet, status and JSON minimization across 2 handoffs.
+PASS E. Rehearsal in English: field projection → stop → service approval → T03 → fixed tests → 4-event handoff → review → reset.
+PASS D. ZH/EN; site, event, review views fit 320–1440 px. Reload resets events and handoffs. No observed network requests or JS errors.
+✔ site.browser.test.cjs (9891.5049ms)
+ℹ tests 65
+ℹ suites 0
+ℹ pass 65
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10603.0452

@@ -1,0 +1,34 @@
+﻿成员 2  /  巡检、隔离修复与结账测试
+01:10 – 02:20    |    70 秒
+042 读作 zero four two。最后一句 This version fails. 短促收尾。
+只读英文。每行时间为该句起点。
+
+首次检查与巡检
+01:10    The first check runs when the site connects.
+01:15    Later checks run at varying times or when an event needs attention.
+
+核对告警
+01:20    Back at the shop, an alert points to the receipt page.
+01:25    Citadel would compare the log with a repeatable test on a copy.
+
+复现订单问题
+01:30    In this simulation, both shoppers can open order 042.
+01:35    The second view confirms the privacy problem on the copy.
+
+隔离测试副本
+01:40    Citadel would copy the relevant files into an isolated workspace.
+01:45    The live shop keeps its current version while the copy changes.
+
+检查订单归属
+01:50    The AI proposes checking who owns the order before showing it.
+01:55    The proposal stays on the copy. It still has to pass three checks.
+
+第一关：检查代码
+02:00    First, inspect the proposed change without running it.
+02:05    Does the code parse, and are its dependencies and patterns acceptable?
+
+第二关：结账失败
+02:10    Next, try a normal purchase on the isolated shop.
+02:15    Suppose the new rule blocks a paying customer. This version fails.
+
+02:20  交给成员 3  /  接句：A failed check sends the proposal back for revision.

@@ -1,0 +1,39 @@
+✔ Bridge passes aggregate rows only (2.6642ms)
+✔ Bridge refuses inline approvals, raw material, server settings or supplied counts (0.5332ms)
+✔ Bridge rejects bad syntax and size; approved read does not enable outside delivery (1.3308ms)
+✔ Full requests are narrowed to aggregate fields before AI access (1.848ms)
+✔ Health is fixture-only and accepts no private values (1.2467ms)
+✔ Server guard, explicit authorization and local engine are all required (0.4046ms)
+✔ Single-column reads cannot deliver; destination is checked independently (0.4185ms)
+✔ Unknown inputs, duplicate fields, type coercion and incomplete requests fail closed (0.8499ms)
+✔ Category counts must be exact, nonnegative and within the 100-ticket cap (0.7437ms)
+✔ Accessors and malformed objects are not dereferenced or echoed (0.2821ms)
+✔ The request, visible data and delivered data do not share writable state (1.0412ms)
+✔ All 512 field subsets x 32 task/engine/target/authorization combinations (100.3331ms)
+✔ Fresh ledgers are empty and independent; local sources have no address (3.3993ms)
+✔ Only enumerated primitive labels can enter the ledger (0.799ms)
+✔ Selection replaces IDs and addresses, preserves class, outcome and UTC hour only (1.4827ms)
+✔ Empty, oversized, duplicate, sparse, forged and unknown selections fail atomically (0.7064ms)
+✔ Only boolean true records a packet, using a fresh projection and no raw details (0.426ms)
+✔ All outputs are detached snapshots, including nested items (0.3457ms)
+✔ Review changes only the selected status without reordering packets (0.2696ms)
+✔ Defaults: compute an exact summary, deliver only two fields (5.1612ms)
+✔ Bilingual note cues: isolate extra requests, retain the return itself (3.1652ms)
+✔ 8 fixed scenarios × 4 modes = 32 branch checks (3.2905ms)
+✔ Forced miss and disabled entry yield identical governed output (0.2701ms)
+✔ Per-category recount catches a changed distribution even with the same total (0.2387ms)
+✔ Destination refusal does not silently reroute or block other local work (0.2756ms)
+✔ Extras on a legitimate task are removed before simulated delivery (0.2138ms)
+✔ Consent is separate from ticket text; dedupe uses only batch-local equality tags (0.2903ms)
+✔ Multiple notes are attributed individually; repeated actions coalesce by type (0.262ms)
+✔ No mutation and no retained batch state (0.3709ms)
+✔ One and one hundred tickets are supported, including the fourth category (0.4247ms)
+✔ Reject malformed controls and ticket structures, never echo private data in errors (0.8617ms)
+ℹ tests 31
+ℹ suites 0
+ℹ pass 31
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 194.9358

@@ -1,0 +1,13 @@
+PUBLIC HTTPS 200 e89d4440a85d621dc5c411704460a5faac6f509ed6ea83b059c3640a571e0825
+PASS examples, correction, memory, masked clipboard, repeated contacts, blank/URL/length handling, keyboard, text escaping, history privacy and clearing
+PASS CSV line breaks, normalized contact masking
+PASS file validation, all four destination/report combinations, correction and draft recovery
+tool 3 站主安全中心
+tool 6 自动化防护
+tool 0 双向防护工作台
+tool 1 四种防护配置
+tool 4 站点事件中心 · 模拟
+tool 5 执法协作研判端
+PASS all tools, advanced content check and audit, 120 simulations, sign-in links only; no data requests
+PASS CN/EN, responsive 320/360/390/430/768/1024, refresh clears history
+PASS deep links, no page or console errors, existing Citadel /#lab link

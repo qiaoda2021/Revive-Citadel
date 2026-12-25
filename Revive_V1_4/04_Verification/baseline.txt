@@ -1,0 +1,22 @@
+{"event":"guard","utc":"2026-12-23T04:45:06.775Z","status":429,"decision":"limit","scope":"network","reason":["volume"],"occurrences":1}
+✔ Replay: correlated events, shared address, expiration and no cross-run state (3.3502ms)
+✔ Normal reads pass; high request volume is throttled; route failures are distinct (1.3551ms)
+✔ Ownership always enforced. Changing session retains account correlation (0.2472ms)
+✔ Distributed anomalies produce a site alert without a blanket lockout (0.324ms)
+✔ Ordinary route variety cannot turn one repeated failing route into a sweep (0.2267ms)
+✔ Invalid traffic never consumes normal network quota (2.1398ms)
+✔ A lone denial expires after one minute and unknown fields are rejected (0.6673ms)
+✔ Network errors alone do not disrupt another normal read; capacity resets (0.2096ms)
+✔ HTTP guard in-process: GET/HEAD, allowlist, decoy, method, no raw request detail in logs (30.4036ms)
+✔ HTTP guard in-process: trusted network quota, Retry-After and separate network (68.4934ms)
+✔ 72 customers, 180 orders and 30 unique return tickets with consistent dates (1.4964ms)
+✔ No full fixture identity fields in the public artifact (23.713ms)
+✔ Both language projections: 30 tickets from 24 users; matching requires consent (3.3776ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 179.6359

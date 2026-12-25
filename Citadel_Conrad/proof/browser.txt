@@ -1,0 +1,1 @@
+PASS: bilingual UI, canvas, diagram and flow, all three scenarios, blocked fixes, approval & rollback, six saved versions, reload, 320–1440 layout.

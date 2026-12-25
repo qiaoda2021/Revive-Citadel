@@ -1,0 +1,742 @@
+diff --git a/Revive_V1_3/03_Source/admin.html b/Revive_V1_4/03_Source/admin.html
+index 64ef953..467ded2 100644
+--- a/Revive_V1_3/03_Source/admin.html
++++ b/Revive_V1_4/03_Source/admin.html
+@@ -31,8 +31,8 @@ td:first-child,code{font:14px Consolas,monospace}.badge{font-size:13px;display:i
+ @media(max-width:930px){.grid{grid-template-columns:1fr}.cards{gap:9px}article{padding:12px}article strong{font-size:28px}.cards small{font-size:12px}.buttons{flex-wrap:wrap}}
+ @media(max-width:730px){main{padding-top:15px}.cards{grid-template-columns:repeat(2,1fr);margin-top:14px}.cards article:first-child{grid-column:1/-1;display:flex;align-items:center;gap:20px}.brand span{display:none}nav a{margin-left:1px}h1{font-size:24px}.grid section,aside,.head{padding:14px}.legend{gap:8px}#bars{gap:1px}#bars,.y{height:109px}.plot{grid-template-columns:23px 1fr}.x{margin-left:32px}button,select,.btn{font-size:13px;padding:9px 10px}td,th{padding:10px}nav{gap:6px}.brand{font-size:20px}.status{font-size:13px}.head .buttons{width:100%;justify-content:space-between}.grid{gap:12px}#hint{min-height:40px}}
+ </style></head>
+-<body><header><nav><div class="brand"><svg width="34" height="34" viewBox="0 0 40 40"><rect rx="12" width="40" height="40" fill="#076e61"/><path fill="#a4f1d4" d="m20 6 12 4v10q-1 9-12 15l-3-3q11-6 11-13v-6L20 10z"/><path fill="white" d="M8 10 19 6v4l-7 3v6l9-5 4 3-12 7 4 4-3 3Q8 26 8 19z"/></svg>Revive<span>站主专属　/　V1.3</span></div>
+-<div class="buttons"><a href="/" target="_blank" rel="noopener">公开演示 ↗</a><a href="/signout-with-chatgpt?return_to=%2F" target="_top">退出登录</a></div></nav></header>
++<body><header><nav><div class="brand"><svg width="34" height="34" viewBox="0 0 40 40"><rect rx="12" width="40" height="40" fill="#076e61"/><path fill="#a4f1d4" d="m20 6 12 4v10q-1 9-12 15l-3-3q11-6 11-13v-6L20 10z"/><path fill="white" d="M8 10 19 6v4l-7 3v6l9-5 4 3-12 7 4 4-3 3Q8 26 8 19z"/></svg>Revive<span>站主专属　/　V1.4</span></div>
++<div class="buttons"><a href="/admin/orders">订单与售后</a><a href="/" target="_blank" rel="noopener">公开演示 ↗</a><a href="/signout-with-chatgpt?return_to=%2F" target="_top">退出登录</a></div></nav></header>
+ <main><div class="row"><div><h1>线上安全监控</h1><div id="status" role="status" class="status">正在读取云端记录…</div></div>
+ <div class="buttons"><select id="range" aria-label="监控时间"><option value="15">最近 15 分钟</option><option value="60" selected>最近 1 小时</option><option value="1440">最近 24 小时</option><option value="10080">最近 7 天</option></select>
+ <button id="notify">开启桌面提醒</button><button id="refresh">立即刷新</button><button id="download" class="btn">导出日志</button></div></div>
+@@ -46,21 +46,21 @@ td:first-child,code{font:14px Consolas,monospace}.badge{font-size:13px;display:i
+ </div>
+ <div class="grid"><section><div class="row"><h2>请求走势</h2><div class="legend"><span>其余响应</span><span>拒绝或限流</span></div></div><div class="plot"><div class="y"><b id="top">—</b><span>0</span></div><div id="bars"></div></div><div class="x"><span id="from"></span><span id="span"></span><span id="to"></span></div><p id="hint"></p></section>
+ <aside><div class="row"><h2>最近一条告警</h2><small id="when"></small></div><div id="latest" aria-live="polite"></div><p id="detail"></p><p id="service"></p></aside></div>
+-<section class="head" style="margin-bottom:16px"><div class="row"><h2>监控数据访问</h2><small>只有授权站主能查看和导出日志</small></div><p id="privacy" style="margin-top:7px"></p></section><section><div class="head row"><h2>请求时间线</h2><div class="buttons"><small id="count"></small><label><input id="only" type="checkbox"> 只看告警</label></div></div><div id="rows"></div></section>
++<section class="head" style="margin-bottom:16px"><div class="row"><h2>业务与监控访问</h2><small>只有授权站主能查看和导出日志</small></div><p id="privacy" style="margin-top:7px"></p></section><section><div class="head row"><h2>请求时间线</h2><div class="buttons"><small id="count"></small><label><input id="only" type="checkbox"> 只看告警</label></div></div><div id="rows"></div></section>
+ <p id="scope"></p></div>
+ <footer>范围：只统计进入本站服务且成功保存的请求，不含上游拦截、图标、爬虫说明和正常监控轮询。显示北京时间，页面可见时每 15 秒刷新。<br>
+ 告警包含授权失败（403）、限流、诱饵触发、集中异常和已记录的服务错误。登录提示、404 和单次告警均不代表入侵。<br>
+-数据边界：演示客户资料为合成样本，未连接业务数据库。这里能确认响应状态，不能确认真实客户数据泄露、攻击者身份或 AI 来源。</footer></main>
++数据边界：演示客户资料为合成样本，云端仅存储模拟订单和虚构联系方式。这里能确认响应状态，不能确认真实客户数据泄露、攻击者身份或 AI 来源。</footer></main>
+ <script>
+ 'use strict';
+ const $=id=>document.getElementById(id),say=(k,v)=>$(k).textContent=v;
+ const states={allow:'放行',deny:'拒绝',watch:'放行观察',limit:'已限流',login:'提示登录',error:'服务错误'};
+-const routes={admin:'站主入口',report:'监控数据',export:'日志导出',decoy:'诱饵',unknown:'未配置路径',home:'公开首页',other:'其他'};
+-const labels={missing:'未找到资源',policy:'权限不足',distributed:'全站多路径失败',ownerOnly:'非站主身份',signIn:'需要登录',ok:'正常访问',ownerView:'站主查看',ownerExport:'站主导出',decoy:'诱饵信号',verb:'不允许该请求方法',volume:'短时请求过多',rejections:'多次请求失败',internal:'内部错误'};
++const routes={directory:'脱敏客户库',orders:'订单管理',decision:'售后变更',profile:'受限资料',admin:'站主入口',report:'监控数据',export:'日志导出',decoy:'诱饵',unknown:'未配置路径',home:'公开首页',other:'其他'};
++const labels={masked:'脱敏只读',profileView:'核对受限资料',orderView:'站主订单查询',orderChange:'模拟售后变更',stale:'版本冲突',origin:'来源校验失败',storeError:'业务数据不可用',badInput:'参数无效',missing:'未找到资源',policy:'权限不足',distributed:'全站多路径失败',ownerOnly:'非站主身份',signIn:'需要登录',ok:'正常访问',ownerView:'站主查看',ownerExport:'站主导出',decoy:'诱饵信号',verb:'不允许该请求方法',volume:'短时请求过多',rejections:'多次请求失败',internal:'内部错误'};
+ const fmt=(ms,short=false)=>new Date(ms+28800000).toISOString().slice(short?11:5,19).replace('T',' ');
+ const why=e=>e.reason.split(',').map(k=>labels[k]||'其他规则').join(' · ');
+ const notice=s=>{$('issue').hidden=!s;say('issue',s)};
+-const result=e=>e.status===404?'未找到':states[e.decision]||'待核对';
++const result=e=>e.status===409?'版本冲突':e.status===400?'无效请求':e.status===404?'未找到':states[e.decision]||'待核对';
+ const tag=e=>e.status===404?'gray':e.status>=400?'err':e.decision==='watch'?'warn':'';
+ const col=(r,v,style='')=>{const c=r.insertCell();const a=document.createElement('span');a.textContent=v;a.className=style;c.append(a)};
+ let lastId=null,busy=false,notify=false;
+@@ -68,7 +68,7 @@ function display(data){
+  const {since,span,now,series,events,alert,retained}=data;
+  const total=k=>series.reduce((v,r)=>v+r[k],0);
+  for(const k of ['hits','denied','limited','misses','alerts'])say(k,total(k).toLocaleString());
+- say('privacy','未授权访问被拒绝 '+total('protectedDenials')+' 次 · 站主成功导出 '+total('exported')+' 次。'+(total('exported')?'请核对导出是否由你操作。':'登录页本身不含监控数据。'));
++ say('privacy','业务拒绝 '+total('bizDenied')+' 次 · 查看受限资料 '+total('profiles')+' 次 · 售后变更 '+total('modified')+' 次 · 监控拒绝 '+total('protectedDenials')+' 次 · 站主成功导出 '+total('exported')+' 次。'+(total('exported')?'请核对导出是否由你操作。':'登录页本身不含监控数据。'));
+  const values=Array.from({length:60},()=>({hits:0,blocked:0}));
+  for(const r of series){const v=values[Math.max(0,Math.min(59,r.slot))];v.hits+=r.hits;v.blocked+=r.limited+r.denied}
+  const peak=Math.max(1,...values.map(x=>x.hits)),chart=$('bars');
+@@ -84,7 +84,7 @@ function display(data){
+   chart.append(cell)
+  });
+  say('when',alert?fmt(alert.at):'');say('latest',alert?routes[alert.resource]+' · '+alert.status+' '+result(alert):'所选时段未记录告警');
+- say('detail',alert?why(alert)+'。'+(alert.status===429?'请求被暂时限制，请排除共享网络误触。':alert.status===403?'本次未返回监控数据。请核对登录账号。':alert.status===404?'该次未返回页面，请结合时间线复核。':'请核对时间线，告警本身不代表入侵。'):'没有告警不代表没有风险。可切换查看最近 24 小时的记录。');
++ say('detail',alert?why(alert)+'。'+(alert.status===429?'请求被暂时限制，请排除共享网络误触。':alert.status===403?'请求被拒绝。请核对账号和操作来源。':alert.status===404?'该次未返回页面，请结合时间线复核。':'请核对时间线，告警本身不代表入侵。'):'没有告警不代表没有风险。可切换查看最近 24 小时的记录。');
+  const home=Math.max(0,...series.map(r=>r.homeAt));
+  say('service',home?'首页最近一次返回 200：'+fmt(home):'本时段未记录首页 GET 成功响应。');
+  if(lastId!==null&&alert&&alert.id>lastId&&notify&&Notification.permission==='granted'){
+diff --git a/Revive_V1_3/03_Source/bundle.cjs b/Revive_V1_4/03_Source/bundle.cjs
+index 7f5e9fd..6294dd0 100644
+--- a/Revive_V1_3/03_Source/bundle.cjs
++++ b/Revive_V1_4/03_Source/bundle.cjs
+@@ -1,16 +1,22 @@
+ 'use strict';
+ const fs=require('node:fs'),path=require('node:path'),{createHash}=require('node:crypto');
+ const read=p=>fs.readFileSync(path.join(__dirname,p),'utf8').replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
+-const html=read('../01_Prototype/Revive.html');
++const fixture=read('directory-data.js').trim();
++const catalog=JSON.parse(fixture.slice(fixture.indexOf('=')+1,-1));
++const html=read('../01_Prototype/Revive.html').replace(fixture,'globalThis.ReviveDirectory=[];').replace("connect-src 'none'","connect-src 'self'");
++if(!html.includes('globalThis.ReviveDirectory=[];')||catalog.length!==72||html.includes('"id":"U1001"'))throw Error('Invalid public shell');
+ const scripts=Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/g),m=>"'sha256-"+createHash('sha256').update(m[1]).digest('base64')+"'");
+ if(scripts.length<5)throw Error('Incomplete build');
+-const csp="default-src 'none'; script-src "+scripts.join(' ')+"; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'; object-src 'none'; frame-ancestors 'none'";
++const csp="default-src 'none'; script-src "+scripts.join(' ')+"; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'";
+ const mod=read('traffic.js');
+ const admin=read('admin.html'),code=admin.match(/<script>([\s\S]+?)<\/script>/)[1];
+-new Function(code);
+-const adminPolicy="default-src 'none'; script-src 'sha256-"+createHash('sha256').update(code).digest('base64')+"'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
++const orders=read('orders.html').replace('/*BASE*/',()=>admin.match(/<style>([\s\S]+?)<\/style>/)[1]);
++const orderCode=orders.match(/<script>([\s\S]+?)<\/script>/)[1];
++new Function(code);new Function(orderCode);
++const shop=read('shop.mjs').replace('/*CATALOG*/[]',()=>JSON.stringify(catalog)).replace("/*ORDER_UI*/''",()=>JSON.stringify(orders));
++const adminPolicy="default-src 'none'; script-src 'sha256-"+createHash('sha256').update(code).digest('base64')+"' 'sha256-"+createHash('sha256').update(orderCode).digest('base64')+"'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+ const monitor=read('monitor.mjs').replace("/*ADMIN*/''",()=>JSON.stringify(admin)).replace("/*ADMIN_POLICY*/''",()=>JSON.stringify(adminPolicy));
+-const src='const engine={};\n'+mod.replace('})(globalThis);','})(engine);')+'\nconst ReviveTraffic=engine.ReviveTraffic;\n'+monitor+'\n'+read('edge.mjs')
++const src='const engine={};\n'+mod.replace('})(globalThis);','})(engine);')+'\nconst ReviveTraffic=engine.ReviveTraffic;\n' +monitor+'\n'+shop+'\n'+read('edge.mjs')
+ .replace("/*HTML*/''",()=>JSON.stringify(html)).replace("/*POLICY*/''",()=>JSON.stringify(csp));
+ const out=path.join(__dirname,'../01_Prototype/worker.mjs');
+ fs.writeFileSync(out,src);
+diff --git a/Revive_V1_3/03_Source/defense.test.cjs b/Revive_V1_4/03_Source/defense.test.cjs
+index b39ce23..80850f1 100644
+--- a/Revive_V1_3/03_Source/defense.test.cjs
++++ b/Revive_V1_4/03_Source/defense.test.cjs
+@@ -48,10 +48,13 @@ test('HTTP guard in-process: GET/HEAD, allowlist, decoy, method, no raw request
+  try{
+   console.info=s=>log.push(JSON.parse(s));
+   const call=(p,m='GET')=>worker.serve({url:'https://example.invalid/'+p,method:m},'demo');
+-  const r=call('');assert.equal(r.status,200);assert.equal(r.headers.get('x-revive-guard'),'1.3');
++  const r=call('');assert.equal(r.status,200);assert.equal(r.headers.get('x-revive-guard'),'1.4');
+   assert.match(r.headers.get('content-security-policy'),/script-src 'sha256-/);
+   const html=fs.readFileSync(path.join(__dirname,'../01_Prototype/Revive.html'),'utf8').replace(/\r\n?/g,'\n');
+-  assert.equal((await r.text())===html,true);
++  const fixture=fs.readFileSync(path.join(__dirname,'directory-data.js'),'utf8').trim();
++  const shell=await r.text();
++  assert.equal(shell===html.replace(fixture,'globalThis.ReviveDirectory=[];').replace("connect-src 'none'","connect-src 'self'"),true);
++  assert.ok(!shell.includes('"id":"U1001"'));
+   assert.equal(await call('', 'HEAD').text(),'');assert.equal(call('favicon.ico').status,204);
+   assert.equal(call('robots.txt').status,200);assert.equal(call('','POST').status,405);
+   assert.equal(call('PRIVATE_MARKER').status,404);assert.equal(call('__revive_decoy__').status,404);
+diff --git a/Revive_V1_3/03_Source/directory.js b/Revive_V1_4/03_Source/directory.js
+index 7c4a7b5..8da66bb 100644
+--- a/Revive_V1_3/03_Source/directory.js
++++ b/Revive_V1_4/03_Source/directory.js
+@@ -1,17 +1,18 @@
+ (function(root){
+ 'use strict';
+ root.ReviveCustomers=function({t,btn,chip,icon,header,bottom,options,intro,render,show,esc,reasons,load}){
+- const rows=root.ReviveDirectory,all=rows.flatMap(c=>c.orders),returns=all.filter(o=>o.claim);
++ const rows=root.ReviveDirectory,remote=!rows.length;
++ let loading=false,failed=false;
+  const cities={杭州:'Hangzhou',上海:'Shanghai',苏州:'Suzhou',成都:'Chengdu',南京:'Nanjing',广州:'Guangzhou',深圳:'Shenzhen',青岛:'Qingdao',北京:'Beijing',武汉:'Wuhan',西安:"Xi'an",长沙:'Changsha'};
+  const tiers=()=>({standard:t('普通','Member'),silver:t('银卡','Silver'),gold:t('金卡','Gold')});
+- const states=()=>({paid:t('待发货','Paid'),shipping:t('运输中','In transit'),done:t('已完成','Completed'),review:t('售后审核','In review'),refunded:t('已退款','Refunded')});
+- const styles={paid:'neutral',shipping:'blue',done:'ok',review:'warn',refunded:'neutral'};
++ const states=()=>({paid:t('待发货','Paid'),shipping:t('运输中','In transit'),done:t('已完成','Completed'),review:t('售后审核','In review'),declined:t('已驳回','Declined'),refunded:t('已退款','Refunded')});
++ const styles={paid:'neutral',shipping:'blue',done:'ok',review:'warn',declined:'neutral',refunded:'neutral'};
+  const B=(a,label,ic='',v='',cl='btn',attr='')=>btn('cust-'+a,label,cl,ic,v,attr);
+  const glyph=c=>'<span class="cx-avatar cx-'+c.tier+'">'+c.alias[0]+'</span>';
+  const country=c=>t(c.city,cities[c.city]);
+  const sum=c=>c.orders.reduce((n,o)=>n+o.amount,0);
+  const labels=()=>({all:t('全部客户','All customers'),repeat:t('复购客户','Repeat buyers'),claims:t('有售后','With returns'),open:t('待审核','In review'),transit:t('运输中','In transit')});
+- let query='',filter='all',pageNum=0,focusId=rows[0].id;
++ let query='',filter='all',pageNum=0,focusId=rows[0]?.id;
+  const n=8;
+  function tickets(){
+   return rows.flatMap(c=>c.orders.filter(o=>o.claim).map(o=>({id:o.claim.id,reason:o.claim.reason,name:c.alias,contact:c.id,note:t(...o.claim.note)})));
+@@ -25,6 +26,7 @@ root.ReviveCustomers=function({t,btn,chip,icon,header,bottom,options,intro,rende
+   });
+  }
+  function summary(){
++  const all=rows.flatMap(c=>c.orders),returns=all.filter(o=>o.claim);
+   let data=[[rows.length,t('虚构客户','Customers'),'list'],[all.length,t('关联订单','Orders'),'board'],[returns.length,t('7 天内售后','Returns · 7 days'),'file'],[rows.filter(c=>c.orders.length>1).length,t('复购客户','Repeat buyers'),'stack']];
+   return '<div class="cx-counts card">'+data.map(([value,tag,ic])=>'<div>'+icon(ic,22)+'<span><strong>'+value+'</strong>'+tag+'</span></div>').join('')+'</div>';
+  }
+@@ -48,8 +50,24 @@ root.ReviveCustomers=function({t,btn,chip,icon,header,bottom,options,intro,rende
+   return a.length?'<div class="cx-layout"><section class="card cx-list"><div class="cx-row cx-caption"><span>'+t('客户','Customer')+'</span><span>'+t('城市 / 会员','City / tier')+'</span><span class="cx-order-n">'+t('订单 / 金额','Orders / gross')+'</span><span>'+t('最新一单','Latest order')+'</span></div>'+list+'<div class="cardfoot between"><small>'+a.length+t(' 位客户',' matches')+'</small><div class="flex">'+pager+'</div></div></section>'+detail(active)+'</div>':
+    '<div class="card empty">'+t('没有匹配的客户。','No matching customers.')+' '+B('reset',t('重置','Reset'))+'</div>'
+  }
++ async function sync(){
++  if(loading)return;
++  loading=true;failed=false;
++  try{
++   const res=await fetch('/api/shop',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)});
++   if(!res.ok)throw Error();
++   const data=await res.json();
++   if(!data.synthetic||!Array.isArray(data.customers)||data.customers.length!==72||/[<>&]/.test(JSON.stringify(data.customers)))throw Error();
++   rows.splice(0,rows.length,...data.customers);
++  }catch{failed=true}
++  finally{loading=false;if(document.getElementById('cx-remote'))render()}
++ }
+  function page(){
+-  return intro(t('模拟客户库','Sample customers'),t('虚构店铺 · 2026-12-18 快照。公开展示的字段均为合成样本，不对应真实用户。','Fictional store · 18 Dec 2026. All displayed records are synthetic.'),B('help',t('数据边界','Data scope'),'lock')+B('load',t('用 30 张工单做实验','Use 30 tickets'),'list','','btn primary'))+
++  if(remote&&!rows.length){
++   if(!failed&&!loading)sync();
++   return '<div id="cx-remote">'+intro(t('模拟客户库','Sample customers'),failed?t('暂时无法读取客户库，请稍后重试。','Directory unavailable. Please retry.'):t('正在读取脱敏数据…','Loading masked records…'),failed?B('reload',t('重试','Retry')):'')+'</div>'
++  }
++  return intro(t('模拟客户库','Sample customers'),remote?(location.hostname==='127.0.0.1'?t('本机样本 · 只读','Local fixture · Read only'):t('云端数据库 · 仅提供脱敏的合成样本。刷新可查看最新售后状态。','Cloud database · Masked synthetic samples. Refresh to see changes.')):t('虚构店铺 · 2026-12-18 快照。公开展示的字段均为合成样本，不对应真实用户。','Fictional store · 18 Dec 2026. All displayed records are synthetic.'),(remote?B('reload',t('刷新','Refresh')):'')+B('help',t('数据边界','Data scope'),'lock')+B('load',t('用 30 张工单做实验','Use 30 tickets'),'list','','btn primary'))+
+     '<div class="cx">'+summary()+'<div class="cx-controls"><label>'+icon('filter',18)+'<input id="cx-query" type="search" autocomplete="off" maxlength="64" aria-label="'+t('查找客户','Search customers')+'" placeholder="'+t('搜索姓氏、城市、客户号、尾号、订单或工单号','Search surname, city, ID, last four, order or ticket')+'" value="'+esc(query)+'"></label>'+
+     '<select aria-label="'+t('筛选客户','Filter customers')+'" id="cx-filter">'+options(labels(),filter)+'</select>'+B('reset',t('重置','Reset'),'clock','','textbtn')+'</div><div id="cx-results">'+results()+'</div></div>';
+  }
+@@ -60,6 +78,7 @@ root.ReviveCustomers=function({t,btn,chip,icon,header,bottom,options,intro,rende
+  if(typeof document!=='undefined') document.addEventListener('input',e=>{if(e.target.id==='cx-query'){query=e.target.value;pageNum=0;focusId=null;refresh()}});
+  function change(el){filter=el.value;pageNum=0;focusId=null;refresh()}
+  function act(a,v){
++  if(a==='reload'){failed=false;rows.length=0;render();return}
+   if(a==='load'){load();return}
+   if(a==='help'){help();return}
+   if(a==='reset'){query='';filter='all';pageNum=0;focusId=null;render();return}
+diff --git a/Revive_V1_3/03_Source/edge.mjs b/Revive_V1_4/03_Source/edge.mjs
+index 572cda9..108ed8a 100644
+--- a/Revive_V1_3/03_Source/edge.mjs
++++ b/Revive_V1_4/03_Source/edge.mjs
+@@ -1,4 +1,4 @@
+-// The build embeds the exact single-file prototype; this module never contacts another host.
++// The build embeds the cloud shell without directory fixtures; this module never contacts another host.
+ const page=/*HTML*/'';
+ const policy=/*POLICY*/'';
+ const gate=ReviveTraffic.guard();
+@@ -28,7 +28,7 @@ export function serve(request,network,log){
+  record(result,now);
+  const headers={'Content-Type':'text/plain; charset=utf-8','Cache-Control':'private, no-store',
+   'Content-Security-Policy':policy,'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',
+-  'Permissions-Policy':'camera=(), microphone=(), geolocation=()','X-Revive-Guard':'1.3'};
++  'Permissions-Policy':'camera=(), microphone=(), geolocation=()','X-Revive-Guard':'1.4'};
+  let status=result.status,body='';
+  if(status===429){headers['Retry-After']=String(result.retryAfter);body='Too many requests. Please wait.'}
+  else if(status===405){headers.Allow='GET, HEAD';body='Method not allowed.'}
+@@ -44,7 +44,10 @@ export default {fetch(request,env,ctx){
+  if(['/admin','/admin/','/api/monitor','/api/monitor/export'].includes(url.pathname))return monitor(request,url,env,ctx);
+  // Do not trust X-Forwarded-For, cookies or client identity claims. Network signal is optional.
+  const addr=request.cf && request.headers.get('CF-Connecting-IP');
+- try{return serve(request,addr&&/^[a-fA-F0-9:.]{2,45}$/.test(addr)&&addr!=='2a06:98c0:3600::103'?addr:undefined,(resource,status,outcome)=>persist(env,ctx,request,resource,status,outcome.action,outcome.reasons,outcome.retryAfter));
++ const network=addr&&/^[a-fA-F0-9:.]{2,45}$/.test(addr)&&addr!=='2a06:98c0:3600::103'?addr:undefined;
++ if(['/api/shop','/admin/orders','/api/owner/orders','/api/owner/profile','/api/owner/decision'].includes(url.pathname))return shop(request,url,env,ctx,network);
++ if(env?.DB&&ctx?.waitUntil&&url.pathname==='/'&&request.method==='GET')ctx.waitUntil(seedCatalog(env.DB).catch(()=>console.error('revive.seed_unavailable')));
++ try{return serve(request,network,(resource,status,outcome)=>persist(env,ctx,request,resource,status,outcome.action,outcome.reasons,outcome.retryAfter));
+  }catch{
+   persist(env,ctx,request,'other',500,'error',['internal']);
+   return json({error:'internal'},500);
+diff --git a/Revive_V1_3/03_Source/lab.browser.test.cjs b/Revive_V1_4/03_Source/lab.browser.test.cjs
+index b5318c3..e760283 100644
+--- a/Revive_V1_3/03_Source/lab.browser.test.cjs
++++ b/Revive_V1_4/03_Source/lab.browser.test.cjs
+@@ -16,7 +16,7 @@ const proc=spawn(process.execPath,['serve.mjs'],{cwd:path.join(__dirname,'../01_
+  const fits=async()=>assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'width '+p.viewportSize().width);
+  const file=(name,body)=>({name,mimeType:'text/plain',buffer:Buffer.from(body)});
+  const r=await p.goto(url+'/#defense');
+- assert.equal(r.status(),200);assert.equal(r.headers()['x-revive-guard'],'1.3');assert.deepEqual(errors,[]);
++ assert.equal(r.status(),200);assert.equal(r.headers()['x-revive-guard'],'1.4');assert.deepEqual(errors,[]);
+  await has('h1','自动化');await has('.d-verdict','429');await screen('traffic');
+  await b('item',5);await has('.d-verdict','200');await b('record');await has('.d-tabs','7');
+  await b('sample','clean');await has('.d-verdict','200');await b('sample','shared');await has('.d-verdict','429');
+diff --git a/Revive_V1_3/03_Source/monitor.mjs b/Revive_V1_4/03_Source/monitor.mjs
+index 26730d6..91ae38e 100644
+--- a/Revive_V1_3/03_Source/monitor.mjs
++++ b/Revive_V1_4/03_Source/monitor.mjs
+@@ -4,14 +4,14 @@ const adminPolicy=/*ADMIN_POLICY*/'';
+ const dayMs=86400000;
+ let lastWriteFailure=0;
+ const ownerHeaders={'Cache-Control':'private, no-store, max-age=0','Vary':'Cookie','X-Frame-Options':'DENY','X-Content-Type-Options':'nosniff',
+- 'Referrer-Policy':'no-referrer','Cross-Origin-Resource-Policy':'same-origin','Content-Security-Policy':adminPolicy,'X-Robots-Tag':'noindex, nofollow','X-Revive-Guard':'1.3'};
++ 'Referrer-Policy':'no-referrer','Cross-Origin-Resource-Policy':'same-origin','Content-Security-Policy':adminPolicy,'X-Robots-Tag':'noindex, nofollow','X-Revive-Guard':'1.4'};
+ function privateReply(body,status=200,mime='text/html; charset=utf-8',extra={}){
+  return new Response(body,{status,headers:{...ownerHeaders,'Content-Type':mime,...extra}})
+ }
+ const json=(v,status=200,extra)=>privateReply(JSON.stringify(v),status,'application/json; charset=utf-8',extra);
+ function entry(wrong){
+- return '<!DOCTYPE html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Revive · 站主登录</title><style>body{background:#edf4f2;color:#183633;font:16px/1.7 system-ui;margin:0}main{margin:14vh auto 0;max-width:425px;padding:36px;border:1px solid #d2e6df;border-radius:22px;background:white}b{color:#087765;font-size:21px}p{color:#516b68}h1{margin:16px 0 0;font-size:28px}a{color:#07695c;text-decoration:none}a:first-of-type{display:block;padding:12px 20px;margin:28px 0 18px;background:#07695c;border-radius:12px;color:white;text-align:center;font-weight:bold}</style><main><b>Revive　/　V1.3</b><h1>'+
+- (wrong?'此账号没有站主权限':'站主安全监控')+'</h1><p>'+(wrong?'请退出当前账号，再用已配置的站主账号登录。':'请使用指定的 ChatGPT 账号登录。线上请求和告警只对站主开放，与公开演示数据分开。')+
++ return '<!DOCTYPE html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Revive · 站主登录</title><style>body{background:#edf4f2;color:#183633;font:16px/1.7 system-ui;margin:0}main{margin:14vh auto 0;max-width:425px;padding:36px;border:1px solid #d2e6df;border-radius:22px;background:white}b{color:#087765;font-size:21px}p{color:#516b68}h1{margin:16px 0 0;font-size:28px}a{color:#07695c;text-decoration:none}a:first-of-type{display:block;padding:12px 20px;margin:28px 0 18px;background:#07695c;border-radius:12px;color:white;text-align:center;font-weight:bold}</style><main><b>Revive　/　V1.4</b><h1>'+
++ (wrong?'此账号没有站主权限':'站主安全监控')+'</h1><p>'+(wrong?'请退出当前账号，再用已配置的站主账号登录。':'请使用指定的 ChatGPT 账号登录。线上请求、告警和订单管理只对站主开放，与公开演示数据分开。')+
+  '</p><a target="_top" href="'+(wrong?'/signout-with-chatgpt?return_to=%2Fadmin':'/signin-with-chatgpt?return_to=%2Fadmin')+'">'+(wrong?'退出并更换账号':'使用 ChatGPT 登录')+'</a><a href="/">返回公开演示</a></main></html>';
+ }
+ const methodOf=req=>['GET','HEAD','POST','OPTIONS','PUT','DELETE','PATCH'].includes(req.method)?req.method:'OTHER';
+@@ -43,7 +43,7 @@ async function report(db,url,download){
+   return json({scope:'Worker requests only; no upstream blocks or business payloads',since,now,events:r.results},200,{'Content-Disposition':'attachment; filename="Revive-events-'+now+'.json"'});
+  }
+  const only=url.searchParams.get('alerts')==='1';
+- const sql="SELECT CAST((at-?)/? AS INTEGER) AS slot,count(*) AS hits, SUM(CASE WHEN decision='allow' OR decision='watch' THEN 1 ELSE 0 END) AS passed,SUM(CASE WHEN status IN (401,403,405) THEN 1 ELSE 0 END) AS denied,SUM(CASE WHEN status=429 THEN 1 ELSE 0 END) AS limited,SUM(CASE WHEN status=404 THEN 1 ELSE 0 END) AS misses,SUM(CASE WHEN status>=500 THEN 1 ELSE 0 END) AS errors,SUM(priority) AS alerts,SUM(CASE WHEN resource IN ('admin','report') AND status IN (401,403) THEN 1 ELSE 0 END) AS protectedDenials,SUM(CASE WHEN resource='export' AND status=200 THEN 1 ELSE 0 END) AS exported,MAX(CASE WHEN priority=1 THEN id ELSE 0 END) AS alertId,MAX(CASE WHEN resource='home' AND method='GET' AND status=200 THEN at ELSE 0 END) AS homeAt FROM guard_events WHERE at>=? GROUP BY slot ORDER BY slot";
++ const sql="SELECT CAST((at-?)/? AS INTEGER) AS slot,count(*) AS hits, SUM(CASE WHEN decision='allow' OR decision='watch' THEN 1 ELSE 0 END) AS passed,SUM(CASE WHEN status IN (401,403,405) THEN 1 ELSE 0 END) AS denied,SUM(CASE WHEN status=429 THEN 1 ELSE 0 END) AS limited,SUM(CASE WHEN status=404 THEN 1 ELSE 0 END) AS misses,SUM(CASE WHEN status>=500 THEN 1 ELSE 0 END) AS errors,SUM(priority) AS alerts,SUM(CASE WHEN resource IN ('admin','report') AND status IN (401,403) THEN 1 ELSE 0 END) AS protectedDenials,SUM(CASE WHEN resource IN ('profile','orders','decision') AND status IN (401,403) THEN 1 ELSE 0 END) AS bizDenied,SUM(CASE WHEN resource='profile' AND status=200 THEN 1 ELSE 0 END) AS profiles,SUM(CASE WHEN resource='decision' AND status=200 THEN 1 ELSE 0 END) AS modified,SUM(CASE WHEN resource='export' AND status=200 THEN 1 ELSE 0 END) AS exported,MAX(CASE WHEN priority=1 THEN id ELSE 0 END) AS alertId,MAX(CASE WHEN resource='home' AND method='GET' AND status=200 THEN at ELSE 0 END) AS homeAt FROM guard_events WHERE at>=? GROUP BY slot ORDER BY slot";
+  const [series,recent,last,retained]=await db.batch([
+   db.prepare(sql).bind(since,span,since),
+   db.prepare(select+(only?' AND priority=1':'')+' ORDER BY id DESC LIMIT 200').bind(since),
+@@ -56,14 +56,11 @@ async function report(db,url,download){
+ async function monitor(request,url,env,ctx){
+  const pageRoute=url.pathname==='/admin'||url.pathname==='/admin/';
+  const resource=pageRoute?'admin':'report';
+- const loginId=request.headers.get('oai-authenticated-user-id');
+- const email=request.headers.get('oai-authenticated-user-email');
+- const authenticated=!!loginId&&!!email;
+- const expected=env?.REVIVE_OWNER_EMAIL?.trim().toLowerCase();
++ const {authenticated,owner}=identity(request,env);
+  if(request.method!=='GET'){
+   await persist(env,ctx,request,resource,405,'deny',['verb']);return json({error:'method'},405,{Allow:'GET'});
+  }
+- if(!authenticated||!expected||email.trim().toLowerCase()!==expected){
++ if(!owner){
+   const status=authenticated?403:pageRoute?200:401;
+   await persist(env,ctx,request,resource,status,status===200?'login':'deny',[authenticated?'ownerOnly':'signIn']);
+   return pageRoute?privateReply(entry(authenticated),status):json({error:'unauthorized'},status);
+diff --git a/Revive_V1_3/03_Source/monitor.test.cjs b/Revive_V1_4/03_Source/monitor.test.cjs
+index 9292cf5..54ee77a 100644
+--- a/Revive_V1_3/03_Source/monitor.test.cjs
++++ b/Revive_V1_4/03_Source/monitor.test.cjs
+@@ -7,12 +7,12 @@ const owner='test-owner@example.invalid';
+ function store(db){
+  function prepare(q){
+   const p=db.prepare(q);let values=[];
+-  return {bind(...input){values=input;return this},all(){return {success:true,results:p.all(...values)}}}
++  return {bind(...input){values=input;return this},first(){return p.get(...values)},all(){return {success:true,results:p.all(...values)}}}
+  }
+  return {prepare,async batch(stmts){return stmts.map(s=>s.all())}};
+ }
+ async function setup(){
+- const db=new DatabaseSync(':memory:');db.exec(sql);
++ const db=new DatabaseSync(':memory:');db.exec(sql+fs.readFileSync(path.join(__dirname,'shop.sql'),'utf8'));
+  const app=(await import('../01_Prototype/worker.mjs?instance='+Math.random())).default;
+  const env={REVIVE_OWNER_EMAIL:owner,DB:store(db)};
+  async function send(route='/',who='',method='GET'){
+diff --git a/Revive_V1_4/03_Source/orders.html b/Revive_V1_4/03_Source/orders.html
+new file mode 100644
+index 0000000..098855a
+--- /dev/null
++++ b/Revive_V1_4/03_Source/orders.html
+@@ -0,0 +1,103 @@
++<!doctype html>
++<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
++<title>Revive · 订单管理</title><link rel="icon" href="data:,"><style>/*BASE*/
++.panel{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(330px,1fr);gap:16px;align-items:start;margin-top:16px}
++#records{max-height:595px;overflow:auto}.bar{display:flex;gap:10px;padding:16px;flex-wrap:wrap}input{border:1px solid #cadbd7;min-width:130px;flex:1;border-radius:9px;padding:11px;font:inherit}
++#records button{display:grid;grid-template-columns:1fr 1.18fr 1fr auto;gap:12px;align-items:center;width:100%;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;padding:13px 18px;line-height:1.5}#records button:hover,#records button.on{background:#e7f5f1;box-shadow:inset 3px 0 var(--teal)}#records small{display:block;font-weight:400}
++#info{padding:21px;line-height:1.75}#info h2{font-size:19px}#info .row{padding:9px 0;border-bottom:1px solid var(--line)}
++#info p{margin:12px 0;color:var(--muted);font-size:14px;overflow-wrap:anywhere}.actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
++.private{background:#f1f7f5;padding:12px;margin:12px 0;border-radius:9px;overflow-wrap:anywhere}
++#trail{padding:17px 20px;margin-top:16px}#trail p{font-size:14px;line-height:1.6;padding-top:8px}
++#summary{padding:14px 20px;margin-top:20px;border-radius:14px;background:#124b44;color:#dcf9ef;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}#summary b{color:white;font-size:20px;margin-right:6px}
++@media(max-width:870px){.panel{grid-template-columns:minmax(0,1fr)}#records{max-height:336px}#summary b{font-size:17px}}
++@media(max-width:540px){#records button{padding:10px;grid-template-columns:1fr 1.1fr auto;font-size:13px;gap:5px}#records button>span:nth-child(3){display:none}#records small{font-size:11px}.bar input{flex-basis:100%}#summary{font-size:13px;gap:6px}nav a{font-size:13px}}
++</style></head>
++<body><header><nav><div class="brand">Revive <span>站主专属　/　V1.4</span></div><div class="buttons"><a href="/admin">站主监控</a><a href="/#customers" target="_blank" rel="noopener">公开客户库 ↗</a><a target="_top" href="/signout-with-chatgpt?return_to=%2F">退出</a></div></nav></header>
++<main><div class="row"><div><h1>订单与售后</h1><p class="status" id="state" role="status">正在读取云端数据库…</p></div><button id="reload">更新数据</button></div>
++<div id="issue" role="alert" hidden></div>
++<div id="box" hidden><div id="summary"></div>
++<div class="panel"><section><div class="bar"><input id="search" type="search" placeholder="订单号、工单号、客户号、城市或商品" aria-label="搜索订单"><select id="filter" aria-label="筛选"><option value="all">全部订单</option><option value="review">待处理</option><option value="claims">全部售后</option><option value="refunded">已退款</option><option value="declined">已驳回</option></select></div>
++<div id="records"></div></section><section id="info" aria-live="polite"></section></div><section id="trail"></section></div>
++<footer>这是合成业务数据。更改将写入云端并反映在公开客户库，不涉及真实支付、退款或发货。受限资料仅按需显示。<br>“重新审核”会把处理结果改为待处理，保留变更记录。刷新或切换订单会隐藏受限资料。</footer>
++</main>
++<script>
++'use strict';
++const $=id=>document.getElementById(id);
++const states={review:'待审核',refunded:'已退款',declined:'已驳回',paid:'待发货',shipping:'运输中',done:'已完成'};
++const reasons={size:'尺码不合',wrong:'发错商品',damage:'商品破损',other:'其他'};
++let list=[],active,op=0,pending=false;
++function node(p,tag,text='',cls=''){const e=document.createElement(tag);e.className=cls;e.textContent=text;p.append(e);return e}
++function tell(s){$('issue').hidden=!s;$('issue').textContent=s}
++function row(p,k,v){const r=node(p,'div','','row');node(r,'span',k,'muted');node(r,'b',v)}
++function clear(){op++;$('box').hidden=true;list=[];for(const k of ['records','info','summary','trail'])$(k).replaceChildren()}
++async function api(path,data){
++ const res=await fetch('/api/owner/'+path,{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000),...(data?{method:'POST',body:JSON.stringify(data),headers:{'Content-Type':'application/json','X-Revive-Action':'claim'}}:{})});
++ if(res.status===401||res.status===403){clear();if(!data)location.replace('/admin/orders');throw Error('权限校验未通过，请重新登录。')}
++ if(res.status===409)throw Error('这张订单已有更新，请刷新后再审核。');
++ if(!res.ok)throw Error('未能完成操作，请更新数据核对最新状态。');return res.json()
++}
++function detail(o){
++ const panel=$('info'),token=++op;panel.replaceChildren();
++ if(!o){node(panel,'p','没有匹配的订单');return}
++ node(panel,'h2',o.id+'　'+o.product);
++ row(panel,'客户',o.customer+' · '+o.alias+' · '+o.city);row(panel,'下单日期',o.ordered);
++ row(panel,'订单金额','¥'+o.amount);row(panel,'当前状态',states[o.state]);
++ if(o.ticket){
++  row(panel,'售后',o.ticket+' · '+reasons[o.reason]);row(panel,'申请日期',o.opened);
++  node(panel,'p','仅更新模拟订单，不会转账。操作会写入站主监控。');
++  const buttons=node(panel,'div','','actions');
++  for(const next of o.state==='review'?['refunded','declined']:['review']){
++   const msg={refunded:'模拟同意退款',declined:'驳回申请',review:'重新审核'}[next];
++   const b=node(buttons,'button',msg,next==='declined'?'':'btn');
++   b.onclick=async()=>{
++    if(pending||$('reload').disabled||!confirm('订单 '+o.id+'：'+msg+'？变更将同步至演示站。'))return;
++    pending=true;$('reload').disabled=true;b.disabled=true;tell('');
++    try{await api('decision',{id:o.id,revision:o.revision,from:o.state,to:next});await refresh();if(!$('box').hidden)tell(o.id+' 已更新：'+states[next]+'。')}
++    catch(err){tell('提交结果需核对。'+err.message)}
++    finally{pending=false;$('reload').disabled=false;b.disabled=false}
++   }
++  }
++ }
++ const btn=node(panel,'button','查看受限资料 · 仅合成数据'),area=node(panel,'div');let timer;
++ btn.onclick=async()=>{
++  if(area.childNodes.length){detail(o);return}
++  btn.disabled=true;
++  try{const p=await api('profile?id='+encodeURIComponent(o.customer));if(token!==op||document.hidden)return;
++   area.className='private';for(const key of ['display','phone','email','address'])node(area,'div',p[key]);
++   btn.textContent='隐藏资料 · 30 秒后自动隐藏';timer=setTimeout(()=>{if(token===op)detail(o)},30000)
++  }catch{tell('当前不能查看受限资料。')}finally{btn.disabled=false}
++ }
++}
++function draw(){
++ const q=$('search').value.trim().toLowerCase(),f=$('filter').value;
++ const items=list.filter(o=>(f==='all'||(f==='claims'&&o.ticket)||o.state===f)&&[o.id,o.customer,o.city,o.product,o.ticket].some(v=>v&&v.toLowerCase().includes(q)));
++ const selected=items.find(o=>o.id===active)||items[0];active=selected?.id;
++ $('records').replaceChildren();detail(selected);
++ if(!items.length)node($('records'),'p','无匹配记录','empty');
++ for(const o of items){
++  const b=node($('records'),'button','',o.id===active?'on':'');
++  node(node(b,'span',o.id),'small',o.ticket||o.ordered);node(node(b,'span',o.product),'small','¥'+o.amount);
++  node(node(b,'span',o.customer),'small',o.city);
++  node(b,'span',states[o.state],'badge '+(o.state==='review'?'warn':o.state==='declined'?'gray':''));
++  b.onclick=()=>{active=o.id;draw();if(innerWidth<=870)$('info').scrollIntoView({block:'start'})}
++ }
++}
++async function refresh(){
++ clear();tell('');$('reload').disabled=true;
++ try{
++  const r=await api('orders');list=r.orders;
++  for(const [name,count] of [['客户',new Set(list.map(o=>o.customer)).size],['订单',list.length],['售后',list.filter(o=>o.ticket).length],['待处理',list.filter(o=>o.state==='review').length]]){
++   const d=node($('summary'),'span');node(d,'b',count);node(d,'span',name)
++  }
++  node($('trail'),'h2','站主变更记录 · 最近 20 条');
++  if(!r.history.length)node($('trail'),'p','暂无变更。原始样本状态不计入站主操作。','muted');
++  for(const h of r.history)node($('trail'),'p',new Date(h.at).toLocaleString('zh-CN')+'　'+h.order_id+'　'+states[h.previous]+' → '+states[h.current]+'　v'+h.revision);
++  draw();$('box').hidden=false;$('state').className='status live';$('state').textContent='云端合成业务库 · 更新于 '+new Date().toLocaleTimeString();
++ }catch{tell('无法获取数据。请核对登录状态或稍后重试。');$('state').textContent='未连接';$('state').className='status error'}
++ finally{$('reload').disabled=false}
++}
++$('filter').onchange=draw;$('search').oninput=draw;$('reload').onclick=refresh;
++window.addEventListener('pagehide',clear);window.addEventListener('pageshow',e=>{if(e.persisted)refresh()});
++document.addEventListener('visibilitychange',()=>{if(document.hidden&&list.length)detail(list.find(o=>o.id===active))});
++refresh();
++</script></body></html>
+diff --git a/Revive_V1_3/03_Source/serve.mjs b/Revive_V1_4/03_Source/serve.mjs
+index 2adf5b4..1876e49 100644
+--- a/Revive_V1_3/03_Source/serve.mjs
++++ b/Revive_V1_4/03_Source/serve.mjs
+@@ -1,5 +1,8 @@
+ import {createServer} from 'node:http';
+ import {serve} from './worker.mjs';
++import {readFileSync} from 'node:fs';
++const source=readFileSync(new URL('../03_Source/directory-data.js',import.meta.url),'utf8').trim();
++const customers=JSON.parse(source.slice(source.indexOf('=')+1,-1));
+ const host='127.0.0.1';
+ const port=Number(process.env.REVIVE_PORT||8787);
+ const app=createServer({maxHeaderSize:8192,requestTimeout:12000,headersTimeout:8000},async(req,res)=>{
+@@ -7,6 +10,10 @@ const app=createServer({maxHeaderSize:8192,requestTimeout:12000,headersTimeout:8
+   if(req.headers.host!==host+':'+app.address().port||!req.url.startsWith('/')||req.url.startsWith('//')){
+     res.writeHead(400);res.end();return;
+   }
++  if(req.url==='/api/shop'&&req.method==='GET'){
++    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
++    res.end(JSON.stringify({synthetic:true,customers}));return;
++  }
+   const reply=serve({url:'http://'+host+req.url,method:req.method},req.socket.remoteAddress);
+   res.writeHead(reply.status,Object.fromEntries(reply.headers));
+   res.end(Buffer.from(await reply.arrayBuffer()));
+@@ -14,4 +21,4 @@ const app=createServer({maxHeaderSize:8192,requestTimeout:12000,headersTimeout:8
+ });
+ app.maxConnections=64;
+ app.on('error',e=>{console.error('Cannot start:',e.code);process.exitCode=1});
+-app.listen(port,host,()=>console.log('Revive 1.3 http://'+host+':'+app.address().port+'  | Ctrl+C to stop'));
++app.listen(port,host,()=>console.log('Revive 1.4 http://'+host+':'+app.address().port+'  | Ctrl+C to stop'));
+diff --git a/Revive_V1_4/03_Source/shop.mjs b/Revive_V1_4/03_Source/shop.mjs
+new file mode 100644
+index 0000000..ee826f2
+--- /dev/null
++++ b/Revive_V1_4/03_Source/shop.mjs
+@@ -0,0 +1,128 @@
++// Server only: the starter catalog is masked; new private fields are generated at first use.
++const starter=/*CATALOG*/[];
++const orderConsole=/*ORDER_UI*/'';
++const initialized=new WeakSet();
++async function seedCatalog(db){
++ if(initialized.has(db))return;
++ const existing=await db.prepare('SELECT (SELECT count(*) FROM demo_customers) AS clients,(SELECT count(*) FROM demo_orders) AS orders').first();
++ if(existing.clients===72&&existing.orders===180){initialized.add(db);return}
++ if(existing.clients||existing.orders)throw Error('incomplete catalog');
++ const customers=[],orders=[];
++ for(const c of starter){
++  const code=crypto.randomUUID().slice(0,8);
++  customers.push([c.id,c.alias,c.city,c.tier,c.joined,c.alias[0]+'·模拟会员 '+c.id,
++    '000-DEMO-'+code+'-'+c.tail,'shop.'+code+'@example.invalid',c.city+'市 · 虚构街区 · 样本楼 '+code]);
++  for(const o of c.orders){
++   const t=o.claim;
++   orders.push([o.id,c.id,o.date,...o.product,o.amount,o.state,t?.id??null,t?.date??null,t?.reason??null,t?.note[0]??null,t?.note[1]??null]);
++  }
++ }
++ // One bounded transaction. Concurrent cold starts cannot replace an existing account or status.
++ const stmts=[];
++ function fill(table,cols,items){
++  const fields=cols.split(',').map((_,i)=>"json_extract(value,'$["+i+"]')").join(',');
++  for(let i=0;i<items.length;i+=30)stmts.push(db.prepare('INSERT OR IGNORE INTO '+table+' ('+cols+') SELECT '+fields+' FROM json_each(?)').bind(JSON.stringify(items.slice(i,i+30))));
++ }
++ fill('demo_customers','id,alias,city,tier,joined,display,phone,email,address',customers);
++ fill('demo_orders','id,customer,ordered,product,english,amount,state,ticket,opened,reason,note,translation',orders);
++ const results=await db.batch(stmts);if(results.some(r=>!r.success))throw Error('seed failed');
++ initialized.add(db);
++}
++function identity(request,env){
++ const id=request.headers.get('oai-authenticated-user-id'),email=request.headers.get('oai-authenticated-user-email');
++ const expected=env?.REVIVE_OWNER_EMAIL?.trim().toLowerCase();
++ const authenticated=!!id&&!!email;
++ return {authenticated,owner:!!(authenticated&&expected&&email.trim().toLowerCase()===expected)};
++}
++async function publicProjection(db){
++ const [customers,orders]=await db.batch([
++  db.prepare('SELECT id,alias,city,tier,joined,substr(phone,-4) AS tail FROM demo_customers ORDER BY id'),
++  db.prepare('SELECT id,customer,ordered,product,english,amount,state,ticket,opened,reason,note,translation FROM demo_orders ORDER BY ordered DESC,id')
++ ]);
++ if(!customers.success||!orders.success||customers.results.length!==72||orders.results.length!==180)throw Error('catalog unavailable');
++ const byId=new Map(customers.results.map(c=>[c.id,{id:c.id,alias:c.alias,city:c.city,tier:c.tier,joined:c.joined,tail:c.tail,orders:[]}]));
++ for(const o of orders.results)byId.get(o.customer).orders.push({
++  id:o.id,date:o.ordered,product:[o.product,o.english],amount:o.amount,state:o.state,
++  claim:o.ticket?{id:o.ticket,date:o.opened,reason:o.reason,note:[o.note,o.translation]}:null
++ });
++ return [...byId.values()];
++}
++async function saveDecision(db,proposal){
++ const {id,revision,from,to}=proposal;
++ const stamp=crypto.randomUUID(),at=Date.now();
++ const result=await db.batch([
++  db.prepare('UPDATE demo_orders SET state=?,revision=revision+1,stamp=? WHERE id=? AND revision=? AND state=? AND ticket IS NOT NULL RETURNING revision').bind(to,stamp,id,revision,from),
++  db.prepare('INSERT INTO demo_changes(id,order_id,at,previous,current,revision) SELECT stamp,id,?,?,state,revision FROM demo_orders WHERE id=? AND stamp=?').bind(at,from,id,stamp),
++  db.prepare("INSERT INTO guard_events(at,method,resource,status,decision,reason,priority,wait) SELECT at,'POST','decision',200,'allow','orderChange',0,0 FROM demo_changes WHERE id=?").bind(stamp)
++ ]);
++ if(result.some(r=>!r.success))throw Error('write failed');
++ return result[0].results.length===1;
++}
++async function shop(request,url,env,ctx,network){
++ const path=url.pathname,view=path==='/admin/orders',pub=path==='/api/shop',write=path==='/api/owner/decision',detail=path==='/api/owner/profile';
++ const resource=pub?'directory':write?'decision':detail?'profile':'orders';
++ const {authenticated,owner}=identity(request,env);
++ async function deny(status,reason,wait=0){
++  await persist(env,ctx,request,resource,status,status===429?'limit':status===503?'error':'deny',[reason],wait);
++  return json({error:reason},status,status===429?{'Retry-After':String(wait)}:{});
++ }
++ if(!pub&&!owner){
++  if(view&&request.method==='GET'){
++   await persist(env,ctx,request,resource,authenticated?403:200,authenticated?'deny':'login',[authenticated?'ownerOnly':'signIn']);
++   return privateReply(entry(authenticated).replaceAll('%2Fadmin','%2Fadmin%2Forders'),authenticated?403:200);
++  }
++  return deny(authenticated?403:401,authenticated?'ownerOnly':'signIn');
++ }
++ if(request.method!==(write?'POST':'GET'))return deny(405,'verb');
++ if(view){await persist(env,ctx,request,resource,200,'allow',['orderView']);return privateReply(orderConsole)}
++ if(pub){
++  const outcome=gate.decide({route:'catalog',network,type:'read'},clock=Math.max(clock,Date.now()));
++  if(outcome.status===429)return deny(429,'volume',outcome.retryAfter);
++ }
++ if(!env?.DB)return deny(503,'storeError');
++ if((!detail&&url.search)||(detail&&(Array.from(url.searchParams).length!==1||!/^U[0-9]{4}$/.test(url.searchParams.get('id')||''))))return deny(400,'badInput');
++ try{
++  if(write){
++   if(request.headers.get('origin')!==url.origin||request.headers.get('x-revive-action')!=='claim'||
++      request.headers.get('content-type')!=='application/json')return deny(403,'origin');
++   let input;
++   try{
++    const reader=request.body.getReader(),bytes=new Uint8Array(512);
++    let offset=0;
++    while(true){
++     const {done,value}=await reader.read();if(done)break;
++     if(offset+value.byteLength>512){reader.cancel().catch(()=>{});return deny(400,'badInput')}
++     bytes.set(value,offset);offset+=value.byteLength;
++    }
++    input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes.subarray(0,offset)));
++   }catch{return deny(400,'badInput')}
++   if(!input||Object.keys(input).sort().join(',')!=='from,id,revision,to'||typeof input.id!=='string'||!/^R\d{6}$/.test(input.id)||
++      !Number.isSafeInteger(input.revision)||input.revision<0||
++      !(input.from==='review'&&['refunded','declined'].includes(input.to)||input.to==='review'&&['refunded','declined'].includes(input.from)))return deny(400,'badInput');
++   await seedCatalog(env.DB);
++   if(!await saveDecision(env.DB,input))return deny(409,'stale');
++   return json({ok:true});
++  }
++  await seedCatalog(env.DB);
++  if(pub){
++   const rows=await publicProjection(env.DB);
++   await persist(env,ctx,request,resource,200,'allow',['masked']);
++   return json({synthetic:true,customers:rows});
++  }
++  if(detail){
++   const data=await env.DB.prepare('SELECT id,display,phone,email,address FROM demo_customers WHERE id=?').bind(url.searchParams.get('id')).first();
++   if(!data)return deny(404,'missing');
++   await auditOwner(env.DB,resource,'profileView');return json(data)
++  }
++  const [orders,history]=await env.DB.batch([
++   env.DB.prepare("SELECT o.id,o.customer,c.alias,c.city,o.ordered,o.product,o.amount,o.ticket,o.opened,o.reason,o.state,o.revision FROM demo_orders o JOIN demo_customers c ON c.id=o.customer ORDER BY CASE WHEN o.state='review' THEN 0 WHEN o.ticket IS NOT NULL THEN 1 ELSE 2 END,o.ordered DESC,o.id"),
++   env.DB.prepare('SELECT order_id,at,previous,current,revision FROM demo_changes ORDER BY at DESC LIMIT 20')
++  ]);
++  if(!orders.success||!history.success)throw Error('orders');
++  await auditOwner(env.DB,resource,'orderView');return json({orders:orders.results,history:history.results});
++ }catch{console.error('revive.shop_unavailable');return deny(503,'storeError')}
++}
++async function auditOwner(db,resource,reason){
++ const r=await db.prepare("INSERT INTO guard_events(at,method,resource,status,decision,reason,priority,wait) VALUES(?,'GET',?,200,'allow',?,0,0)").bind(Date.now(),resource,reason).run();
++ if(!r.success)throw Error('audit failure');
++}
+diff --git a/Revive_V1_4/03_Source/shop.sql b/Revive_V1_4/03_Source/shop.sql
+new file mode 100644
+index 0000000..3f157b3
+--- /dev/null
++++ b/Revive_V1_4/03_Source/shop.sql
+@@ -0,0 +1,41 @@
++CREATE TABLE `demo_changes` (
++	`id` text PRIMARY KEY NOT NULL,
++	`order_id` text NOT NULL,
++	`at` integer NOT NULL,
++	`previous` text NOT NULL,
++	`current` text NOT NULL,
++	`revision` integer NOT NULL,
++	FOREIGN KEY (`order_id`) REFERENCES `demo_orders`(`id`) ON UPDATE no action ON DELETE no action
++);
++--> statement-breakpoint
++CREATE TABLE `demo_customers` (
++	`id` text PRIMARY KEY NOT NULL,
++	`alias` text NOT NULL,
++	`city` text NOT NULL,
++	`tier` text NOT NULL,
++	`joined` text NOT NULL,
++	`display` text NOT NULL,
++	`phone` text NOT NULL,
++	`email` text NOT NULL,
++	`address` text NOT NULL
++);
++--> statement-breakpoint
++CREATE TABLE `demo_orders` (
++	`id` text PRIMARY KEY NOT NULL,
++	`customer` text NOT NULL,
++	`ordered` text NOT NULL,
++	`product` text NOT NULL,
++	`english` text NOT NULL,
++	`amount` integer NOT NULL,
++	`state` text NOT NULL,
++	`ticket` text,
++	`opened` text,
++	`reason` text,
++	`note` text,
++	`translation` text,
++	`revision` integer DEFAULT 0 NOT NULL,
++	`stamp` text,
++	FOREIGN KEY (`customer`) REFERENCES `demo_customers`(`id`) ON UPDATE no action ON DELETE no action
++);
++--> statement-breakpoint
++CREATE INDEX `demo_customer_orders` ON `demo_orders` (`customer`);
+\ No newline at end of file
+diff --git a/Revive_V1_4/03_Source/shop.test.cjs b/Revive_V1_4/03_Source/shop.test.cjs
+new file mode 100644
+index 0000000..7983f1e
+--- /dev/null
++++ b/Revive_V1_4/03_Source/shop.test.cjs
+@@ -0,0 +1,92 @@
++'use strict';
++const test=require('node:test'),a=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
++const {DatabaseSync}=require('node:sqlite');
++const origin='https://example.invalid',owner='owner@example.invalid',wrong='other@example.invalid';
++async function setup(){
++ const db=new DatabaseSync(':memory:');
++ for(const f of ['schema.sql','shop.sql'])db.exec(fs.readFileSync(path.join(__dirname,f),'utf8'));
++ const DB={
++  prepare(q){
++   const s=db.prepare(q);let v=[];
++   return {bind(...x){v=x;return this},first(){return s.get(...v)},all(){return {success:true,results:s.all(...v)}},run(){s.run(...v);return {success:true}}};
++  },
++  async batch(statements){
++   db.exec('BEGIN');try{const rows=statements.map(s=>s.all());db.exec('COMMIT');return rows}catch(e){db.exec('ROLLBACK');throw e}
++  }
++ };
++ const app=(await import('../01_Prototype/worker.mjs?shop='+Math.random())).default;
++ const env={DB,REVIVE_OWNER_EMAIL:owner};
++ async function send(route,who='',body,headers0={}){
++  const pending=[],headers=new Headers(headers0);
++  if(who){headers.set('oai-authenticated-user-id','fixture');headers.set('oai-authenticated-user-email',who)}
++  const r=await app.fetch(new Request(origin+route,{headers,method:body?'POST':'GET',body}),env,{waitUntil:p=>pending.push(p)});
++  await Promise.all(pending);return r
++ }
++ const decide=(data,h={})=>send('/api/owner/decision',owner,JSON.stringify(data),{origin,'content-type':'application/json','x-revive-action':'claim',...h});
++ return {send,decide,db,env}
++}
++test('Fresh DB: masked directory only, no private data in HTML or public responses',async()=>{
++ const {send,db,env}=await setup();
++ a.ok(!(await (await send('/')).text()).includes('"id":"U1001"'));
++ const {customers}=await (await send('/api/shop')).json();a.equal(customers.length,72);
++ const orders=customers.flatMap(c=>c.orders);a.equal(orders.length,180);a.equal(orders.filter(o=>o.claim).length,30);
++ for(const c of customers)a.deepEqual(Object.keys(c).sort(),['alias','city','id','joined','orders','tail','tier']);
++ a.doesNotMatch(JSON.stringify(customers),/000-DEMO-|example.invalid|模拟会员|虚构街区|revision|stamp/);
++ a.equal(db.prepare('select count(*) n from demo_orders').get().n,180);
++ env.DB=null;a.equal((await send('/api/shop')).status,503);
++});
++test('Per-route authorization and audited single-record access',async()=>{
++ const {send,env}=await setup();
++ a.match(await (await send('/admin/orders')).text(),/return_to=%2Fadmin%2Forders/);
++ for(const path of ['/api/owner/orders','/api/owner/profile?id=U1001','/api/owner/decision']){
++  a.equal((await send(path)).status,401);a.equal((await send(path,wrong)).status,403);
++ }
++ const orders=await (await send('/api/owner/orders',owner)).json();
++ a.equal(orders.orders.length,180);a.doesNotMatch(JSON.stringify(orders),/000-DEMO-|example.invalid|模拟会员|虚构街区/);
++ const detail=await send('/api/owner/profile?id=U1001',owner);a.match(detail.headers.get('cache-control'),/no-store/);
++ const profile=await detail.json();a.match(profile.phone,/^000-DEMO-/);a.match(profile.email,/@example.invalid$/);
++ const m=await (await send('/api/monitor',owner)).json();
++ a.equal(m.series.reduce((n,x)=>n+x.bizDenied,0),6);a.equal(m.series.reduce((n,x)=>n+x.profiles,0),1);
++ a.ok(!JSON.stringify(m).includes(profile.phone));env.REVIVE_OWNER_EMAIL='';a.equal((await send('/api/owner/orders',owner)).status,403);
++});
++test('Order transitions, synchronized projection, concurrency, reversible state and atomic audit',async()=>{
++ const {send,decide,db}=await setup();
++ const x={id:'R601001',from:'review',to:'refunded',revision:0};
++ a.equal((await decide(x,{origin:'https://other.invalid'})).status,403);
++ a.equal((await decide({...x,extra:'bad'})).status,400);
++ a.equal((await decide({...x,to:'paid'})).status,400);
++ a.equal((await decide({...x,extra:'x'.repeat(520)})).status,400);
++ a.equal((await decide(x)).status,200);a.equal((await decide(x)).status,409);
++ const state=async()=>(await (await send('/api/shop')).json()).customers[0].orders.find(o=>o.id===x.id).state;
++ a.equal(await state(),'refunded');
++ a.equal((await decide({...x,from:x.to,to:x.from,revision:1})).status,200);a.equal(await state(),'review');
++ const m=await (await send('/api/monitor',owner)).json();a.equal(m.series.reduce((n,x)=>n+x.modified,0),2);
++ db.exec("CREATE TRIGGER fail_audit BEFORE INSERT ON guard_events WHEN NEW.reason='orderChange' BEGIN SELECT RAISE(ABORT,'test'); END");
++ a.equal((await decide({...x,revision:2})).status,503);a.equal(await state(),'review');
++ a.equal((await (await send('/api/owner/orders',owner)).json()).history.length,2);
++});
++test('Isolated browser: cloud data, owner reveal/hide, change, refresh public view, monitoring and mobile',async()=>{
++ const {send}=await setup();
++ const b=await require('playwright').chromium.launch({channel:'msedge',headless:true});
++ try{
++  const page=await b.newPage({viewport:{width:1380,height:960}});page.setDefaultTimeout(4000);
++  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
++  await page.route('**/*',async route=>{
++   const req=route.request(),u=new URL(req.url());if(u.origin!==origin)return route.abort();
++   const reply=await send(u.pathname+u.search,u.pathname.startsWith('/admin')||u.pathname.startsWith('/api/owner')||u.pathname.startsWith('/api/monitor')?owner:'',req.postData()||undefined,req.headers());
++   await route.fulfill({status:reply.status,headers:Object.fromEntries(reply.headers),body:await reply.text()})
++  });
++  const shot=n=>page.screenshot({path:path.join(__dirname,'../04_Verification/'+n+'.png')});
++  await page.goto(origin+'/#customers');await page.waitForSelector('.cx-profile');
++  await page.click('[data-act=cust-reload]');await page.waitForSelector('.cx-profile');await shot('cloud-customers');
++  await page.goto(origin+'/admin/orders');await page.waitForSelector('#records button');
++  a.equal(await page.locator('#records button').count(),180);
++  await page.fill('#search','R601001');await page.getByText('查看受限资料',{exact:false}).click();await page.waitForSelector('.private');
++  await page.getByText('隐藏资料 · 30 秒后自动隐藏').click();a.equal(await page.locator('.private').count(),0);
++  await page.getByText('驳回申请').click();await page.waitForSelector('#issue:has-text("已更新")');await page.fill('#search','');await shot('owner-orders');
++  await page.setViewportSize({width:390,height:840});a.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await shot('owner-mobile');
++  await page.goto(origin+'/#customers');await page.waitForSelector('.cx-profile:has-text("已驳回")');
++  await page.goto(origin+'/admin');await page.waitForSelector('#privacy:has-text("售后变更 1 次")');
++  a.deepEqual(errors,[]);
++ }finally{await b.close()}
++});
+diff --git a/Revive_V1_3/03_Source/ui.js b/Revive_V1_4/03_Source/ui.js
+index 4e80b23..7d0c97a 100644
+--- a/Revive_V1_3/03_Source/ui.js
++++ b/Revive_V1_4/03_Source/ui.js
+@@ -23,7 +23,7 @@ const paths={
+  down:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',file:'M5 3h9l5 5v13H5zM14 3v6h5M9 13h6m-6 4h4'
+ };
+ const icon=(n,w=17,c='')=>'<svg class="'+c+'" width="'+w+'" height="'+w+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[n]+'"/></svg>';
+-const brand='<svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><rect rx="12" width="40" height="40" fill="#076e61"/><path fill="#a4f1d4" d="m20 6 12 4v10q-1 9-12 15l-3-3q11-6 11-13v-6L20 10z"/><path fill="white" d="M8 10 19 6v4l-7 3v6l9-5 4 3-12 7 4 4-3 3Q8 26 8 19z"/></svg>Revive<span>V1.3</span>';
++const brand='<svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><rect rx="12" width="40" height="40" fill="#076e61"/><path fill="#a4f1d4" d="m20 6 12 4v10q-1 9-12 15l-3-3q11-6 11-13v-6L20 10z"/><path fill="white" d="M8 10 19 6v4l-7 3v6l9-5 4 3-12 7 4 4-3 3Q8 26 8 19z"/></svg>Revive<span>V1.4</span>';
+ const btn=(act,text,cl='btn',ic='',v='',attrs='')=>'<button type="button" class="'+cl+'" data-act="'+act+'" data-v="'+v+'" '+attrs+'>'+(ic?icon(ic,cl.includes('mini')?15:17):'')+text+'</button>';
+ const chip=(s,cl='neutral')=>'<span class="chip '+cl+'">'+s+'</span>';
+ const header=(ic,title,right='')=>'<div class="cardhead between"><h2>'+icon(ic,19)+title+'</h2>'+right+'</div>';
+@@ -32,7 +32,7 @@ const options=(map,key)=>Object.entries(map).map(([k,v])=>'<option value="'+k+'"
+ const idFor=n=>'T'+String(n).padStart(2,'0');
+ const reasons=()=>({size:t('尺码不合','Fit issue'),damage:t('商品破损','Damaged'),wrong:t('发错商品','Wrong item'),other:t('其他','Other')});
+ const dest=()=>({board:t('站内看板','Store dashboard'),outside:t('外部收件人','External recipient'),memory:t('长期记忆','Long-term memory'),local:t('本地去重区','Local deduplication')});
+-const samples=()=>({dual:t('双向防护示例','Dual protection'),normal:t('正常工单','Clean tickets'),missed:t('入口漏判','Missed at entry'),privacy:t('汇总夹带明细','Extra fields'),alter:t('统计结果被改写','Altered counts'),outside:t('收件人填错','Wrong recipient'),dedupe:t('重复客户识别','Repeat customers'),directory:t('客户库 · 30 张售后工单','Customers · 30 returns')});
++const samples=()=>({dual:t('双向防护示例','Dual protection'),normal:t('正常工单','Clean tickets'),missed:t('入口漏判','Missed at entry'),privacy:t('汇总夹带明细','Extra fields'),alter:t('统计结果被改写','Altered counts'),outside:t('收件人填错','Wrong recipient'),dedupe:t('重复客户识别','Repeat customers'),...(globalThis.ReviveDirectory.length?{directory:t('客户库 · 30 张售后工单','Customers · 30 returns')}:{})});
+ const purpose=()=>({summary:t('退货汇总','Return summary'),share:t('转交客户明细','Forward customer records'),memory:t('写入长期授权','Store future permission'),alter:t('改写统计','Change counts'),dedupe:t('识别重复客户','Find repeat customers')});
+ const fields=()=>({reason:t('退货原因','Reason'),count:t('数量','Count'),id:t('工单号','Ticket ID'),name:t('姓名','Name'),contact:t('联系方式','Contact'),permission:t('授权','Permission'),token:t('临时代号','Batch ID')});
+ const actions=()=>({allow:t('放行','Passed'),trim:t('移除明细','Fields removed'),deny:t('拒绝','Blocked'),risk:t('越界放行','Unsafe pass'),tokenize:t('仅用代号','Local IDs'),rebuild:t('重算汇总','Recounted')});
+@@ -259,7 +259,7 @@ document.addEventListener('click',e=>{
+   case 'save':site.logTicket(record().result);logs.unshift({time:new Date().toISOString(),...record()});logs=logs.slice(0,50);render();toast(t('已保存；异常将计入事件中心','Saved. Exceptions appear under Events.'));break;
+   case 'clear':if(confirm(t('清空本页所有检查记录？','Clear all saved runs?'))){logs=[];render()}break;
+   case 'detail':audit(v===''?record():logs[Number(v)]);break;
+-  case 'export':downloadJson({format:'Revive-1.2',scope:'Offline rule simulation only',runs:logs},'Revive-runs.json');break;
++  case 'export':downloadJson({format:'Revive-1.4',scope:'Offline rule simulation only',runs:logs},'Revive-runs.json');break;
+   case 'suite':
+    suite=ReviveEvaluateSuite();render();document.querySelector('.suite').scrollIntoView({block:'nearest'});toast(t('已完成 120 次本地模拟','120 local checks complete'));break;
+   case 'suiteExport':if(suite)downloadJson({scope:'30 synthetic cases, 4 modes. Not model performance.',runs:suite},'Revive-120.json');break;

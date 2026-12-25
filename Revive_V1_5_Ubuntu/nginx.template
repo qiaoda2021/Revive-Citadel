@@ -1,0 +1,29 @@
+limit_req_zone $binary_remote_addr zone=revive15_guest:1m rate=8r/s;
+log_format revive15_safe '$time_iso8601 $request_method $status $body_bytes_sent';
+server {
+    listen 80;
+    server_name 39.109.58.67;
+    root /var/www/revive-v15-391095867;
+    server_tokens off;
+    access_log /var/log/nginx/revive-v15-access.log revive15_safe;
+    client_max_body_size 16k;
+    limit_req zone=revive15_guest burst=20 nodelay;
+    limit_req_status 429;
+    add_header Content-Security-Policy "@@POLICY@@" always;
+    add_header Cache-Control "no-store" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+    if ($request_method !~ ^(GET|HEAD)$) { return 405; }
+    location = / { try_files /index.html =404; }
+    location = /index.html { try_files /index.html =404; }
+    location = /favicon.ico { return 204; }
+    location = /robots.txt { default_type text/plain; return 200 "User-agent: *\nDisallow: /\n"; }
+    location = /user { return 302 @@CLOUD@@/user; }
+    location = /admin { return 302 @@CLOUD@@/admin; }
+    location = /admin/ { return 302 @@CLOUD@@/admin; }
+    location = /admin/products { return 302 @@CLOUD@@/admin/products; }
+    location = /admin/orders { return 302 @@CLOUD@@/admin/orders; }
+    location = /admin/customers { return 302 @@CLOUD@@/admin/customers; }
+    location / { return 404; }
+}

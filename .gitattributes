@@ -1,0 +1,6 @@
+# Generated pages, script whitelists and archived inputs depend on exact bytes.
+* -text
+*.zip binary
+*.png binary
+*.jpg binary
+*.mp4 binary

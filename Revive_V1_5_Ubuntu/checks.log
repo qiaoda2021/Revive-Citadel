@@ -1,0 +1,11 @@
+{
+  originalGuest: 'd97f147c22cacd27ffd50bdb4dcfe791c1e6907c0bfb92950e514f2abbb98911',
+  ubuntu: '91146123b7b93a1068932a688beda7326c47547c2c6ba3cf30b965a00aecd814',
+  installer: 'e2a70ad8e87996d0eed9c3263ff119be5e776a9686fb69aaf1c30c3a0ef63264',
+  scripts: 11
+}
+bash -n revive-install.sh: 0
+/d/下载/康莱德/Revive_V1_5_Ubuntu/tmp.FrtiwTsH90/index.html: OK
+Revive V1.5 payload verified. No installation.
+PASS: localhost 200, desktop and mobile, CSP, demo tabs, 2 HTTPS login destinations, no password field or customer tab. No live login attempted.
+PASS: rollback branch refused modified files; identical config archived; content preserved. Filesystem simulation only, no service execution.

@@ -1,0 +1,46 @@
+Production switch
+release.tar.gz: OK
+revive.html: OK
+https.conf: OK
+switch.sh: OK
+/var/www/citadel-35/index.html: OK
+/var/www/citadel-35/revive.html: OK
+/etc/nginx/conf.d/citadel-35.conf: OK
+backup/index.html: OK
+backup/revive.html: OK
+backup/https.conf: OK
+active
+active
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+HTTPS OK: / a451d7051b8b5f93fe72d568b97e1e150b0c4f1d49a6b020c47ec529ae566d70 /revive e89d4440a85d621dc5c411704460a5faac6f509ed6ea83b059c3640a571e0825 CSP=backup/https.conf
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+HTTPS OK: / a451d7051b8b5f93fe72d568b97e1e150b0c4f1d49a6b020c47ec529ae566d70 /revive e89d4440a85d621dc5c411704460a5faac6f509ed6ea83b059c3640a571e0825 CSP=.switch.4NWs9Ynu/bridge
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+HTTPS OK: / a451d7051b8b5f93fe72d568b97e1e150b0c4f1d49a6b020c47ec529ae566d70 /revive f2d12380265564af863d10ad49d374871e3824be7d9029780ebd6432a737a6f5 CSP=./https.conf
+OK apply
+active
+active
+a451d7051b8b5f93fe72d568b97e1e150b0c4f1d49a6b020c47ec529ae566d70  /var/www/citadel-35/index.html
+f2d12380265564af863d10ad49d374871e3824be7d9029780ebd6432a737a6f5  /var/www/citadel-35/revive.html
+2250d0aa09de82afe9630aacb0c20a97a8a74de641a9362437f119356b8ac8d9  /etc/nginx/conf.d/citadel-35.conf
+Fri Dec 25 11:37:31 UTC 2026
+PUBLISH_OK
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+
+Public Edge
+/ 200 a451d7051b8b5f93fe72d568b97e1e150b0c4f1d49a6b020c47ec529ae566d70 CSP OK TLS 1.3 2026-12-31T01:40:49.000Z
+/revive 200 f2d12380265564af863d10ad49d374871e3824be7d9029780ebd6432a737a6f5 CSP OK TLS 1.3 2026-12-31T01:40:49.000Z
+Chinese overview, demo rollback, traffic and text check OK
+/revive?lang=en 200 f2d12380265564af863d10ad49d374871e3824be7d9029780ebd6432a737a6f5 CSP OK TLS 1.3 2026-12-31T01:40:49.000Z
+English mobile overview, export dialog and browser console OK
+
+Public curl
+/?lang=zh HTTP 200 TLS OK CSP OK A451D7051B8B5F93FE72D568B97E1E150B0C4F1D49A6B020C47EC529AE566D70
+/revive HTTP 200 TLS OK CSP OK F2D12380265564AF863D10AD49D374871E3824BE7D9029780EBD6432A737A6F5
+/user 302 original store OK
+/admin 302 original store OK
+2026-12-25T19:38:48.5241899+08:00

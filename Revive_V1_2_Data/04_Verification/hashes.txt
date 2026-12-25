@@ -1,0 +1,17 @@
+
+Algorithm : SHA256
+Hash      : 0F4566136DC7AC10A53CE7F5F9C9D34C08F6181830FFB64E7A53F74EEA9A7BF8
+Path      : D:\下载\康莱德\Revive_V1_2\01_Prototype\Revive.html
+
+Algorithm : SHA256
+Hash      : 94AD4C9C4DA85237913941C3784535ACCE5A123AE177B3EF8954469307B929F8
+Path      : D:\下载\康莱德\Revive_V1_2_Data\01_Prototype\Revive.html
+
+Algorithm : SHA256
+Hash      : 9B8E76E3EFC57AC468066AAF464E5470B2017B51D5684B79C4E091134A0A9EC8
+Path      : D:\下载\康莱德\Revive_V1_2_Data\02_Local_Only\synthetic-customers.json
+
+Algorithm : SHA256
+Hash      : 388F220FF441028DCE31731EF44E8EAACC56A55BDEE69D7B2A212BEE3BAA947F
+Path      : D:\下载\康莱德\revive-cloud-publish\dist\server\index.js
+

@@ -1,0 +1,17 @@
+revive.shop_unavailable
+✔ Fresh DB: owner-only masked directory, no private data in HTML or masked responses (41.6073ms)
+✔ Per-route authorization and audited single-record access (12.1055ms)
+✔ Order transitions, synchronized projection, concurrency, reversible state and atomic audit (17.8327ms)
+✔ Isolated browser: cloud data, owner reveal/hide, change, refresh admin directory, monitoring and mobile (2465.9236ms)
+✔ Dual sign-in: customer data, orders, monitoring and inventory independently require owner (11.7766ms)
+✔ Inventory: all 12 historic products, add/edit and stale revision, no retrospective order updates (12.2077ms)
+✔ Member favorites are isolated and idempotent (6.4219ms)
+✔ Browser: login chooser, role-specific navigation, favorites and stock edits at desktop/mobile (2926.0438ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5565.6197

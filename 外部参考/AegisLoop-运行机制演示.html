@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AegisLoop · 它住进服务器，替你把夜班值了</title>
+<style>
+  :root{
+    --bg:#060a11;
+    --bg-2:#0a111c;
+    --panel:#0c1522;
+    --panel-2:#101b2b;
+    --line:rgba(122,168,220,.16);
+    --line-strong:rgba(122,190,240,.36);
+    --text:#e8eef6;
+    --muted:#8a9cb4;
+    --dim:#5c6e86;
+    --mint:#3ff2b0;
+    --cyan:#5ad7ff;
+    --amber:#ffb454;
+    --red:#ff606d;
+    --f-display:"Songti SC","STSong","Noto Serif SC",Georgia,serif;
+    --f-body:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    --f-mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--f-body);
+    line-height:1.7;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+    overflow-x:hidden;
+    position:relative;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;z-index:-2;
+    background-image:
+      linear-gradient(rgba(110,160,220,.045) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(110,160,220,.045) 1px,transparent 1px);
+    background-size:48px 48px;
+    mask-image:radial-gradient(ellipse 95% 70% at 50% 0%,#000 30%,transparent 88%);
+    -webkit-mask-image:radial-gradient(ellipse 95% 70% at 50% 0%,#000 30%,transparent 88%);
+  }
+  body::after{
+    content:"";position:fixed;inset:0;z-index:-3;
+    background:
+      radial-gradient(720px 380px at 8% -6%,rgba(63,242,176,.13),transparent 70%),
+      radial-gradient(760px 420px at 94% 4%,rgba(90,215,255,.12),transparent 70%),
+      radial-gradient(820px 460px at 50% 108%,rgba(255,180,84,.08),transparent 72%);
+  }
+  .wrap{max-width:1240px;margin:0 auto;padding:44px 32px 64px}
+
+  /* ---------- Hero ---------- */
+  .eyebrow{
+    display:inline-flex;align-items:center;gap:10px;
+    font-family:var(--f-mono);font-size:12px;letter-spacing:.16em;
+    color:var(--mint);text-transform:uppercase;
+    border:1px solid rgba(63,242,176,.28);background:rgba(63,242,176,.06);
+    padding:6px 14px;border-radius:999px;margin-bottom:22px;
+  }
+  .eyebrow .live{width:7px;height:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 10px var(--mint);animation:pulse 1.8s infinite}
+  h1{
+    font-family:var(--f-display);
+    font-size:clamp(34px,5vw,60px);
+    font-weight:700;line-height:1.18;letter-spacing:.01em;
+    margin-bottom:18px;
+  }
+  h1 em{
+    font-style:normal;
+    background:linear-gradient(92deg,var(--mint),var(--cyan) 62%,var(--amber));
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .lead{
+    max-width:980px;font-size:15.5px;color:#b7c6da;
+    border-left:2px solid rgba(63,242,176,.5);
+    padding:2px 0 2px 20px;margin-bottom:20px;
+  }
+  .lead b{color:#fff;font-weight:600}
+  .lead .hl{color:var(--mint);font-weight:600}
+  .hero-chips{display:flex;flex-wrap:wrap;gap:10px}
+  .hchip{
+    font-size:12.5px;color:var(--muted);
+    border:1px solid var(--line);border-radius:9px;
+    background:rgba(12,21,34,.7);padding:6px 12px;
+  }
+  .hchip b{color:var(--text);font-weight:600}
+
+  /* ---------- Console shell ---------- */
+  .shell{margin-top:36px}
+  .controls{
+    display:flex;align-items:center;flex-wrap:wrap;gap:10px;
+    margin-bottom:14px;
+  }
+  .btn{
+    font-family:var(--f-body);font-size:13px;cursor:pointer;
+    color:var(--text);background:rgba(16,27,43,.9);
+    border:1px solid var(--line);border-radius:9px;
+    padding:8px 14px;transition:.2s;
+    display:inline-flex;align-items:center;gap:7px;
+  }
+  .btn:hover{border-color:var(--line-strong);transform:translateY(-1px)}
+  .btn.primary{background:rgba(63,242,176,.1);border-color:rgba(63,242,176,.4);color:#c9ffe9}
+  .btn.danger{background:rgba(255,96,109,.08);border-color:rgba(255,96,109,.36);color:#ffc2c7}
+  .speed{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;margin-left:auto}
+  .speed button{
+    font-family:var(--f-mono);font-size:12px;padding:8px 12px;cursor:pointer;
+    background:transparent;color:var(--muted);border:0;border-right:1px solid var(--line);
+  }
+  .speed button:last-child{border-right:0}
+  .speed button.on{background:rgba(90,215,255,.12);color:var(--cyan)}
+  .cycle{font-family:var(--f-mono);font-size:12px;color:var(--dim);padding:0 6px}
+  .cycle b{color:var(--amber);font-weight:600}
+
+  .grid{display:grid;grid-template-columns:250px minmax(0,1fr) 310px;gap:16px;align-items:start}
+
+  /* Timeline */
+  .timeline{
+    border:1px solid var(--line);border-radius:16px;
+    background:linear-gradient(180deg,rgba(16,26,42,.78),rgba(9,15,25,.78));
+    padding:12px;
+  }
+  .tl-head{font-family:var(--f-mono);font-size:10.5px;letter-spacing:.14em;color:var(--dim);padding:4px 8px 10px}
+  .tl-item{
+    display:flex;align-items:center;gap:10px;
+    padding:8px 9px;border-radius:9px;cursor:pointer;
+    border:1px solid transparent;transition:.2s;position:relative;
+  }
+  .tl-item:hover{background:rgba(255,255,255,.03)}
+  .tl-item .dot{
+    width:9px;height:9px;border-radius:50%;flex:0 0 9px;
+    border:1px solid var(--dim);background:transparent;transition:.25s;
+  }
+  .tl-item .num{font-family:var(--f-mono);font-size:10px;color:var(--dim);width:18px;flex:0 0 18px}
+  .tl-item .nm{font-size:12.5px;color:var(--muted);line-height:1.4}
+  .tl-item.done .dot{background:rgba(63,242,176,.55);border-color:transparent}
+  .tl-item.done .nm{color:#9fb2c8}
+  .tl-item.active{
+    background:rgba(63,242,176,.07);border-color:rgba(63,242,176,.3);
+  }
+  .tl-item.active .dot{background:var(--mint);box-shadow:0 0 10px var(--mint);animation:pulse 1.3s infinite}
+  .tl-item.active .nm{color:#eafff6;font-weight:600}
+  .tl-item.active .num{color:var(--mint)}
+
+  /* Scene */
+  .scene-card{
+    border:1px solid var(--line);border-radius:18px;
+    background:linear-gradient(180deg,rgba(15,25,40,.92),rgba(8,14,24,.94));
+    padding:22px 24px 20px;min-height:540px;
+    position:relative;overflow:hidden;
+    transition:border-color .3s, box-shadow .3s;
+  }
+  .scene-card.alert{border-color:rgba(255,96,109,.4);box-shadow:0 0 44px -18px rgba(255,96,109,.5)}
+  .scene-card.calm{border-color:rgba(63,242,176,.26)}
+  .scene-top{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+  #stageNo{font-family:var(--f-mono);font-size:12px;color:var(--mint);letter-spacing:.1em}
+  #stageTag{
+    font-family:var(--f-mono);font-size:10.5px;letter-spacing:.06em;
+    padding:2px 8px;border-radius:6px;border:1px solid var(--line);color:var(--muted);
+  }
+  .scene-card h2{font-family:var(--f-display);font-size:27px;font-weight:700;letter-spacing:.01em;margin:4px 0 6px}
+  .scene-card #stageDesc{font-size:13.5px;color:var(--muted);margin-bottom:16px;max-width:720px}
+  #scene{min-height:270px;display:flex;align-items:center;justify-content:center;position:relative}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;padding-top:14px;border-top:1px dashed rgba(122,168,220,.18)}
+  .chip{
+    font-family:var(--f-mono);font-size:11px;color:#b9e9f7;
+    border:1px solid rgba(90,215,255,.22);background:rgba(90,215,255,.06);
+    padding:3px 9px;border-radius:6px;
+  }
+  .chip.warn{color:#ffd7a1;border-color:rgba(255,180,84,.28);background:rgba(255,180,84,.06)}
+  .chip.good{color:#b7ffe4;border-color:rgba(63,242,176,.28);background:rgba(63,242,176,.06)}
+
+  /* ---------- Scene visuals ---------- */
+  .sc{width:100%;max-width:680px;animation:rise .45s ease both}
+  .term{
+    font-family:var(--f-mono);font-size:12.5px;color:#b8c9dc;
+    background:rgba(4,9,16,.7);border:1px solid var(--line);
+    border-radius:12px;padding:16px 18px;line-height:1.95;
+  }
+  .term .p{color:var(--mint)}
+  .term .c{color:var(--dim)}
+  .term .ok{color:var(--mint)}
+  .term .warn{color:var(--amber)}
+  .lock-row{display:flex;align-items:center;gap:16px;margin-top:14px}
+  .lock-box{
+    flex:1;border:1px solid rgba(63,242,176,.26);border-radius:11px;
+    padding:10px 13px;font-size:12px;color:#bfe9d9;background:rgba(63,242,176,.05);
+  }
+  .lock-ico{
+    width:54px;height:54px;border-radius:14px;flex:0 0 54px;
+    border:1px solid rgba(63,242,176,.36);
+    display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 32% 28%,rgba(63,242,176,.2),rgba(8,14,24,.9) 72%);
+    box-shadow:0 0 26px -10px rgba(63,242,176,.5);
+  }
+
+  .base-list{display:grid;gap:8px;width:100%;max-width:620px}
+  .base-row{
+    display:grid;grid-template-columns:130px 1fr 86px;gap:12px;align-items:center;
+    font-size:12.5px;color:var(--muted);
+    background:rgba(4,9,16,.55);border:1px solid var(--line);border-radius:9px;padding:9px 13px;
+    animation:rise .4s ease both;
+  }
+  .base-row .bar{height:5px;border-radius:3px;background:rgba(255,255,255,.07);overflow:hidden}
+  .base-row .bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--mint),var(--cyan));width:0;animation:barGrow .9s ease forwards}
+  .base-row .h{font-family:var(--f-mono);font-size:11px;color:#9fd9e9;text-align:right}
+  .base-row:nth-child(2){animation-delay:.1s}.base-row:nth-child(3){animation-delay:.2s}
+  .base-row:nth-child(4){animation-delay:.3s}.base-row:nth-child(5){animation-delay:.4s}
+
+  .flow-wrap{display:flex;flex-direction:column;gap:16px;width:100%;max-width:660px}
+  .flowline{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}
+  .flow-node{
+    border:1px solid rgba(90,215,255,.25);background:rgba(90,215,255,.06);
+    border-radius:10px;padding:8px 12px;font-size:13px;color:#dff4ff;
+    position:relative;animation:rise .4s ease both;
+  }
+  .flow-node small{display:block;font-size:10px;color:var(--muted);line-height:1.3;font-weight:400}
+  .flow-node.hot{border-color:rgba(255,180,84,.4);background:rgba(255,180,84,.08);color:#ffe0b5}
+  .flow-arrow{color:var(--dim);font-family:var(--f-mono);font-size:14px}
+  .flow-node:nth-child(1){animation-delay:.05s}.flow-node:nth-child(3){animation-delay:.15s}
+  .flow-node:nth-child(5){animation-delay:.25s}.flow-node:nth-child(7){animation-delay:.35s}.flow-node:nth-child(9){animation-delay:.45s}
+  .priority-list{display:grid;gap:7px}
+  .pr{
+    display:grid;grid-template-columns:1fr 150px 42px;gap:10px;align-items:center;
+    font-size:12.5px;color:#cad7e6;
+    background:rgba(4,9,16,.55);border:1px solid var(--line);border-radius:9px;padding:8px 12px;
+    animation:rise .4s ease both;
+  }
+  .pr .g{height:5px;border-radius:3px;background:rgba(255,255,255,.07);overflow:hidden}
+  .pr .g i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--amber),var(--red));width:0;animation:barGrow .8s ease .2s forwards}
+  .pr .sc{font-family:var(--f-mono);font-size:11px;color:var(--amber);text-align:right}
+  .pr:nth-child(2){animation-delay:.1s}.pr:nth-child(3){animation-delay:.2s}.pr:nth-child(4){animation-delay:.3s}
+
+  .shield-wrap{display:flex;align-items:center;justify-content:center;gap:26px;flex-wrap:wrap;width:100%}
+  .shield{
+    width:150px;height:150px;border-radius:50%;position:relative;flex:0 0 150px;
+    border:1px solid rgba(63,242,176,.35);
+    background:radial-gradient(circle at 34% 28%,rgba(63,242,176,.18),rgba(8,14,24,.92) 72%);
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 0 0 10px rgba(63,242,176,.04),0 0 0 22px rgba(63,242,176,.02);
+  }
+  .shield::before{
+    content:"";position:absolute;inset:-12px;border-radius:50%;
+    border:1px dashed rgba(63,242,176,.24);animation:spin 12s linear infinite;
+  }
+  .shield .core{text-align:center}
+  .shield .core b{display:block;font-family:var(--f-mono);font-size:12px;color:var(--mint);letter-spacing:.12em}
+  .shield .core span{font-size:11px;color:var(--muted)}
+  .def-list{display:grid;gap:8px;flex:1;min-width:260px}
+  .def-row{
+    display:flex;align-items:center;gap:10px;font-size:12.5px;color:#c7d5e6;
+    background:rgba(4,9,16,.55);border:1px solid var(--line);border-radius:9px;padding:9px 13px;
+    animation:rise .4s ease both;
+  }
+  .def-row b{color:var(--text);font-weight:600}
+  .def-row .tagm{margin-left:auto;font-family:var(--f-mono);font-size:10.5px;color:var(--dim)}
+  .def-row:nth-child(2){animation-delay:.1s}.def-row:nth-child(3){animation-delay:.2s}.def-row:nth-child(4){animation-delay:.3s}
+
+  .radar-wrap{display:flex;align-items:center;gap:28px;flex-wrap:wrap;justify-content:center;width:100%}
+  .radar{
+    width:170px;height:170px;border-radius:50%;flex:0 0 170px;position:relative;
+    border:1px solid rgba(90,215,255,.3);
+    background:
+      radial-gradient(circle,transparent 58%,rgba(90,215,255,.07) 59%,transparent 60%),
+      radial-gradient(circle,transparent 32%,rgba(90,215,255,.08) 33%,transparent 34%),
+      rgba(5,12,20,.8);
+    overflow:hidden;
+  }
+  .radar::before{
+    content:"";position:absolute;inset:0;
+    background:conic-gradient(from 0deg,transparent 0deg,rgba(63,242,176,.35) 40deg,transparent 75deg);
+    animation:spin 2.6s linear infinite;
+  }
+  .radar::after{
+    content:"";position:absolute;left:50%;top:50%;width:7px;height:7px;margin:-3.5px;border-radius:50%;
+    background:var(--mint);box-shadow:0 0 14px var(--mint);
+  }
+  .radar-info{min-width:250px;flex:1}
+  .radar-info .big-time{font-family:var(--f-mono);font-size:34px;color:#dff8ff;letter-spacing:.04em;line-height:1.2}
+  .radar-info .big-time small{font-size:12px;color:var(--muted);letter-spacing:.06em;margin-left:6px}
+  .radar-info p{font-size:12.5px;color:var(--muted);margin-top:6px}
+  .rand-pill{
+    display:inline-flex;align-items:center;gap:8px;margin-top:12px;
+    font-family:var(--f-mono);font-size:11px;color:var(--amber);
+    border:1px solid rgba(255,180,84,.3);background:rgba(255,180,84,.06);
+    padding:4px 10px;border-radius:999px;
+  }
+  .rand-pill i{width:6px;height:6px;border-radius:50%;background:var(--amber);animation:pulse 1.4s infinite}
+
+  .alert-card{
+    width:100%;max-width:640px;border:1px solid rgba(255,96,109,.4);border-radius:14px;
+    background:linear-gradient(180deg,rgba(48,15,22,.65),rgba(10,16,26,.9));
+    padding:16px 18px;animation:shake .5s ease both;
+  }
+  .alert-head{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+  .alert-badge{
+    font-family:var(--f-mono);font-size:10.5px;letter-spacing:.08em;color:#25060a;
+    background:var(--red);padding:2px 8px;border-radius:5px;font-weight:700;
+  }
+  .alert-head b{font-size:15px;color:#ffd9dd}
+  .alert-body{font-family:var(--f-mono);font-size:11.5px;color:#e4b8be;line-height:1.9}
+  .alert-body span{color:var(--amber)}
+
+  .fix-wrap{width:100%;max-width:640px;display:grid;gap:12px}
+  .diff{
+    font-family:var(--f-mono);font-size:11.5px;line-height:1.85;
+    background:rgba(4,9,16,.75);border:1px solid var(--line);border-radius:12px;padding:12px 14px;
+    overflow:hidden;
+  }
+  .diff .del{color:#ff8f98;background:rgba(255,96,109,.08);display:block;padding:0 6px;border-radius:4px}
+  .diff .add{color:#8effc9;background:rgba(63,242,176,.09);display:block;padding:0 6px;border-radius:4px}
+  .diff .ctx{color:var(--dim);display:block;padding:0 6px}
+  .fix-meta{display:flex;flex-wrap:wrap;gap:8px}
+
+  .gates{display:grid;gap:9px;width:100%;max-width:620px}
+  .gate{
+    display:flex;align-items:center;gap:12px;
+    border:1px solid var(--line);border-radius:11px;padding:11px 14px;
+    background:rgba(4,9,16,.55);font-size:13px;color:var(--muted);
+    animation:gateOn 2.1s ease both;
+  }
+  .gate .g-ico{
+    width:30px;height:30px;border-radius:8px;flex:0 0 30px;
+    display:flex;align-items:center;justify-content:center;
+    border:1px solid rgba(63,242,176,.3);color:var(--mint);font-family:var(--f-mono);font-size:12px;
+    background:rgba(63,242,176,.06);
+  }
+  .gate b{color:var(--text);font-weight:600}
+  .gate small{display:block;font-size:11px;color:var(--dim);line-height:1.5}
+  .gate .res{margin-left:auto;font-family:var(--f-mono);font-size:11px;color:var(--mint)}
+  .gate:nth-child(1){animation-delay:.25s}
+  .gate:nth-child(2){animation-delay:1.0s}
+  .gate:nth-child(3){animation-delay:1.75s}
+  .gate-note{
+    margin-top:12px;font-size:12px;color:#e2c28e;
+    border:1px dashed rgba(255,180,84,.3);border-radius:9px;padding:8px 12px;background:rgba(255,180,84,.045);
+    max-width:620px;width:100%;
+  }
+
+  .release-wrap{width:100%;max-width:640px;display:grid;gap:14px}
+  .switch-line{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .sw{
+    width:78px;height:38px;border-radius:999px;border:1px solid rgba(63,242,176,.36);
+    background:rgba(63,242,176,.12);position:relative;flex:0 0 78px;
+  }
+  .sw::after{
+    content:"";position:absolute;top:4px;left:4px;width:28px;height:28px;border-radius:50%;
+    background:linear-gradient(180deg,#d8fff1,var(--mint));
+    box-shadow:0 0 16px rgba(63,242,176,.6);
+    animation:flip 1.1s ease forwards;
+  }
+  .switch-txt b{font-size:14px;color:#e9fff8}
+  .switch-txt small{display:block;font-size:12px;color:var(--muted)}
+  .cut-bar{height:8px;border-radius:5px;background:rgba(255,255,255,.07);overflow:hidden;border:1px solid var(--line)}
+  .cut-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--amber),var(--mint));animation:barGrow 1.5s ease forwards}
+  .release-notes{display:flex;flex-wrap:wrap;gap:8px}
+
+  .heartbeat{
+    width:100%;max-width:620px;height:92px;border:1px solid var(--line);border-radius:12px;
+    background:rgba(4,9,16,.6);position:relative;overflow:hidden;
+  }
+  .heartbeat svg{width:200%;height:100%;animation:slide 3.2s linear infinite}
+  .loop-note{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);margin-top:2px}
+  .loop-note b{color:var(--mint)}
+  .loop-ring{
+    width:34px;height:34px;border-radius:50%;border:1px dashed rgba(63,242,176,.45);
+    display:flex;align-items:center;justify-content:center;font-family:var(--f-mono);font-size:12px;color:var(--mint);
+    animation:spin 6s linear infinite;
+  }
+
+  /* ---------- Live console ---------- */
+  .console{
+    border:1px solid var(--line);border-radius:16px;
+    background:linear-gradient(180deg,rgba(16,26,42,.85),rgba(8,13,22,.9));
+    padding:14px 14px 12px;display:grid;gap:12px;
+  }
+  .console-head{
+    display:flex;align-items:center;justify-content:space-between;
+    font-family:var(--f-mono);font-size:10.5px;letter-spacing:.14em;color:var(--dim);
+  }
+  .console-head .live{color:var(--red);display:inline-flex;align-items:center;gap:6px}
+  .console-head .live i{width:6px;height:6px;border-radius:50%;background:var(--red);animation:pulse 1.2s infinite}
+  .metrics{display:grid;gap:9px}
+  .m-row{display:grid;gap:4px}
+  .m-top{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted)}
+  .m-top b{font-family:var(--f-mono);font-size:11px;color:var(--text);font-weight:600}
+  .m-bar{height:5px;border-radius:3px;background:rgba(255,255,255,.07);overflow:hidden}
+  .m-bar i{display:block;height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,var(--cyan),var(--mint));transition:width .6s ease}
+  .m-bar.warn i{background:linear-gradient(90deg,var(--amber),var(--red))}
+
+  .timer-box{
+    border:1px solid var(--line);border-radius:11px;padding:10px 12px;
+    background:rgba(4,9,16,.55);
+  }
+  .timer-box .t-label{font-family:var(--f-mono);font-size:10px;letter-spacing:.1em;color:var(--dim)}
+  .timer-box .t-val{font-family:var(--f-mono);font-size:19px;color:#dff8ff;margin-top:2px}
+  .timer-box .t-sub{font-size:11px;color:var(--muted);line-height:1.55;margin-top:3px}
+
+  .log-box{
+    border:1px solid var(--line);border-radius:11px;background:rgba(3,7,13,.75);
+    padding:10px 11px;height:206px;overflow:auto;font-family:var(--f-mono);font-size:10.5px;line-height:1.75;
+  }
+  .log-box::-webkit-scrollbar{width:5px}
+  .log-box::-webkit-scrollbar-thumb{background:rgba(120,170,220,.2);border-radius:3px}
+  .log-line{display:flex;gap:7px;animation:rise .25s ease both}
+  .log-line .t{color:var(--dim);flex:0 0 58px}
+  .log-line .m{color:#bdcde0;word-break:break-word}
+  .log-line.ok .m{color:#9ff5d6}
+  .log-line.warn .m{color:#ffd19b}
+  .log-line.bad .m{color:#ff9ca5}
+
+  /* ---------- Internals (modular flow map) ---------- */
+  .internals{margin-top:36px}
+  .int-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+  .int-head .idx{font-family:var(--f-mono);font-size:11px;letter-spacing:.14em;color:var(--cyan)}
+  .int-head h2{font-family:var(--f-display);font-size:25px;font-weight:700;letter-spacing:.01em}
+  .int-head .hint{font-size:12.5px;color:var(--dim);margin-left:auto}
+  .flowmap{
+    border:1px solid var(--line);border-radius:18px;
+    background:linear-gradient(180deg,rgba(14,23,38,.8),rgba(7,12,21,.88));
+    padding:18px 18px 16px;position:relative;overflow:hidden;
+  }
+  .fm-label{font-family:var(--f-mono);font-size:10.5px;letter-spacing:.12em;color:var(--dim);margin-bottom:10px}
+  .fm-row{display:grid;align-items:stretch;gap:8px}
+  .fm-single{grid-template-columns:minmax(220px,330px);justify-content:center}
+  .fm-five{grid-template-columns:1fr 20px 1fr 20px 1fr 20px 1fr 20px 1fr}
+  .fm-arrow{display:flex;align-items:center;justify-content:center;color:var(--dim);font-family:var(--f-mono);font-size:15px}
+  .fm-turn{display:flex;justify-content:flex-end;align-items:center;padding:5px calc(10% - 14px) 5px 0;color:var(--cyan);font-family:var(--f-mono);font-size:16px}
+  .fm-node{
+    appearance:none;-webkit-appearance:none;width:100%;text-align:left;cursor:pointer;
+    font-family:var(--f-body);color:var(--text);
+    border:1px solid var(--line);border-radius:13px;
+    background:rgba(13,22,37,.92);padding:11px 12px 10px;
+    transition:transform .2s,border-color .2s,background .2s,box-shadow .2s;
+    position:relative;
+  }
+  .fm-node:hover{border-color:var(--line-strong);transform:translateY(-2px)}
+  .fm-node.active{border-color:rgba(63,242,176,.5);background:rgba(63,242,176,.07);box-shadow:0 0 26px -14px rgba(63,242,176,.7)}
+  .fm-no{display:inline-block;font-family:var(--f-mono);font-size:9.5px;letter-spacing:.08em;color:var(--cyan)}
+  .fm-node b{display:block;font-size:13px;margin:4px 0 2px;line-height:1.4}
+  .fm-node small{display:block;font-size:10.5px;color:var(--muted);line-height:1.5}
+  .fm-node.entry{border-color:rgba(255,180,84,.32);background:rgba(255,180,84,.05)}
+  .fm-node.entry .fm-no{color:var(--amber)}
+  .fm-node.reserved{border-style:dashed;border-color:rgba(255,180,84,.36);background:rgba(255,180,84,.04)}
+  .fm-node.reserved .fm-no{color:var(--amber)}
+  .fm-node.loop{border-style:dashed;border-color:rgba(63,242,176,.3);background:rgba(63,242,176,.03)}
+  .fm-node.loop .fm-no{color:var(--mint)}
+  .support-band{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+  .mod-detail{
+    margin-top:14px;border:1px solid var(--line);border-radius:16px;
+    background:linear-gradient(180deg,rgba(16,26,42,.8),rgba(8,13,22,.9));
+    padding:16px 18px;display:grid;grid-template-columns:1.05fr .95fr;gap:20px;min-height:186px;
+  }
+  .md-path{font-family:var(--f-mono);font-size:10.5px;letter-spacing:.06em;color:var(--cyan)}
+  .mod-detail h3{font-family:var(--f-display);font-size:21px;margin:4px 0 4px}
+  .md-desc{font-size:13px;color:var(--muted);margin-bottom:10px}
+  .md-steps{list-style:none;display:grid;gap:6px}
+  .md-steps li{position:relative;padding-left:16px;font-size:12.5px;color:#c6d4e5;line-height:1.65}
+  .md-steps li::before{content:"";position:absolute;left:2px;top:.7em;width:5px;height:5px;border-radius:1px;background:var(--mint);opacity:.75;transform:rotate(45deg)}
+  .md-side{display:grid;gap:9px;align-content:start}
+  .md-io{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:rgba(4,9,16,.5)}
+  .io-k{font-family:var(--f-mono);font-size:10px;color:var(--dim);letter-spacing:.1em;flex:0 0 34px}
+  .io-v{font-size:12.5px;color:#d7e6f5}
+  .md-cfg{font-size:12px;color:#e2c28e;border:1px dashed rgba(255,180,84,.3);border-radius:10px;padding:9px 12px;background:rgba(255,180,84,.045);line-height:1.6}
+  .md-cfg b{display:block;font-family:var(--f-mono);font-size:10px;letter-spacing:.08em;color:var(--amber);margin-bottom:2px;font-weight:500}
+
+  @media (max-width:1000px){
+    .fm-five{display:flex;flex-wrap:wrap;gap:8px}
+    .fm-arrow,.fm-turn{display:none}
+    .fm-node{flex:1 1 calc(50% - 8px)}
+    .fm-single{grid-template-columns:minmax(220px,1fr)}
+    .support-band{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .mod-detail{grid-template-columns:1fr}
+    .int-head .hint{width:100%;margin-left:0}
+  }
+  @media (max-width:640px){
+    .fm-node{flex-basis:100%}
+    .support-band{grid-template-columns:1fr}
+  }
+
+  /* ---------- Mechanism cards ---------- */
+  .mech-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:34px}
+  .mech{
+    border:1px solid var(--line);border-radius:16px;
+    background:linear-gradient(180deg,rgba(15,25,40,.72),rgba(8,14,24,.8));
+    padding:18px 19px 16px;position:relative;overflow:hidden;
+  }
+  .mech .idx{font-family:var(--f-mono);font-size:10.5px;letter-spacing:.14em;color:var(--cyan)}
+  .mech h3{font-family:var(--f-display);font-size:18px;font-weight:700;margin:5px 0 6px}
+  .mech p{font-size:12.5px;color:var(--muted);margin-bottom:11px}
+  .mech .mini-flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:11px}
+  .mini-flow span{
+    font-size:11.5px;color:#cfe7f7;border:1px solid rgba(90,215,255,.22);
+    background:rgba(90,215,255,.05);border-radius:7px;padding:4px 8px;
+  }
+  .mini-flow i{font-style:normal;color:var(--dim);font-family:var(--f-mono);font-size:11px}
+  .risk-ladder{display:grid;gap:6px;margin-bottom:10px}
+  .rl{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--muted)}
+  .rl b{font-family:var(--f-mono);font-size:10.5px;width:24px;flex:0 0 24px;color:var(--text);text-align:center;border:1px solid var(--line);border-radius:5px;padding:1px 0}
+  .rl.r3 b{color:var(--red);border-color:rgba(255,96,109,.4)}
+  .rl.r2 b{color:var(--amber);border-color:rgba(255,180,84,.4)}
+  .rl.r1 b{color:var(--cyan);border-color:rgba(90,215,255,.4)}
+  .rl.r0 b{color:var(--mint);border-color:rgba(63,242,176,.4)}
+  .mech ul{list-style:none;display:grid;gap:6px}
+  .mech li{position:relative;padding-left:15px;font-size:12px;color:#bccbdd;line-height:1.6}
+  .mech li::before{content:"";position:absolute;left:2px;top:.68em;width:5px;height:5px;border-radius:1px;background:var(--mint);opacity:.7;transform:rotate(45deg)}
+  .mech li b{color:var(--text);font-weight:600}
+  .mech.soon{border-color:rgba(255,180,84,.28)}
+  .mech.soon .idx{color:var(--amber)}
+  .soon-flag{
+    position:absolute;top:14px;right:14px;font-family:var(--f-mono);font-size:9.5px;letter-spacing:.06em;
+    color:#2b1d07;background:var(--amber);padding:2px 7px;border-radius:5px;font-weight:700;
+  }
+  .radar-mini{
+    width:100%;height:74px;border-radius:10px;border:1px solid rgba(255,180,84,.2);
+    background:rgba(4,9,16,.5);position:relative;overflow:hidden;margin-bottom:10px;
+  }
+  .radar-mini::before{
+    content:"";position:absolute;left:-40%;top:-80%;width:80%;height:260%;
+    background:linear-gradient(90deg,transparent,rgba(255,180,84,.12),transparent);
+    transform:skewX(-20deg);animation:sweep 2.8s linear infinite;
+  }
+  .radar-mini .grid-dots{
+    position:absolute;inset:0;
+    background-image:radial-gradient(rgba(255,180,84,.35) 1px,transparent 1px);
+    background-size:16px 16px;opacity:.5;
+  }
+  .radar-mini .scan-tag{
+    position:absolute;left:12px;top:10px;font-family:var(--f-mono);font-size:10px;color:var(--amber);letter-spacing:.08em;
+  }
+
+  footer{
+    margin-top:34px;padding-top:16px;border-top:1px solid var(--line);
+    display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;
+    font-family:var(--f-mono);font-size:11px;color:var(--dim);letter-spacing:.04em;
+  }
+
+  /* ---------- Keyframes ---------- */
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.82)}}
+  @keyframes rise{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes barGrow{from{width:0}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes sweep{0%{left:-20%}100%{left:110%}}
+  @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-5px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}
+  @keyframes flip{0%{left:4px}100%{left:46px}}
+  @keyframes slide{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+  @keyframes gateOn{
+    0%{border-color:var(--line);background:rgba(4,9,16,.55);color:var(--muted)}
+    35%{border-color:rgba(63,242,176,.45);background:rgba(63,242,176,.08);color:var(--text)}
+    100%{border-color:rgba(63,242,176,.3);background:rgba(63,242,176,.05);color:#d6f5e8}
+  }
+
+  @media (max-width:1100px){
+    .grid{grid-template-columns:1fr}
+    .timeline{display:flex;flex-wrap:wrap;gap:4px;padding:10px}
+    .tl-head{width:100%}
+    .tl-item{flex:0 0 auto;padding:6px 9px}
+    .tl-item .nm{font-size:11.5px}
+    .scene-card{min-height:auto}
+    #scene{min-height:220px;padding:8px 0}
+    .mech-grid{grid-template-columns:1fr}
+    .console{grid-template-columns:1fr 1fr;display:grid}
+    .console-head,.log-box{grid-column:1/-1}
+  }
+  @media (max-width:640px){
+    .wrap{padding:30px 18px 46px}
+    .console{display:block}
+    .console > *{margin-bottom:12px}
+    .flow-node{font-size:12px;padding:6px 9px}
+    .base-row{grid-template-columns:100px 1fr 70px}
+    .pr{grid-template-columns:1fr 90px 34px}
+    .speed{margin-left:0}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow"><span class="live"></span>AEGISLOOP · 白盒安全自愈 · 运行机制演示</div>
+    <h1>它住进服务器，<br><em>替你把夜班值了。</em></h1>
+    <p class="lead">
+      它像一位住进服务器里的夜班保安：刚上岗先把整栋楼走一遍——摸清每个房间是干什么的、<b>钱和订单在哪些房间里流动</b>、哪扇门最容易被撬；接着给门装上猫眼、门闩和一扇假门（<span class="hl">面板、防火墙、蜜罐</span>）。之后它不等别人喊，自己会在 <b>2 到 6 小时里随机挑一个时间</b>起身巡逻；一旦发现异常，先封门止血，再顺着日志和源码找到病根，把补丁放进隔离病房里改、做完体检和复测，三层全部通过才在深夜几秒内换上新版本，换坏了立刻翻回旧版本，然后继续守夜。
+    </p>
+    <div class="hero-chips">
+      <span class="hchip"><b>安装即检</b> · 先建立基线</span>
+      <span class="hchip"><b>随机巡检</b> · 2–6h 不可预测</span>
+      <span class="hchip"><b>白盒定位</b> · 日志 + 源码交叉验证</span>
+      <span class="hchip"><b>三道闸门</b> · 没过校验不上线</span>
+      <span class="hchip"><b>秒级切换</b> · 失败自动回滚</span>
+    </div>
+  </header>
+
+  <section class="shell">
+    <div class="controls">
+      <button class="btn primary" id="btnPlay">暂停演示</button>
+      <button class="btn" id="btnReplay">重新开始</button>
+      <button class="btn danger" id="btnInject">注入一次异常</button>
+      <div class="speed" id="speedBox">
+        <button data-sp="1" class="on">1×</button>
+        <button data-sp="1.8">1.8×</button>
+        <button data-sp="3">3×</button>
+      </div>
+      <div class="cycle">第 <b id="cycleNo">1</b> 轮值守</div>
+    </div>
+
+    <div class="grid">
+      <aside class="timeline">
+        <div class="tl-head">MISSION TIMELINE</div>
+        <div id="timeline"></div>
+      </aside>
+
+      <main class="scene-card" id="sceneCard">
+        <div class="scene-top">
+          <span id="stageNo">00</span>
+          <span id="stageTag">接入</span>
+        </div>
+        <h2 id="stageTitle"></h2>
+        <p id="stageDesc"></p>
+        <div id="scene"></div>
+        <div class="chips" id="chips"></div>
+      </main>
+
+      <aside class="console">
+        <div class="console-head">
+          <span>LIVE 值守台</span>
+          <span class="live"><i></i>ONLINE</span>
+        </div>
+        <div class="metrics">
+          <div class="m-row">
+            <div class="m-top"><span>CPU 负载</span><b id="mCpu">22%</b></div>
+            <div class="m-bar"><i id="bCpu"></i></div>
+          </div>
+          <div class="m-row">
+            <div class="m-top"><span>活跃连接</span><b id="mConn">480</b></div>
+            <div class="m-bar"><i id="bConn"></i></div>
+          </div>
+          <div class="m-row">
+            <div class="m-top"><span>风险指数</span><b id="mRisk">8</b></div>
+            <div class="m-bar warn"><i id="bRisk"></i></div>
+          </div>
+          <div class="m-row">
+            <div class="m-top"><span>已封禁 IP / 蜜罐命中</span><b id="mBlock">0 / 0</b></div>
+            <div class="m-bar"><i id="bBlock"></i></div>
+          </div>
+        </div>
+        <div class="timer-box">
+          <div class="t-label">NEXT PATROL</div>
+          <div class="t-val" id="tVal">待启动</div>
+          <div class="t-sub" id="tSub">安装完成后立即进行首轮体检</div>
+        </div>
+        <div class="log-box" id="log"></div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="internals" id="internals">
+    <div class="int-head">
+      <span class="idx">MODULES / 内部模块地图</span>
+      <h2>工具里面长什么样</h2>
+      <span class="hint">点任意方块看它负责什么 · 箭头是产出物的流向</span>
+    </div>
+
+    <div class="flowmap">
+      <div class="fm-label">主流程 · 一条守护链路</div>
+
+      <div class="fm-row fm-single">
+        <button class="fm-node entry" data-m="web">
+          <span class="fm-no">入口</span>
+          <b>面板 / CLI</b>
+          <small>你在这里看状态、点按钮、下指令</small>
+        </button>
+      </div>
+
+      <div class="fm-turn">↓</div>
+
+      <div class="fm-row fm-five">
+        <button class="fm-node" data-m="access"><span class="fm-no">01</span><b>接入采集</b><small>只读进门 · 记下基线</small></button>
+        <span class="fm-arrow">→</span>
+        <button class="fm-node" data-m="mapping"><span class="fm-no">02</span><b>业务测绘</b><small>看懂生意 · 标出命门</small></button>
+        <span class="fm-arrow">→</span>
+        <button class="fm-node" data-m="defense"><span class="fm-no">03</span><b>防御部署</b><small>面板 + 防火墙 + 蜜罐</small></button>
+        <span class="fm-arrow">→</span>
+        <button class="fm-node" data-m="scheduler"><span class="fm-no">04</span><b>巡检调度</b><small>2–6 小时随机醒来</small></button>
+        <span class="fm-arrow">→</span>
+        <button class="fm-node" data-m="detect"><span class="fm-no">05</span><b>漏洞发现</b><small>日志 + 扫描对上才算</small></button>
+      </div>
+
+      <div class="fm-turn">↓</div>
+
+      <div class="fm-row fm-five">
+        <button class="fm-node loop" data-m="scheduler"><span class="fm-no">↻ 循环</span><b>回到随机巡检</b><small>一轮结束回到 04 继续守夜</small></button>
+        <span class="fm-arrow">←</span>
+        <button class="fm-node" data-m="guard"><span class="fm-no">09</span><b>持续守护</b><small>巡检调规则 · 日报</small></button>
+        <span class="fm-arrow">←</span>
+        <button class="fm-node" data-m="release"><span class="fm-no">08</span><b>原子上线</b><small>几秒切换 · 失败回滚</small></button>
+        <span class="fm-arrow">←</span>
+        <button class="fm-node" data-m="verify"><span class="fm-no">07</span><b>三重校验</b><small>静态 → 沙箱 → 动态</small></button>
+        <span class="fm-arrow">←</span>
+        <button class="fm-node" data-m="repair"><span class="fm-no">06</span><b>安全修复</b><small>隔离区打补丁 · 留 diff</small></button>
+      </div>
+
+      <div class="fm-label" style="margin-top:20px">底座模块 · 贯穿每一步</div>
+      <div class="support-band">
+        <button class="fm-node" data-m="policy"><span class="fm-no">GATE</span><b>风险闸门</b><small>该自动的自动，该等你的等你</small></button>
+        <button class="fm-node" data-m="store"><span class="fm-no">STORE</span><b>事实图与证据</b><small>看到的、确认的都记账</small></button>
+        <button class="fm-node" data-m="audit"><span class="fm-no">AUDIT</span><b>审计与台账</b><small>改了什么 · 怎么退回去</small></button>
+        <button class="fm-node" data-m="config"><span class="fm-no">CONFIG</span><b>配置中心</b><small>间隔、闸门、沙箱都在这调</small></button>
+        <button class="fm-node reserved" data-m="adversary"><span class="fm-no">预留</span><b>反 ARTEX 防御</b><small>接口已留 · 后续接入</small></button>
+      </div>
+    </div>
+
+    <div class="mod-detail" id="modDetail"></div>
+  </section>
+
+  <section class="mech-grid">
+    <article class="mech">
+      <div class="idx">MECH / 01</div>
+      <h3>先读懂生意，再找命门</h3>
+      <p>测绘不只列接口，而是把业务流、权限边界和敏感数据画出来，算出最值得攻击的位置。</p>
+      <div class="mini-flow">
+        <span>浏览</span><i>→</i><span>下单</span><i>→</i><span>支付</span><i>→</i><span>发货</span><i>→</i><span>库存</span>
+      </div>
+      <ul>
+        <li><b>业务规则</b>：一单只付一次、只能看自己的订单、金额由服务端算</li>
+        <li><b>入侵重点</b>：支付回调 · 上传点 · 管理后台 · 订单查询</li>
+        <li><b>风险分</b> = 资产价值 × 暴露面 × 可利用性 × 业务影响</li>
+      </ul>
+    </article>
+
+    <article class="mech">
+      <div class="idx">MECH / 02</div>
+      <h3>三道闸门，随时能刹停</h3>
+      <p>AI 可以改代码，但每一步都要留证据、可回滚、过高风险闸门。</p>
+      <div class="risk-ladder">
+        <div class="rl r3"><b>R3</b>批量封禁 / 重启服务 / 高峰切换 → 人工确认</div>
+        <div class="rl r2"><b>R2</b>修复补丁与预发部署 → 校验通过才冻结放行</div>
+        <div class="rl r1"><b>R1</b>限流、蜜罐、旁挂规则 → 自动执行 + 可整组回滚</div>
+        <div class="rl r0"><b>R0</b>只读采集、测绘、日志分析 → 自动执行 + 审计</div>
+      </div>
+      <ul>
+        <li><b>证据铁律</b>：扫描告警只是线索，可复现请求和日志才算漏洞</li>
+        <li><b>变更台账</b>：每次改动先备份，附回滚命令，按台账逆序回退</li>
+      </ul>
+    </article>
+
+    <article class="mech soon">
+      <span class="soon-flag">后续接入</span>
+      <div class="idx">MECH / 03 · RESERVED</div>
+      <h3>防 ARTEX 类自动化入侵</h3>
+      <p>专为“AI 黑客”留好的对抗模块：接口与数据流已预留，这条线之后再补实现。</p>
+      <div class="radar-mini">
+        <div class="grid-dots"></div>
+        <div class="scan-tag">ADVERSARY-DEFENSE · LISTENING</div>
+      </div>
+      <ul>
+        <li><b>自动化指纹</b>：请求节奏、字典命中、指纹一致性与多 IP 协同</li>
+        <li><b>行为基线</b>：偏离日常流量的突发探测自动升风险</li>
+        <li><b>诱饵与拖延</b>：随机路径蜜罐、canary token、tarpit 延迟</li>
+        <li><b>策略随机化</b>：与随机巡检间隔同源，让对手踩不准点</li>
+      </ul>
+    </article>
+  </section>
+
+  <footer>
+    <span>AEGISLOOP · WHITE-BOX SELF-HEALING AGENT</span>
+    <span>只处理自有或已授权站点 · 凭据用完即焚 · 全程审计</span>
+  </footer>
+</div>
+
+<script>
+(function(){
+  const $ = (id) => document.getElementById(id);
+
+  /* ---------- Scene builders ---------- */
+  const sceneInstall = () => `
+    <div class="sc">
+      <div class="term">
+        <div><span class="p">$</span> ssh owner@shop.example.com <span class="c">--read-only</span></div>
+        <div><span class="p">$</span> 权限确认 <span class="ok">OK</span> · 凭据仅存会话内存，用完即焚</div>
+        <div><span class="p">$</span> 正在识别系统、端口、Web 服务与部署目录…</div>
+      </div>
+      <div class="lock-row">
+        <div class="lock-ico">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <rect x="5" y="10" width="14" height="10" rx="2" stroke="#3ff2b0" stroke-width="1.6"/>
+            <path d="M8 10V7.5a4 4 0 0 1 8 0V10" stroke="#3ff2b0" stroke-width="1.6"/>
+            <circle cx="12" cy="15" r="1.4" fill="#3ff2b0"/>
+          </svg>
+        </div>
+        <div class="lock-box">只读通道已建立。在确有必要写入之前，它只看不动；每一次动作都会写进审计日志。</div>
+      </div>
+    </div>`;
+
+  const sceneBaseline = () => `
+    <div class="base-list">
+      <div class="base-row"><span>文件哈希</span><span class="bar"><i style="animation-delay:.05s;width:88%"></i></span><span class="h">a7f3…e1</span></div>
+      <div class="base-row"><span>Web / 反代配置</span><span class="bar"><i style="animation-delay:.15s;width:76%"></i></span><span class="h">nginx.conf</span></div>
+      <div class="base-row"><span>运行时与依赖</span><span class="bar"><i style="animation-delay:.25s;width:93%"></i></span><span class="h">142 项</span></div>
+      <div class="base-row"><span>端口与服务</span><span class="bar"><i style="animation-delay:.35s;width:64%"></i></span><span class="h">443 / 3306</span></div>
+      <div class="base-row"><span>环境变量 / 密钥</span><span class="bar"><i style="animation-delay:.45s;width:58%"></i></span><span class="h">已脱敏</span></div>
+    </div>`;
+
+  const sceneMap = () => `
+    <div class="flow-wrap">
+      <div class="flowline">
+        <div class="flow-node">浏览<small>公开页面</small></div><span class="flow-arrow">→</span>
+        <div class="flow-node">下单<small>订单实体</small></div><span class="flow-arrow">→</span>
+        <div class="flow-node hot">支付<small>钱 / 回调</small></div><span class="flow-arrow">→</span>
+        <div class="flow-node">发货<small>状态流转</small></div><span class="flow-arrow">→</span>
+        <div class="flow-node hot">库存<small>扣减一致性</small></div>
+      </div>
+      <div class="priority-list">
+        <div class="pr"><span>支付回调 · 金额与状态校验</span><span class="g"><i style="width:92%"></i></span><span class="sc">92</span></div>
+        <div class="pr"><span>文件上传 · 类型与路径</span><span class="g"><i style="width:86%"></i></span><span class="sc">86</span></div>
+        <div class="pr"><span>管理后台 · 权限边界</span><span class="g"><i style="width:79%"></i></span><span class="sc">79</span></div>
+        <div class="pr"><span>订单查询 · 越权读取</span><span class="g"><i style="width:73%"></i></span><span class="sc">73</span></div>
+      </div>
+    </div>`;
+
+  const sceneDefense = () => `
+    <div class="shield-wrap">
+      <div class="shield"><div class="core"><b>DEFENCE</b><span>旁挂 · 不改业务码</span></div></div>
+      <div class="def-list">
+        <div class="def-row"><b>管理面板</b> · 负载 / 攻击 IP / 请求分布 / 告警<span class="tagm">实时</span></div>
+        <div class="def-row"><b>临时防火墙</b> · 限流 · 恶意路径 · 敏感区保护<span class="tagm">可整组回滚</span></div>
+        <div class="def-row"><b>蜜罐</b> · 假后台 / 假配置入口，命中即封禁<span class="tagm">低 / 高交互</span></div>
+        <div class="def-row"><b>日志采集</b> · 访客 IP、操作记录持续写入<span class="tagm">只读</span></div>
+      </div>
+    </div>`;
+
+  const scenePatrol = () => {
+    const gapH = 2 + Math.floor(Math.random()*5);
+    const gapM = Math.floor(Math.random()*60);
+    return `
+    <div class="radar-wrap">
+      <div class="radar"></div>
+      <div class="radar-info">
+        <div class="big-time">${String(gapH).padStart(2,'0')}<small>小时</small> ${String(gapM).padStart(2,'0')}<small>分后巡逻</small></div>
+        <p>常驻值守。下一次起身的时间每次都在 2–6 小时之间重新随机。</p>
+        <span class="rand-pill"><i></i>随机偏移 · 对手踩不准点</span>
+      </div>
+    </div>`;
+  };
+
+  const sceneDetect = () => `
+    <div class="alert-card">
+      <div class="alert-head">
+        <span class="alert-badge">HIGH</span>
+        <b>巡检命中：SQL 注入尝试</b>
+      </div>
+      <div class="alert-body">
+        POST /api/order?id=<span>1' AND sleep(3)--</span><br>
+        响应时间异常 3.2s · 日志与源码参数 <span>id</span> 交叉验证通过<br>
+        证据已落库：原始请求 / 响应 / 代码位置 · 置信度 confirmed
+      </div>
+    </div>`;
+
+  const sceneContain = () => `
+    <div class="sc">
+      <div class="term">
+        <div><span class="p">contain</span> 封禁攻击源 IP <span class="ok">203.0.113.7</span> · 其他可疑源 8 个 <span class="c">(限流兜底)</span></div>
+        <div><span class="p">contain</span> 对登录 / 上传接口启用高频保护 <span class="ok">生效</span></div>
+        <div><span class="p">contain</span> 蜜罐命中 7 次 → 已写入黑名单</div>
+        <div><span class="p">contain</span> 旁挂规则整组可回滚 <span class="c">(旧配置已备份)</span></div>
+      </div>
+      <div class="lock-row">
+        <div class="lock-box">先止血：把正在打的攻击挡在门外，同时保全现场证据，再进入定位与根治。</div>
+      </div>
+    </div>`;
+
+  const sceneFix = () => `
+    <div class="fix-wrap">
+      <div class="diff">
+        <span class="ctx"># api/order.php · 局部补丁（优先）</span>
+        <span class="del">- $sql = "SELECT * FROM orders WHERE id = " . $_GET['id'];</span>
+        <span class="add">+ $stmt = $pdo->prepare("SELECT * FROM orders WHERE id = ? AND user_id = ?");</span>
+        <span class="add">+ $stmt->execute([(int)$_GET['id'], $currentUser['id']]);</span>
+      </div>
+      <div class="fix-meta">
+        <span class="chip good">隔离工作区 · 主站照常服务</span>
+        <span class="chip">改前自动备份</span>
+        <span class="chip">写入变更台账 · 附回滚命令</span>
+      </div>
+    </div>`;
+
+  const sceneVerify = () => `
+    <div class="sc">
+      <div class="gates">
+        <div class="gate">
+          <span class="g-ico">01</span>
+          <div><b>静态校验</b><small>语法、依赖、安全规则扫描</small></div>
+          <span class="res">通过</span>
+        </div>
+        <div class="gate">
+          <span class="g-ico">02</span>
+          <div><b>沙箱校验</b><small>隔离环境部署，跑单元测试 · 回归 · 冒烟</small></div>
+          <span class="res">通过</span>
+        </div>
+        <div class="gate">
+          <span class="g-ico">03</span>
+          <div><b>动态复测</b><small>用刚才的复现脚本逐条重打，确认已修复且无回归</small></div>
+          <span class="res">通过</span>
+        </div>
+      </div>
+    </div>
+    <div class="gate-note">硬闸门：任何一层没过就退回重修，绝不带病上线。</div>`;
+
+  const sceneRelease = () => `
+    <div class="release-wrap">
+      <div class="switch-line">
+        <div class="sw"></div>
+        <div class="switch-txt">
+          <b>原子切换新版本</b>
+          <small>保留旧版本目录 · 软链接 / 蓝绿一次指向 · 切换后立刻健康检查</small>
+        </div>
+      </div>
+      <div class="cut-bar"><i></i></div>
+      <div class="release-notes">
+        <span class="chip warn">中断 ≈ <b id="cutSec" style="font-weight:600">0.0</b> 秒</span>
+        <span class="chip good">健康检查通过</span>
+        <span class="chip">失败即自动回滚旧版本</span>
+      </div>
+    </div>`;
+
+  const sceneObserve = () => `
+    <div class="sc">
+      <div class="heartbeat">
+        <svg viewBox="0 0 600 92" preserveAspectRatio="none">
+          <polyline fill="none" stroke="#3ff2b0" stroke-width="1.6"
+            points="0,60 60,60 85,60 100,28 116,78 132,60 200,60 240,60 258,40 274,72 292,60 380,60 410,60 426,22 442,82 458,60 520,60 600,60 660,60 685,60 700,28 716,78 732,60 800,60 840,60 858,40 874,72 892,60 980,60 1010,60 1026,22 1042,82 1058,60 1120,60 1200,60"/>
+        </svg>
+      </div>
+      <div class="loop-note">
+        <span class="loop-ring">↻</span>
+        <span>观察收尾无异常 → <b>回到随机巡检</b>。面板常驻，规则按历史攻击日志持续调优。</span>
+      </div>
+    </div>`;
+
+  /* ---------- Stage data ---------- */
+  const STAGES = [
+    { no:'00', tag:'接入', title:'先只读地登门', desc:'拿到站点授权后，只用 SSH 只读连接，采集系统、端口、Web 服务与部署信息，先不碰任何线上文件。',
+      chips:['只读优先','凭据用完即焚','全程审计'], dur:1600, scene:sceneInstall, logs:[['ok','SSH 只读通道建立'],['','凭据载入内存，会话结束即销毁']] },
+    { no:'01', tag:'立即体检', title:'刚装上，先做一次全面体检', desc:'不等定时任务，安装完成立刻做首轮检测：生成文件哈希、配置、依赖的基线快照，并扫描第一遍已知风险。',
+      chips:['T0 立即检测','资产基线快照','首份体检报告'], dur:2000, scene:sceneBaseline, logs:[['ok','基线快照已生成（文件 / 配置 / 依赖）'],['','首轮扫描完成，输出概述清单']] },
+    { no:'02', tag:'业务测绘', title:'读懂这门生意，标出命门', desc:'从源码、路由、接口和页面还原业务流：钱在哪、个人信息在哪、谁管什么；再按价值、暴露面、可利用性排出入侵重点。',
+      chips:['业务实体与流程','权限与信任边界','入侵重点 Top-N'], dur:2600, scene:sceneMap, logs:[['ok','识别业务流：下单 → 支付 → 发货 → 库存'],['warn','入侵重点：支付回调 92 · 上传点 86 · 管理后台 79']] },
+    { no:'03', tag:'穿上防御', title:'先让它穿上防弹衣', desc:'以旁挂配置部署管理面板、临时防火墙与蜜罐，不改业务代码、可整组回滚；负载、攻击 IP、蜜罐命中一眼可见。',
+      chips:['管理面板','临时防火墙','低/高交互蜜罐','旁挂可回滚'], dur:2300, scene:sceneDefense, logs:[['ok','管理面板上线，实时数据接入'],['ok','临时防火墙与蜜罐生效（旁挂）']] },
+    { no:'04', tag:'常驻巡检', title:'每 2–6 小时，随机起身巡逻', desc:'不再分“应急模式”和“巡检模式”：它常驻在站点里，在 2–6 小时的随机时间点醒来巡检，日志告警或蜜罐命中也能立刻唤醒。',
+      chips:['随机间隔','不可预测','事件唤醒','低峰避让'], dur:2400, scene:scenePatrol, logs:[['','进入常驻调度：随机等待下一次巡检'],['','巡检间隔区间 2–6 小时，每次重新抽取']] },
+    { no:'05', tag:'发现异常', title:'醒来一看：有人在撬门', desc:'日志还原攻击手法，源码与主动扫描确认还能怎么打；两路交叉验证，只有可复现的请求与响应才记成 confirmed 漏洞。',
+      chips:['日志 + 扫描交叉验证','可复现证据','confirmed 才入库'], dur:2500, scene:sceneDetect, logs:[['bad','检测到 SQL 注入尝试 · 严重级别 HIGH'],['warn','证据确认：请求 / 响应 / 代码位置']] },
+    { no:'06', tag:'先止血', title:'先封门，把攻击挡在门外', desc:'封禁攻击源 IP、限流兜底、蜜罐命中写黑名单；所有规则以旁挂方式生效，整组可随时回滚。',
+      chips:['封禁攻击 IP','高频保护','蜜罐喂给日志'], dur:2100, scene:sceneContain, logs:[['ok','封禁攻击源 203.0.113.7，限流兜底已启用'],['ok','蜜罐命中 7 次写入黑名单']] },
+    { no:'07', tag:'隔离修复', title:'在隔离病房里，把病根改掉', desc:'优先局部补丁：只改一个文件、一段算法或一项配置；局部覆盖不到才做跨模块重构。改动前自动备份，生成 diff 并记入台账。',
+      chips:['局部补丁优先','隔离工作区','变更台账 + diff'], dur:2800, scene:sceneFix, logs:[['ok','AI 生成局部补丁（SQL 参数化 + 归属校验）'],['','变更已写入台账，旧文件已备份']] },
+    { no:'08', tag:'三重校验', title:'三道闸门，一关都省不了', desc:'静态校验看语法依赖与安全规则；沙箱部署跑回归和冒烟；动态复测用原复现脚本重打。任何一层没过就退回重修。',
+      chips:['静态校验','沙箱回归','动态复测','硬闸门'], dur:4000, scene:sceneVerify, logs:[['ok','静态校验通过'],['ok','沙箱回归 / 冒烟通过'],['ok','动态复测：原漏洞已修复，无回归']] },
+    { no:'09', tag:'原子替换', title:'几秒切换，坏了立刻翻回去', desc:'保留旧版本目录，新版本就位后用软链接 / 蓝绿切换一次指向，把中断压到秒级；切换后立即健康检查，失败自动回滚。',
+      chips:['秒级中断','健康检查','失败自动回滚','R3 可设人工确认'], dur:2800, scene:sceneRelease, logs:[['warn','原子切换中 · 短暂无响应 ≈ 2.4s'],['ok','健康检查通过，旧版本保留为回滚点']] },
+    { no:'10', tag:'观察收尾', title:'天亮了，店照常开', desc:'观察期内无异常，本次任务收尾；面板常驻、规则按攻击日志持续调优，然后回到随机巡检，继续下一轮守夜。',
+      chips:['观察收尾','规则调优','回到随机巡检'], dur:2500, scene:sceneObserve, logs:[['ok','观察期无异常，任务收尾'],['','回到常驻随机巡检，第 N 轮继续']] }
+  ];
+
+  /* ---------- State ---------- */
+  let idx = 0, timer = null, auxTimer = null, playing = true, speed = 1, cycle = 1, runToken = 0;
+  let visited = new Set();
+
+  const METRICS = [
+    {cpu:22,conn:480,risk:8,blocked:0,hits:0},
+    {cpu:38,conn:510,risk:14,blocked:0,hits:0},
+    {cpu:43,conn:505,risk:42,blocked:0,hits:0},
+    {cpu:31,conn:500,risk:24,blocked:2,hits:3},
+    {cpu:28,conn:495,risk:12,blocked:2,hits:3},
+    {cpu:58,conn:612,risk:86,blocked:2,hits:3},
+    {cpu:45,conn:560,risk:70,blocked:10,hits:8},
+    {cpu:63,conn:505,risk:58,blocked:10,hits:8},
+    {cpu:52,conn:500,risk:48,blocked:10,hits:8},
+    {cpu:36,conn:470,risk:16,blocked:10,hits:8},
+    {cpu:23,conn:460,risk:7,blocked:10,hits:8}
+  ];
+
+  /* ---------- Render helpers ---------- */
+  function buildTimeline(){
+    $('timeline').innerHTML = STAGES.map((s,i)=>`
+      <div class="tl-item" data-i="${i}">
+        <span class="dot"></span>
+        <span class="num">${s.no}</span>
+        <span class="nm">${s.title}</span>
+      </div>`).join('');
+    $('timeline').querySelectorAll('.tl-item').forEach(el=>{
+      el.addEventListener('click',()=>{
+        playing = false; syncPlayBtn();
+        clearTimeout(timer); clearAux();
+        render(parseInt(el.dataset.i,10));
+      });
+    });
+  }
+
+  function updateTimeline(){
+    $('timeline').querySelectorAll('.tl-item').forEach((el,i)=>{
+      el.classList.toggle('active', i===idx);
+      el.classList.toggle('done', visited.has(i) && i!==idx);
+    });
+  }
+
+  function setMetric(barId, valId, val, max, text){
+    const bar = $(barId), el = $(valId);
+    if(!bar || !el) return;
+    bar.style.width = Math.max(4, Math.min(100, (val/max)*100)) + '%';
+    el.textContent = text;
+  }
+
+  function applyMetrics(i){
+    const m = METRICS[i] || METRICS[0];
+    setMetric('bCpu','mCpu',m.cpu,100,m.cpu+'%');
+    setMetric('bConn','mConn',m.conn,800,String(m.conn));
+    setMetric('bRisk','mRisk',m.risk,100,String(m.risk));
+    setMetric('bBlock','mBlock',(m.blocked+m.hits)/Math.max(1,(m.blocked+m.hits)), 10, m.blocked+' / '+m.hits);
+    // override block bar width manually
+    const bb = $('bBlock'); if(bb) bb.style.width = Math.min(100, (m.blocked*6 + m.hits*4)) + '%';
+  }
+
+  function addLogs(stage){
+    const box = $('log');
+    const now = new Date();
+    const time = [now.getHours(),now.getMinutes(),now.getSeconds()].map(n=>String(n).padStart(2,'0')).join(':');
+    (stage.logs||[]).forEach(([kind,msg])=>{
+      const div = document.createElement('div');
+      div.className = 'log-line ' + (kind||'');
+      div.innerHTML = `<span class="t">${time}</span><span class="m">${msg}</span>`;
+      box.appendChild(div);
+    });
+    while(box.children.length > 80) box.removeChild(box.firstChild);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function setTimer(stage, i){
+    const val = $('tVal'), sub = $('tSub');
+    if(i === 0){ val.textContent = '待启动'; sub.textContent = '安装完成后立即进行首轮体检'; }
+    else if(i === 1){ val.textContent = '立即检测'; sub.textContent = 'T0 全量体检 · 建立基线快照'; }
+    else if(i === 2){ val.textContent = '测绘中'; sub.textContent = '理解业务逻辑 · 排出入侵重点'; }
+    else if(i === 3){ val.textContent = '防御部署'; sub.textContent = '面板 / 防火墙 / 蜜罐 · 旁挂生效'; }
+    else if(i === 4){
+      const m = document.querySelector('.big-time');
+      const gap = m ? m.textContent.replace(/\s+/g,' ').trim() : '2–6 小时';
+      val.textContent = gap + '后';
+      sub.textContent = '本次间隔随机抽取 · 区间 2–6 小时';
+    }
+    else if(i === 5){ val.textContent = 'ALERT'; sub.textContent = '巡检命中异常，自动进入响应子流程'; }
+    else if(i === 6){ val.textContent = '止血中'; sub.textContent = '封禁 / 限流 / 蜜罐，旁挂可回滚'; }
+    else if(i === 7){ val.textContent = '隔离修复'; sub.textContent = '局部补丁优先 · 不阻塞主站'; }
+    else if(i === 8){ val.textContent = '校验闸门'; sub.textContent = '静态 → 沙箱 → 动态，全部通过才放行'; }
+    else if(i === 9){ val.textContent = '原子替换'; sub.textContent = '秒级中断 · 健康检查失败自动回滚'; }
+    else if(i === 10){ val.textContent = '观察收尾'; sub.textContent = '无异常后回到随机巡检'; }
+  }
+
+  function clearAux(){ if(auxTimer){ clearInterval(auxTimer); auxTimer = null; } }
+
+  function render(i){
+    idx = i;
+    visited.add(i);
+    const stage = STAGES[i];
+    clearAux();
+
+    $('stageNo').textContent = stage.no;
+    $('stageTag').textContent = stage.tag;
+    $('stageTitle').textContent = stage.title;
+    $('stageDesc').textContent = stage.desc;
+    $('chips').innerHTML = (stage.chips||[]).map(c=>{
+      let cls = 'chip';
+      if(i===5 || i===6) cls += ' warn';
+      if(i===8 || i===9 || i===10) cls += ' good';
+      return `<span class="${cls}">${c}</span>`;
+    }).join('');
+
+    const card = $('sceneCard');
+    card.classList.toggle('alert', i===5);
+    card.classList.toggle('calm', i===3 || i===8 || i===10);
+
+    $('scene').innerHTML = stage.scene();
+
+    // re-trigger entrance animation on scene
+    const sceneInner = $('scene').firstElementChild;
+    if(sceneInner){ sceneInner.style.animation = 'none'; void sceneInner.offsetWidth; sceneInner.style.animation = ''; }
+
+    // count-up for release stage
+    if(i === 9){
+      let t = 0;
+      const sec = $('cutSec');
+      auxTimer = setInterval(()=>{
+        t += 0.2;
+        if(t >= 2.4){ t = 2.4; clearAux(); }
+        if(sec) sec.textContent = t.toFixed(1);
+      }, 100);
+    }
+
+    $('cycleNo').textContent = cycle;
+    updateTimeline();
+    applyMetrics(i);
+    setTimer(stage, i);
+    addLogs(stage);
+    syncPlayBtn();
+
+    const token = ++runToken;
+    if(playing){
+      timer = setTimeout(()=>{ if(playing && token === runToken) next(); }, stage.dur / speed);
+    }
+  }
+
+  function next(){
+    let n;
+    if(idx === STAGES.length - 1){
+      n = 4;            // back to random patrol, skip re-install
+      cycle += 1;
+      visited = new Set([0,1,2,3,4]);
+    } else {
+      n = idx + 1;
+    }
+    render(n);
+  }
+
+  function syncPlayBtn(){
+    const b = $('btnPlay');
+    b.textContent = playing ? '暂停演示' : '继续演示';
+  }
+
+  /* ---------- Controls ---------- */
+  $('btnPlay').addEventListener('click', ()=>{
+    playing = !playing;
+    if(playing){
+      render(idx);
+    } else {
+      runToken++;
+      clearTimeout(timer); clearAux(); syncPlayBtn();
+    }
+  });
+
+  $('btnReplay').addEventListener('click', ()=>{
+    clearTimeout(timer); clearAux();
+    cycle = 1; visited = new Set(); playing = true;
+    $('log').innerHTML = '';
+    render(0);
+  });
+
+  $('btnInject').addEventListener('click', ()=>{
+    clearTimeout(timer); clearAux();
+    playing = true;
+    idx = 5;
+    visited = new Set([0,1,2,3,4]);
+    render(5);
+    addLogs({logs:[['bad','手动注入一次异常：开始应急响应子流程']] });
+  });
+
+  $('speedBox').addEventListener('click', (e)=>{
+    const b = e.target.closest('button'); if(!b) return;
+    $('speedBox').querySelectorAll('button').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on');
+    speed = parseFloat(b.dataset.sp);
+    if(playing){
+      clearTimeout(timer);
+      const token = ++runToken;
+      timer = setTimeout(()=>{ if(playing && token === runToken) next(); }, STAGES[idx].dur / speed);
+    }
+  });
+
+  /* ---------- Init ---------- */
+  buildTimeline();
+  render(0);
+})();
+
+/* ---------- Internals module map ---------- */
+(function(){
+  const MODULES = {
+    web: { name:'面板 / CLI', path:'web/ · cli.py', desc:'你在这里看状态、点按钮、下指令。',
+      steps:['实时面板：负载、攻击 IP、蜜罐命中一眼可见','一键立即巡检、一键回滚、下载报告','所有操作都会翻译成任务交给内部模块'],
+      in:'你的操作与指令', out:'任务指令 / 可视化状态', config:'可手动点“立即巡检”；默认由调度器自动安排' },
+    access: { name:'接入采集', path:'access/ssh.py · baseline.py', desc:'只读登录服务器，把家底记下来当尺子。',
+      steps:['摸清系统、端口、Web 服务、部署目录','记下文件哈希、配置、依赖版本','生成基线快照，后面每次改动都跟它对照'],
+      in:'站点地址 + 授权凭据', out:'基线快照 · 部署拓扑', config:'只读优先；凭据仅存会话内存，用完即焚' },
+    mapping: { name:'业务测绘', path:'mapping/', desc:'先看懂生意，再指出哪里最值得防。',
+      steps:['还原业务流：浏览 → 下单 → 支付 → 发货 → 库存','标出角色、权限边界和敏感数据','按价值 × 暴露面 × 可利用性排出入侵重点'],
+      in:'源码 + 运行中的站点', out:'站点地图 · 入侵重点清单', config:'输出会反馈给用户：先看懂“它是什么”' },
+    defense: { name:'防御部署', path:'defense/', desc:'给站点套一层旁挂防弹衣，不改业务代码。',
+      steps:['管理面板：负载、攻击 IP、请求分布、告警','临时防火墙：限流、恶意路径、敏感区保护','蜜罐：假后台 / 假配置入口，命中即封禁'],
+      in:'站点配置 + 基线', out:'面板 · 规则集 · 蜜罐诱饵', config:'旁挂生效，整组可一键回滚；封禁前先做误封评估' },
+    scheduler: { name:'巡检调度', path:'guard/scheduler.py', desc:'常驻的闹钟：每次在 2–6 小时里随机挑时间醒来。',
+      steps:['安装完成先立刻做一次全量体检（T0）','之后每轮在 2–6 小时内随机抽取间隔','蜜罐命中、日志告警或手动点击可立刻唤醒'],
+      in:'定时器 + 事件', out:'巡检任务', config:'immediate_on_install: true · 每次随机，防对手踩点' },
+    detect: { name:'漏洞发现', path:'detect/', desc:'一边看日志，一边主动扫描，两路对上才算数。',
+      steps:['日志还原已经发生的攻击：谁、打了哪个接口','源码 / 依赖 / 动态扫描找还没被利用的漏洞','两路交叉验证，只把可复现的记为 confirmed 漏洞'],
+      in:'日志 + 源码 + 扫描结果', out:'漏洞清单 · 证据 · 覆盖矩阵', config:'扫描告警只算线索；高危至少两条独立证据' },
+    repair: { name:'安全修复', path:'repair/', desc:'在隔离工作区动手术，主站照常营业。',
+      steps:['小问题先局部补丁：一个文件 / 一段算法 / 一项配置','跨模块高危才做全局重构：统一鉴权、统一参数化','改前自动备份，生成 diff 与回滚命令'],
+      in:'确认漏洞 + 源码', out:'补丁 diff · 变更台账', config:'局部补丁优先；隔离工作区不阻塞主站' },
+    verify: { name:'三重校验', path:'verify/', desc:'三道闸门全过才放行，没过就退回重修。',
+      steps:['静态校验：语法、依赖、安全规则扫描','沙箱校验：隔离部署，跑单元测试、回归、冒烟','动态复测：用原复现脚本再打一遍，确认修好且无回归'],
+      in:'补丁 + 复现脚本', out:'准入结论 · 测试报告', config:'硬闸门：任何一层没过 → 退回重修' },
+    release: { name:'原子上线', path:'release/', desc:'几秒翻开关换上新版本，坏了马上翻回旧版本。',
+      steps:['保留旧版本目录，用软链接 / 蓝绿切换一次指向','切换后立刻健康检查：进程、首页、关键接口、错误率','健康检查失败自动回滚；高峰切换可要求人工确认'],
+      in:'准入通过的版本', out:'新版本 · 回滚点 · 切换报告', config:'中断目标 ≤5 秒 · auto_rollback: true' },
+    guard: { name:'持续守护', path:'guard/patrol.py · reporter.py', desc:'天亮了也不下岗：面板留着，规则越用越准。',
+      steps:['定时巡检，和基线对比发现异常改动','用历史攻击日志回放，调优防火墙与蜜罐规则','每天 12:00 更新状态，生成巡检报告'],
+      in:'巡检任务 + 历史日志', out:'巡检报告 · 规则优化记录', config:'面板长期保留；异常时无缝切回响应流程' },
+    policy: { name:'风险闸门', path:'policy/', desc:'决定哪些事 AI 可以自己做，哪些必须等人点头。',
+      steps:['R0 只读：自动执行','R1 旁挂规则：自动执行，可整组回滚','R2 补丁与预发：校验通过后冻结等待放行','R3 批量封禁 / 重启服务 / 高峰切换：人工确认'],
+      in:'每个动作的风险级别', out:'放行 / 等待审批', config:'高危动作强制人工确认；所有判断留审计记录' },
+    store: { name:'事实图与证据', path:'store/', desc:'把看到的、确认的、改过的都存成能查的账。',
+      steps:['事实图：站点、漏洞、修复、校验节点及连线','漏洞清单：只收带证据的 confirmed 项','覆盖矩阵：哪类漏洞测过、真实探了多少次'],
+      in:'全流程事件与证据', out:'SQLite 事实库 + 证据文件', config:'负结果也记录，避免下一轮重复探测' },
+    audit: { name:'审计与台账', path:'store/audit.py · repair/ledger.py', desc:'谁在什么时候改了什么、怎么退回去，一目了然。',
+      steps:['每次写入先备份，并记下主机、位置、回滚命令','审批单、切换记录、操作人全部留痕','收尾可按台账逆序回滚，也可导出报告'],
+      in:'写入动作 + 审批结果', out:'审计日志 · 变更台账', config:'一键回滚到基线；报告可导出给客户或审计' },
+    config: { name:'配置中心', path:'config/config.yaml', desc:'巡检间隔、闸门级别、沙箱上限都在这里调。',
+      steps:['巡检：2–6 小时随机、静默时段','沙箱：CPU / 内存上限、超时自动销毁','发布：自动回滚、观察时长、人工确认项'],
+      in:'你的偏好设置', out:'各模块的运行时参数', config:'改配置即时生效；默认值偏保守' },
+    adversary: { name:'反 ARTEX 防御 · 预留', path:'guard/adversary_defense/', desc:'专防“AI 黑客”的模块，接口先留好，之后再补实现。',
+      steps:['识别自动化流量：请求节奏、字典命中、多 IP 协同','行为基线：偏离日常流量的突发探测自动升风险','诱饵与拖延：随机路径蜜罐、canary token、tarpit 延迟','策略随机化：与随机巡检间隔同源，让对手踩不准点'],
+      in:'请求流 + 日志 + 蜜罐事件', out:'（后续）对抗策略与拦截', config:'当前只预留接口与数据字段，不影响主流程' }
+  };
+
+  const nodes = document.querySelectorAll('.fm-node');
+  const detail = document.getElementById('modDetail');
+  function render(id){
+    const m = MODULES[id]; if(!m || !detail) return;
+    detail.innerHTML =
+      '<div class="md-main">' +
+        '<div class="md-path">' + m.path + '</div>' +
+        '<h3>' + m.name + '</h3>' +
+        '<p class="md-desc">' + m.desc + '</p>' +
+        '<ul class="md-steps">' + m.steps.map(s => '<li>' + s + '</li>').join('') + '</ul>' +
+      '</div>' +
+      '<div class="md-side">' +
+        '<div class="md-io"><span class="io-k">输入</span><span class="io-v">' + m.in + '</span></div>' +
+        '<div class="md-io"><span class="io-k">产出</span><span class="io-v">' + m.out + '</span></div>' +
+        (m.config ? '<div class="md-cfg"><b>关键配置</b>' + m.config + '</div>' : '') +
+      '</div>';
+  }
+  nodes.forEach(n => n.addEventListener('click', () => {
+    nodes.forEach(x => x.classList.remove('active'));
+    n.classList.add('active');
+    render(n.dataset.m);
+  }));
+  const first = document.querySelector('.fm-node[data-m="access"]');
+  if(first) first.classList.add('active');
+  render('access');
+})();
+</script>
+</body>
+</html>

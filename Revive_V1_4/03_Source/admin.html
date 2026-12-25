@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>站主监控 · Revive</title><link rel="icon" href="data:,">
+<style>
+:root{--deep:#123534;--muted:#587375;--teal:#086d60;--line:#dae6e4;--bg:#f3f7f6;--orange:#b45b22;--red:#b04637}
+*{box-sizing:border-box}body{margin:0;color:var(--deep);background:var(--bg);font:15px/1.55 "Segoe UI","Microsoft YaHei",system-ui,sans-serif}header{background:#fff;border-bottom:1px solid var(--line)}
+nav,main{max-width:1340px;width:94%;margin:auto}nav,.row,.buttons,.legend,.brand,.status{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+nav,.row{justify-content:space-between}nav{min-height:68px;padding:12px 0}.brand{font-size:24px;font-weight:750;letter-spacing:-.6px}
+.brand span{border-left:1px solid var(--line);padding-left:16px;color:var(--muted);font-size:14px;letter-spacing:0;font-weight:500}
+a{color:var(--teal);text-decoration:none;font-weight:600}nav a{font-size:14px;margin-left:9px}a:hover{text-decoration:underline}
+h1,h2,h3,p{margin:0}h1{font-size:29px}h2{font-size:17px}small,.muted,footer{color:var(--muted);font-size:13px}main{padding:26px 0 52px}
+button,select,.btn{font-weight:600;line-height:1.25;font-family:inherit;font-size:14px;color:var(--deep);background:#fff;padding:10px 14px;border-radius:9px;border:1px solid #c9dcd9;cursor:pointer}
+button:hover,select:hover{border-color:var(--teal)}.btn{color:white;background:var(--teal);border-color:var(--teal)}.buttons{gap:8px}
+.status{font-size:14px;gap:8px;margin-top:3px;color:var(--muted)}.status:before{content:"";width:8px;height:8px;border-radius:7px;background:#91a4a1}
+.status.live:before{background:#129c7e;box-shadow:0 0 0 4px #d7f1e8}.status.error:before{background:var(--red)}
+.cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin:22px 0 16px}
+article,section,aside{border:1px solid var(--line);border-radius:15px;background:white;min-width:0;box-shadow:0 1px 3px #15493704}
+article{padding:16px 20px}article>span{font-size:14px;color:var(--muted);font-weight:600}
+article strong{display:block;font-size:33px;line-height:1.2;letter-spacing:-1px;margin:7px 0;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(330px,1fr);gap:16px;margin-bottom:16px}.grid section,aside{padding:20px 22px}
+.legend{font-size:12px;color:var(--muted);gap:15px}.legend span:before{display:inline-block;content:"";height:9px;width:9px;border-radius:2px;background:#179884;margin-right:6px}.legend span:last-child:before{background:#df8150}
+.plot{display:grid;grid-template-columns:32px 1fr;gap:10px;margin-top:24px}.y{display:flex;flex-direction:column;justify-content:space-between;text-align:right;height:145px;font:12px Consolas,monospace;color:var(--muted)}
+#bars{display:flex;align-items:end;height:145px;gap:2px;background:repeating-linear-gradient(to top,#e5ecea 0,#e5ecea 1px,transparent 1px,transparent 36px);position:relative}
+#bars div{flex:1;height:100%;display:flex;flex-direction:column-reverse;cursor:crosshair}#bars div:hover{background:#def2ec}
+#bars i{background:#12927d;display:block;border-radius:2px 2px 0 0}#bars i+i{background:#df8150}.x{display:flex;justify-content:space-between;margin:7px 0 10px 42px;color:var(--muted);font-size:12px}
+#hint{font-size:13px;color:var(--muted);min-height:21px}aside{background:linear-gradient(140deg,#103e3b,#0c534b);color:white;border:none;display:flex;flex-direction:column;gap:12px}
+aside p{font-size:14px;color:#daeee9}aside small{color:#b1dcd4}#latest{font-size:20px;font-weight:650;line-height:1.45}#service{margin-top:auto;padding-top:12px;border-top:1px solid #ffffff38}
+.head{padding:17px 20px}#rows{max-height:515px;overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:left;font-size:14px}td,th{padding:12px 19px;border-top:1px solid #e7eeee}th{background:#f7fafa;color:var(--muted);position:sticky;top:0;font-weight:550;font-size:13px}
+td:first-child,code{font:14px Consolas,monospace}.badge{font-size:13px;display:inline-block;padding:3px 9px;border-radius:7px;color:var(--teal);background:#e4f6ee}.warn{background:#fff0df;color:#954d15}.err{background:#fdece9;color:#a03828}.gray{background:#edf1f4;color:#51656e}
+.hot{color:var(--red)}.empty{padding:32px;text-align:center;color:var(--muted)}footer{margin:16px 0;line-height:1.9}#issue{padding:12px 18px;background:#fff0d8;color:#82461a;border-radius:10px;margin-top:16px}#scope{color:#33595a;font-size:14px;margin:12px 0}button:disabled{opacity:.55}
+@media(max-width:930px){.grid{grid-template-columns:1fr}.cards{gap:9px}article{padding:12px}article strong{font-size:28px}.cards small{font-size:12px}.buttons{flex-wrap:wrap}}
+@media(max-width:730px){main{padding-top:15px}.cards{grid-template-columns:repeat(2,1fr);margin-top:14px}.cards article:first-child{grid-column:1/-1;display:flex;align-items:center;gap:20px}.brand span{display:none}nav a{margin-left:1px}h1{font-size:24px}.grid section,aside,.head{padding:14px}.legend{gap:8px}#bars{gap:1px}#bars,.y{height:109px}.plot{grid-template-columns:23px 1fr}.x{margin-left:32px}button,select,.btn{font-size:13px;padding:9px 10px}td,th{padding:10px}nav{gap:6px}.brand{font-size:20px}.status{font-size:13px}.head .buttons{width:100%;justify-content:space-between}.grid{gap:12px}#hint{min-height:40px}}
+</style></head>
+<body><header><nav><div class="brand"><svg width="34" height="34" viewBox="0 0 40 40"><rect rx="12" width="40" height="40" fill="#076e61"/><path fill="#a4f1d4" d="m20 6 12 4v10q-1 9-12 15l-3-3q11-6 11-13v-6L20 10z"/><path fill="white" d="M8 10 19 6v4l-7 3v6l9-5 4 3-12 7 4 4-3 3Q8 26 8 19z"/></svg>Revive<span>站主专属　/　V1.4</span></div>
+<div class="buttons"><a href="/admin/orders">订单与售后</a><a href="/" target="_blank" rel="noopener">公开演示 ↗</a><a href="/signout-with-chatgpt?return_to=%2F" target="_top">退出登录</a></div></nav></header>
+<main><div class="row"><div><h1>线上安全监控</h1><div id="status" role="status" class="status">正在读取云端记录…</div></div>
+<div class="buttons"><select id="range" aria-label="监控时间"><option value="15">最近 15 分钟</option><option value="60" selected>最近 1 小时</option><option value="1440">最近 24 小时</option><option value="10080">最近 7 天</option></select>
+<button id="notify">开启桌面提醒</button><button id="refresh">立即刷新</button><button id="download" class="btn">导出日志</button></div></div>
+<div id="issue" role="alert" hidden></div><div id="data" hidden>
+<div class="cards">
+<article><span>已记录请求</span><strong id="hits">—</strong><small>非独立访客数</small></article>
+<article><span>权限或方法拒绝</span><strong id="denied" style="color:#a75827">—</strong><small>401 / 403 / 405</small></article>
+<article><span>已限流</span><strong id="limited" class="hot">—</strong><small>429 · 暂时限制</small></article>
+<article><span>未找到资源</span><strong id="misses">—</strong><small>404 · 不等于攻击</small></article>
+<article><span>需复核告警</span><strong id="alerts" style="color:#096c61">—</strong><small>可与前几项重叠</small></article>
+</div>
+<div class="grid"><section><div class="row"><h2>请求走势</h2><div class="legend"><span>其余响应</span><span>拒绝或限流</span></div></div><div class="plot"><div class="y"><b id="top">—</b><span>0</span></div><div id="bars"></div></div><div class="x"><span id="from"></span><span id="span"></span><span id="to"></span></div><p id="hint"></p></section>
+<aside><div class="row"><h2>最近一条告警</h2><small id="when"></small></div><div id="latest" aria-live="polite"></div><p id="detail"></p><p id="service"></p></aside></div>
+<section class="head" style="margin-bottom:16px"><div class="row"><h2>业务与监控访问</h2><small>只有授权站主能查看和导出日志</small></div><p id="privacy" style="margin-top:7px"></p></section><section><div class="head row"><h2>请求时间线</h2><div class="buttons"><small id="count"></small><label><input id="only" type="checkbox"> 只看告警</label></div></div><div id="rows"></div></section>
+<p id="scope"></p></div>
+<footer>范围：只统计进入本站服务且成功保存的请求，不含上游拦截、图标、爬虫说明和正常监控轮询。显示北京时间，页面可见时每 15 秒刷新。<br>
+告警包含授权失败（403）、限流、诱饵触发、集中异常和已记录的服务错误。登录提示、404 和单次告警均不代表入侵。<br>
+数据边界：演示客户资料为合成样本，云端仅存储模拟订单和虚构联系方式。这里能确认响应状态，不能确认真实客户数据泄露、攻击者身份或 AI 来源。</footer></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),say=(k,v)=>$(k).textContent=v;
+const states={allow:'放行',deny:'拒绝',watch:'放行观察',limit:'已限流',login:'提示登录',error:'服务错误'};
+const routes={directory:'脱敏客户库',orders:'订单管理',decision:'售后变更',profile:'受限资料',admin:'站主入口',report:'监控数据',export:'日志导出',decoy:'诱饵',unknown:'未配置路径',home:'公开首页',other:'其他'};
+const labels={masked:'脱敏只读',profileView:'核对受限资料',orderView:'站主订单查询',orderChange:'模拟售后变更',stale:'版本冲突',origin:'来源校验失败',storeError:'业务数据不可用',badInput:'参数无效',missing:'未找到资源',policy:'权限不足',distributed:'全站多路径失败',ownerOnly:'非站主身份',signIn:'需要登录',ok:'正常访问',ownerView:'站主查看',ownerExport:'站主导出',decoy:'诱饵信号',verb:'不允许该请求方法',volume:'短时请求过多',rejections:'多次请求失败',internal:'内部错误'};
+const fmt=(ms,short=false)=>new Date(ms+28800000).toISOString().slice(short?11:5,19).replace('T',' ');
+const why=e=>e.reason.split(',').map(k=>labels[k]||'其他规则').join(' · ');
+const notice=s=>{$('issue').hidden=!s;say('issue',s)};
+const result=e=>e.status===409?'版本冲突':e.status===400?'无效请求':e.status===404?'未找到':states[e.decision]||'待核对';
+const tag=e=>e.status===404?'gray':e.status>=400?'err':e.decision==='watch'?'warn':'';
+const col=(r,v,style='')=>{const c=r.insertCell();const a=document.createElement('span');a.textContent=v;a.className=style;c.append(a)};
+let lastId=null,busy=false,notify=false;
+function display(data){
+ const {since,span,now,series,events,alert,retained}=data;
+ const total=k=>series.reduce((v,r)=>v+r[k],0);
+ for(const k of ['hits','denied','limited','misses','alerts'])say(k,total(k).toLocaleString());
+ say('privacy','业务拒绝 '+total('bizDenied')+' 次 · 查看受限资料 '+total('profiles')+' 次 · 售后变更 '+total('modified')+' 次 · 监控拒绝 '+total('protectedDenials')+' 次 · 站主成功导出 '+total('exported')+' 次。'+(total('exported')?'请核对导出是否由你操作。':'登录页本身不含监控数据。'));
+ const values=Array.from({length:60},()=>({hits:0,blocked:0}));
+ for(const r of series){const v=values[Math.max(0,Math.min(59,r.slot))];v.hits+=r.hits;v.blocked+=r.limited+r.denied}
+ const peak=Math.max(1,...values.map(x=>x.hits)),chart=$('bars');
+ say('top',peak);chart.replaceChildren();
+ say('from',fmt(since).slice(0,-3));say('to',fmt(now).slice(0,-3));say('span','每格 '+(span>=60000?span/60000+' 分钟':span/1000+' 秒'));
+ const hint='拒绝或限流 '+(total('denied')+total('limited'))+' 次 · 服务错误 '+total('errors')+' 次';
+ say('hint',hint);
+ values.forEach((v,i)=>{
+  const cell=document.createElement('div');
+  const caption=fmt(since+i*span)+' 起 · 请求 '+v.hits+' · 拒绝或限流 '+v.blocked;
+  cell.title=caption;cell.onmouseenter=cell.onclick=()=>say('hint',caption);cell.onmouseleave=()=>say('hint',hint);
+  for(const n of [v.hits-v.blocked,v.blocked]){const bar=document.createElement('i');bar.style.height=100*n/peak+'%';cell.append(bar)}
+  chart.append(cell)
+ });
+ say('when',alert?fmt(alert.at):'');say('latest',alert?routes[alert.resource]+' · '+alert.status+' '+result(alert):'所选时段未记录告警');
+ say('detail',alert?why(alert)+'。'+(alert.status===429?'请求被暂时限制，请排除共享网络误触。':alert.status===403?'请求被拒绝。请核对账号和操作来源。':alert.status===404?'该次未返回页面，请结合时间线复核。':'请核对时间线，告警本身不代表入侵。'):'没有告警不代表没有风险。可切换查看最近 24 小时的记录。');
+ const home=Math.max(0,...series.map(r=>r.homeAt));
+ say('service',home?'首页最近一次返回 200：'+fmt(home):'本时段未记录首页 GET 成功响应。');
+ if(lastId!==null&&alert&&alert.id>lastId&&notify&&Notification.permission==='granted'){
+  try{new Notification('Revive · 新增待复核事件',{body:result(alert)+' · HTTP '+alert.status+'。请查看站主监控。',tag:'rv-alert'})}catch{notify=false;say('notify','当前设备不支持')}
+ }
+ lastId=Math.max(lastId||0,alert?.id||0);
+ const table=document.createElement('table'),line=table.createTHead().insertRow();
+ for(const h of ['北京时间','资源范围','方法','HTTP','结果','判定依据','冷却']){const th=document.createElement('th');th.textContent=h;line.append(th)}
+ const rows=table.createTBody();
+ for(const e of events){
+  const row=rows.insertRow();col(row,fmt(e.at));col(row,routes[e.resource]||'其他');col(row,e.method);col(row,e.status);
+  col(row,(e.priority?'● ':'')+result(e),'badge '+tag(e));col(row,why(e));col(row,e.wait?e.wait+' 秒':'—')
+ }
+ $('rows').replaceChildren(table);if(!events.length){const p=document.createElement('p');p.className='empty';p.textContent='所选范围没有对应记录';$('rows').append(p)}
+ say('count','显示 '+events.length+' 条 · 最多 200 条');
+ say('scope','云端仅显示近 7 天、最多 10,000 条。写入时清理旧记录。导出包含所选时段全部已保留记录，不受“只看告警”影响。');
+ const issues=[];if(data.writeIssue)issues.push('此服务实例最近有日志未能写入，统计可能不完整。');
+ if(retained.total>=10000&&since<retained.oldest)issues.push('记录已到上限，早期数据可能已被清理。');
+ notice(issues.join(' '));say('status','已连接 · '+fmt(now,true)+' 更新 · 每 15 秒');$('status').className='status live';$('data').hidden=false;
+}
+async function poll(){
+ if(busy)return;busy=true;
+ const q='?minutes='+$('range').value+'&alerts='+Number($('only').checked);
+ $('refresh').disabled=$('range').disabled=$('only').disabled=true;
+ try{
+  const response=await fetch('/api/monitor'+q,{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)});
+  if([401,403].includes(response.status)){location.replace('/admin');return}
+  if(!response.ok)throw Error('offline');
+  display(await response.json());
+ }catch{
+  $('data').hidden=true;$('status').className='status error';say('status','连接中断 · 将重试');notice('暂时无法读取日志。请确认登录状态或稍后刷新，不能将连接中断视为没有异常。')
+ }finally{$('refresh').disabled=$('range').disabled=$('only').disabled=false;busy=false}
+}
+$('download').onclick=()=>location.assign('/api/monitor/export?minutes='+$('range').value);
+$('notify').onclick=async()=>{
+ if(notify){notify=false;say('notify','开启桌面提醒');return}
+ try{notify='Notification'in window&&(await Notification.requestPermission())==='granted'}catch{notify=false}
+ say('notify',notify?'关闭桌面提醒':'提醒不可用');
+ if(!notify)notice('浏览器未授权或不支持通知。仍可在此页查看告警。')
+ else notice('本次打开期间，页面可见时刷新并提醒新告警。关闭页面后停止提醒。');
+};
+$('refresh').onclick=$('range').onchange=$('only').onchange=poll;
+window.addEventListener('pagehide',()=>{$('data').hidden=true});
+window.addEventListener('pageshow',e=>{if(e.persisted)poll()});document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
+poll();setInterval(()=>{if(!document.hidden)poll()},15000);
+</script></body></html>

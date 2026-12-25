@@ -1,0 +1,178 @@
+/* Simple view. The original console styles remain scoped to the tools. */
+:root{--ez:#007765;--ez-ink:#112f32;--ez-fade:#526b70;--ez-edge:#d9e7e6}
+body.ez-home{min-height:100vh;background:radial-gradient(ellipse at 66% 12%,#dcf6ed88,transparent 42%),linear-gradient(155deg,#f2f9f8 0%,#f4f8fa 68%,#eff7f6);color:var(--ez-ink)}
+.ez-bar,.ez-main,.ez-links,.ez-tools,.ez-guide,.ez-history{font-family:Inter,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.ez-bar{background:#fff;border-bottom:1px solid #dfebea}
+.ez-inner,.ez-bar nav,.ez-bar button,.ez-links,.ez-links a,.ez-tabs,.ez-main button,.ez-samples,.ez-editbar,.ez-actions,.ez-info,.ez-verdict,.ez-tool,.ez-link,.ez-plan{display:flex;align-items:center}
+.ez-inner{width:min(1184px,92%);margin:auto;min-height:76px;gap:26px}
+.ez-bar nav{margin-left:auto;gap:12px}
+.ez-bar i,.ez-links i{display:block;width:1px;height:17px;background:#d9e5e4;margin:0 4px}
+.ez-bar button,.ez-main button,.ez-tool,.ez-link{gap:8px;min-height:40px;border-radius:10px;line-height:1.4;white-space:nowrap;justify-content:center}
+.ez-bar .ez-brand{font-size:27px;font-weight:750;letter-spacing:-1px;gap:9px;color:#123832}
+.ez-brand .logo{height:37px;width:37px}
+.ez-brand span{font-size:12px;color:#08715f;background:#e3f6ef;letter-spacing:.035em;border-radius:6px;font-weight:550;padding:4px 8px;margin:2px 0 0 3px}
+.ez-item,.ez-back{padding:0 11px;font-size:15px;font-weight:550;color:#385255}
+.ez-back{color:var(--ez);background:#eef8f4}
+.ez-item:hover,.ez-back:hover,.ez-link:hover,.ez-help:hover,.ez-quiet:hover,.ez-tool:hover{background:#eff8f6;color:#005f53}
+.ez-login,.ez-main .ez-mainbtn{font-size:15px;font-weight:600;background:var(--ez);color:white;padding:0 19px}
+.ez-login:hover,.ez-main .ez-mainbtn:hover{background:#006357}
+.ez-main .ez-mainbtn:active{transform:translateY(1px)}
+.ez-main{width:min(914px,91%);margin:0 auto;padding:0;font-size:16px}
+.ez-intro{display:flex;align-items:center;position:relative;min-height:214px;padding:12px 0 4px 6px}
+.ez-intro h1{font-size:clamp(32px,3vw,41px);line-height:1.31;letter-spacing:-.03em;font-weight:720}
+.ez-intro em{font-style:normal;color:#008572}
+.ez-intro p{color:var(--ez-fade);font-size:17px;margin-top:14px}
+.ez-intro>div{max-width:64%}
+.ez-art{width:37%;position:absolute;right:1%;top:50%;transform:translateY(-47%)}
+.ez-box{background:#fff;border:1px solid #dce8e6;border-radius:23px;box-shadow:0 16px 45px -21px #06343121,0 3px 8px #0f4d3b04}
+.ez-tabs{padding:0 34px;gap:32px;border-bottom:1px solid #e4edeb}
+.ez-main .ez-tab{position:relative;height:72px;color:var(--ez-fade);font-size:17px;font-weight:600;border-radius:0}
+.ez-tab svg{width:21px;height:21px}
+.ez-main .ez-tab[aria-pressed=true],.ez-tab:hover{color:var(--ez)}
+.ez-tab[aria-pressed=true]:after{position:absolute;content:'';height:3px;bottom:-1px;left:0;right:0;background:var(--ez);border-radius:5px}
+.ez-main .ez-help{font-size:14px;margin-left:auto;color:var(--ez-fade);padding:0 8px;margin-right:-8px}
+.ez-panel{padding:27px 34px 32px}
+.ez-samples{gap:10px;flex-wrap:wrap;margin-bottom:19px}
+.ez-samples span{color:var(--ez-fade);font-size:15px;margin-right:4px}
+.ez-main .ez-choice{border:1px solid #dce6e5;background:#fff;font-weight:500;color:#435e61;border-radius:20px;font-size:14px;padding:6px 15px;min-height:36px}
+.ez-main .ez-choice:hover,.ez-main .ez-option:hover{border-color:#70b5a8}
+.ez-main .ez-choice[aria-pressed=true]{background:#e3f7f0;border-color:#77cbb8;color:#006f5d;font-weight:600}
+.ez-editor{border:1.5px solid #cddedb;background:#fbfdfd;border-radius:14px;overflow:hidden;transition:border-color .15s,box-shadow .15s}
+.ez-editor:focus-within{border-color:#2d9f8e;box-shadow:0 0 0 3px #0a987610}
+.ez-editor textarea{display:block;background:none;border:none;outline:none;border-radius:0;box-shadow:none;padding:17px 20px 6px;min-height:141px;color:#213e42;font-size:17px;line-height:1.85;resize:vertical}
+.ez-editor textarea::placeholder{color:#6b8385}
+.ez-editbar{padding:5px 15px 6px 11px;color:var(--ez-fade);gap:12px;font-size:14px}
+.ez-editbar span{margin-left:auto;font-size:13px;color:#62797d;font-variant-numeric:tabular-nums}
+.ez-link{color:var(--ez);font-size:14px;font-weight:550;padding:0 9px}
+.ez-editbar button:last-child{color:#577074;font-weight:400;padding:0 5px}
+.ez-actions{justify-content:space-between;gap:16px;margin-top:24px}
+.ez-info,.ez-limit,.ez-result-note,.ez-note{color:#60777b;font-size:14px;gap:7px}
+.ez-info svg{color:var(--ez)}
+.ez-main .ez-mainbtn{font-size:17px;font-weight:600;gap:15px;border-radius:12px;padding:13px 29px;min-height:52px;min-width:178px;box-shadow:0 4px 9px #00614e18;white-space:normal}
+.ez-quiet{font-size:15px;font-weight:550;color:#365b5d;padding:0 12px}
+.ez-limit,.ez-result-note{text-align:center;margin:23px auto 0}
+.ez-result-note{font-size:13px;margin-top:18px}
+.ez-links{gap:12px;justify-content:center;padding:25px 0 30px;font-size:14px}
+.ez-links a{color:#4a736f;gap:6px;min-height:38px;text-decoration:none}
+.ez-links a:hover{text-decoration:underline}
+.ez-home .ez-links{padding-top:18px}
+.ez-send>p{margin-bottom:16px;line-height:1.7;color:var(--ez-fade)}
+.ez-send fieldset{border:0;padding:0;margin:0 0 16px;min-width:0}
+.ez-send legend{padding:0;margin-bottom:8px;font-weight:600}
+.ez-send fieldset>div{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ez-main .ez-option{padding:14px 16px;border:1px solid var(--ez-edge);border-radius:12px;text-align:left;justify-content:start;white-space:normal;gap:12px}
+.ez-option small,.ez-tool small{display:block;font-size:14px;margin-top:4px;color:var(--ez-fade);line-height:1.45;font-weight:400}
+.ez-option i{display:block;flex-shrink:0;width:17px;height:17px;border-radius:50%;border:1px solid #acbebe;margin-left:auto;background:white}
+.ez-main .ez-option[aria-pressed=true]{background:#f1fbf7;border-color:#4dbda5;color:#026b5a}
+.ez-option[aria-pressed=true] i{border:5px solid var(--ez)}
+.ez-outcome{--ink:#a14c0e;--surface:#fff6e8;--tile:#ffe7c5}
+.ez-outcome.pass{--ink:#00715c;--surface:#eaf9f3;--tile:#caf2e2}
+.ez-outcome.mask{--ink:#205a92;--surface:#eff7ff;--tile:#dbeeff}
+.ez-verdict{background:var(--surface);border-radius:15px;align-items:flex-start;padding:24px;gap:16px;color:#374f54;line-height:1.75}
+.ez-verdict>span{display:grid;place-items:center;min-width:48px;height:48px;background:var(--tile);color:var(--ink);border-radius:50%}
+.ez-verdict h2{color:var(--ink);font-size:23px;margin:6px 0 10px}
+.ez-verdict ul,.ez-history ul{padding:0 0 0 1.25em;margin:0 0 10px}
+.ez-verdict li::marker{color:var(--ink)}
+.ez-verdict h2:focus,.ez-intro h1:focus{outline:none}
+.ez-outcome details,.ez-plan,.ez-preview{margin-top:17px}
+.ez-outcome summary{cursor:pointer;padding:8px 0;font-size:15px;color:var(--ez);font-weight:550}
+.ez-plan{gap:12px;justify-content:center;color:var(--ez-fade);font-size:15px}
+.ez-original,#ez-masked{overflow:auto;max-height:180px;margin-top:8px;border-radius:10px;padding:16px;white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f8f7;line-height:1.7}
+#ez-copy-msg:not(:empty),#ez-error:not(:empty){margin-top:10px;font-size:15px;color:var(--ez)}
+#ez-error:not(:empty){color:#aa3829}
+.ez-tools{display:grid;gap:7px}
+.ez-tool{border:1px solid #dde9e7;padding:12px 14px;white-space:normal;text-align:left;justify-content:start;gap:14px;color:#116d64}
+.ez-tool span{color:var(--ez-ink);font-size:16px}
+.ez-tool svg:first-child{width:21px;height:21px}
+.ez-tool svg:last-child{margin-left:auto}
+dialog .ez-note{margin:14px 0 0}
+.ez-guide h3,.ez-history h3{font-size:17px}
+.ez-guide p,.ez-history p,dialog .ez-note{font-size:15px;line-height:1.7}
+.ez-history details{padding:12px 0;border-top:1px solid #e4eeeb;font-size:15px}
+.ez-history summary{list-style:none;cursor:pointer}
+.ez-history summary b{display:flex;align-items:center;justify-content:space-between;font-size:16px;margin-top:5px}
+.ez-history summary span,.ez-history details[open] p{color:var(--ez-fade);font-size:14px}
+.ez-history details[open] svg{transform:rotate(180deg)}
+.ez-history details[open] summary{margin-bottom:10px}
+.ez-history>div{text-align:center;padding:15px 0}
+.ez-history h3{margin-top:12px}
+@media(min-width:761px) and (max-height:810px){
+ .ez-inner{min-height:67px}.ez-intro{min-height:163px}.ez-art{max-height:151px}
+ .ez-panel{padding-top:21px;padding-bottom:24px}.ez-main .ez-tab{height:62px}
+ .ez-editor textarea{min-height:129px;height:129px}.ez-actions{margin-top:19px}
+ .ez-limit{margin-top:17px}.ez-home .ez-links{padding-top:5px}
+}
+@media(max-width:900px){
+ .ez-inner{gap:12px}.ez-bar nav{gap:4px}.ez-item,.ez-back{padding:0 7px;font-size:14px}
+ .ez-inner{width:95%}.ez-art{right:0}.ez-intro{min-height:170px}
+ .ez-intro h1{font-size:31px}.ez-intro p{font-size:16px}
+ .ez-bar .ez-brand{font-size:23px}.ez-brand span{display:none}
+}
+@media(max-width:760px){
+ .ez-main{width:93%;font-size:15px}.ez-inner{gap:4px;min-height:64px;width:94%}
+ .ez-bar .ez-brand{font-size:21px;gap:6px}.ez-brand .logo{width:30px;height:30px}
+ .ez-item,.ez-back,.ez-login{font-size:14px;padding:0 7px;gap:4px!important}
+ .ez-bar i,.ez-bar .ez-item svg,.ez-back svg,.ez-login svg{display:none}
+ .ez-bar nav{gap:1px}.ez-login{margin-left:4px;min-height:34px!important;padding:0 11px}
+ .ez-intro{min-height:143px;padding-left:3px}.ez-intro h1{font-size:27px}.ez-intro p{font-size:15px;line-height:1.65;margin-top:8px}
+ .ez-box{border-radius:17px}.ez-tabs{padding:0 20px;gap:24px}
+ .ez-main .ez-tab{font-size:16px;gap:6px;height:60px}
+ .ez-tab svg{width:18px;height:18px}.ez-panel{padding:20px}
+ .ez-samples{gap:7px;margin-bottom:15px}.ez-samples span{font-size:14px}
+ .ez-main .ez-choice{padding:5px 10px;font-size:14px}.ez-editor textarea{padding:14px;font-size:16px}
+ .ez-actions{margin-top:18px}.ez-main .ez-mainbtn{min-width:133px;padding:12px 18px;gap:9px;font-size:16px}
+ .ez-main .ez-option{padding:11px;gap:6px}.ez-option small{font-size:13px}.ez-option svg{display:none}
+ .ez-samples span{display:none}.ez-limit{font-size:13px;margin-top:16px;padding:0 7px}
+ .ez-verdict{padding:18px;gap:10px}.ez-verdict h2{font-size:19px}
+ .ez-verdict>span{min-width:33px;height:33px}.ez-verdict svg{width:21px}
+ .ez-editbar{padding:3px 8px;gap:6px}.ez-editbar span{font-size:12px}
+}
+@media(max-width:560px){
+ .ez-bar .ez-brand{font-size:19px}.ez-inner{width:94%}.ez-bar .ez-item,.ez-back{font-size:13px;padding:0 6px}
+ .ez-back{font-size:12px;padding:0 3px}.ez-login{padding:0 9px;font-size:13px}
+ .ez-art{width:37%;right:-2%}.ez-intro>div{max-width:67%}.ez-intro h1{font-size:clamp(20px,5.6vw,26px)}
+ .ez-intro p{font-size:14px;line-height:1.6}.ez-intro{min-height:139px}
+ .ez-panel{padding:16px}.ez-tabs{padding:0 16px;gap:19px}
+ .ez-main .ez-tab{height:57px;font-size:15px}.ez-tab svg{width:17px}.ez-main .ez-help{font-size:13px;gap:4px}
+ .ez-samples{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+ .ez-main .ez-choice{padding:6px 2px;font-size:13px;border-radius:9px;white-space:normal}
+ .ez-actions{flex-direction:column-reverse;gap:12px}.ez-info{font-size:13px}
+ .ez-main .ez-mainbtn{width:100%;min-height:49px}.ez-editor textarea{min-height:154px;line-height:1.77}
+ .ez-main .ez-link{font-size:13px;padding:0 5px;gap:4px}
+ .ez-link svg{width:15px}.ez-home .ez-links{padding-top:9px;font-size:13px;gap:8px}
+ .ez-verdict{display:block;position:relative;padding:16px}
+ .ez-verdict>span{position:absolute;top:15px;left:14px;min-width:28px;height:28px}
+ .ez-verdict h2{margin:2px 0 13px 34px;font-size:18px}
+ .ez-verdict ul{margin-bottom:7px}
+ .ez-send fieldset>div{gap:8px}.ez-main .ez-option{position:relative;align-items:start}
+ .ez-option span{width:100%}.ez-option b{font-size:14px;display:block;padding-right:14px}
+ .ez-option i{position:absolute;right:8px;top:12px;width:14px;height:14px}
+ .ez-result-note{margin-top:9px}
+ :lang(en) .ez-samples{grid-template-columns:repeat(2,1fr)}
+ :lang(en) .ez-tab svg,:lang(en) .ez-help svg{display:none}
+ :lang(en) .ez-tabs{gap:14px}
+ body:not(.ez-home) .ez-inner{flex-wrap:wrap;padding:5px 0}
+ body:not(.ez-home) .ez-back{order:2;width:100%;font-size:14px}
+}
+@media(max-width:378px){
+ .ez-bar .ez-brand{font-size:17px;gap:3px}.ez-brand .logo{width:24px}
+ .ez-bar .ez-item{padding:0 4px;font-size:12px}.ez-login{padding:0 7px}
+ .ez-panel{padding:13px}.ez-tabs{gap:14px;padding:0 12px}
+ .ez-tab svg,.ez-help svg,.ez-editbar button:last-child svg{display:none}
+ .ez-main .ez-choice{font-size:12px}.ez-editbar{gap:3px}.ez-editbar span{font-size:11px}
+ .ez-intro>div{max-width:69%}.ez-intro h1{font-size:19px}
+ .ez-main .ez-tab{font-size:14px}.ez-intro{min-height:131px}
+}
+@media(prefers-reduced-motion:no-preference){.ez-outcome{animation:ez-in 180ms ease-out}}
+@keyframes ez-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+@media(min-width:561px) and (max-width:720px){
+ .ez-outcome.mask .ez-actions{flex-wrap:wrap;justify-content:center;gap:7px}
+}
+@media(max-width:560px){
+ .ez-outcome.mask .ez-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+ .ez-outcome.mask .ez-mainbtn{grid-area:1/1/2/3}
+ .ez-outcome.mask .ez-quiet{padding:0 3px;font-size:14px}
+ .ez-main .ez-choice{min-height:40px}
+}
+

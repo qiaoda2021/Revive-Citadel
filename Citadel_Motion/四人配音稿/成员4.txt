@@ -1,0 +1,34 @@
+﻿成员 4  /  项目进度、验证计划与商业模式
+03:20 – 04:30    |    70 秒
+强调 targets，别把目标说成实测。04:25 的最后一句提前练熟。
+只读英文。每行时间为该句起点。
+
+真实进度
+03:20    We have an interactive model of the workflow.
+03:25    The test-shop prototype is in development. No customer pilot has run.
+
+30 个测试站点
+03:30    We plan to build twenty sites with known flaws across eight categories.
+03:35    Ten clean sites will help us count false alarms.
+
+三组对照与盲评
+03:40    We’ll start three approaches from identical copies of each site.
+03:45    A reviewer will score results without seeing the repair history.
+
+目标，不是结果
+03:50    Our targets include finding at least 85% of known issues.
+03:55    We aim for at most 15% false alarms and every rollback to succeed.
+
+招募试点工作室
+04:00    We want to recruit three to five studios managing at least ten sites each.
+04:05    We’d start on copies and ask what evidence they need before approval.
+
+拟定收费
+04:10    We’d offer a one-time review or ongoing protection per site.
+04:15    The proposed monthly price is 299 yuan. We still need to test demand.
+
+回到小店，点题
+04:20    Our goal is simple: only the right customer sees the receipt.
+04:25    Citadel gives the shop owner a plan to test a fix and undo it if needed.
+
+04:30  全片结束，不另加谢幕词。

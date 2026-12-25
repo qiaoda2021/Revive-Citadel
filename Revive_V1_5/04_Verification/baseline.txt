@@ -1,0 +1,21 @@
+{"event":"guard","utc":"2026-12-23T05:46:36.822Z","status":404,"decision":"deny","scope":"site","reason":["missing"],"occurrences":1}
+{"event":"guard","utc":"2026-12-23T05:46:36.829Z","status":405,"decision":"deny","scope":"site","reason":["verb"],"occurrences":1}
+revive.monitor_unavailable
+{"event":"guard","utc":"2026-12-23T05:46:37.126Z","status":404,"decision":"deny","scope":"site","reason":["missing"],"occurrences":1}
+✔ Hosted identity boundaries apply independently to page, data and full export (74.0607ms)
+✔ Real SQL decisions, redaction, range, alerts, separate export and monitoring polls (21.8909ms)
+✔ Unavailable database does not expose monitoring data or take down public demo (6.9172ms)
+✔ Isolated browser fixture: authenticated live timeline, filtering, download and expiry (7943.7816ms)
+revive.shop_unavailable
+✔ Fresh DB: masked directory only, no private data in HTML or public responses (77.1303ms)
+✔ Per-route authorization and audited single-record access (14.006ms)
+✔ Order transitions, synchronized projection, concurrency, reversible state and atomic audit (18.8853ms)
+✔ Isolated browser: cloud data, owner reveal/hide, change, refresh public view, monitoring and mobile (8139.9328ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8342.3341

@@ -1,0 +1,30 @@
+﻿成员 3  /  重修、验证、上线与回滚
+02:20 – 03:20    |    60 秒
+强调版本 A 和 B。回滚后放慢语速，说明问题仍未解决。
+只读英文。每行时间为该句起点。
+
+退回重修
+02:20    A failed check sends the proposal back for revision.
+02:25    The revised copy must pass the code check and checkout again.
+
+第三关：重放验证
+02:30    Now repeat the original two views on the revised copy.
+02:35    The owner sees the receipt. The other shopper is denied.
+
+人工授权
+02:40    Passing the tests doesn’t authorize every release.
+02:45    A switch during peak hours needs explicit human approval.
+
+切到版本 B
+02:50    After approval, Citadel would save a backup and a record of the change.
+02:55    Traffic then moves to version B in one switch. Version A stays available.
+
+自动回滚到 A
+03:00    Imagine the live health check fails just after the switch.
+03:05    Citadel is designed to send traffic back to A automatically.
+
+保存记录，继续修复
+03:10    The owner gets a record of the finding, the change and the rollback.
+03:15    The issue stays open for another repair and another round of checks.
+
+03:20  交给成员 4  /  接句：We have an interactive model of the workflow.

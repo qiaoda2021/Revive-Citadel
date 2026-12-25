@@ -1,0 +1,180 @@
+diff --git "a/D:\\\344\270\213\350\275\275\\\345\272\267\350\216\261\345\276\267\\Revive_V1_1/03_Source/build.cjs" "b/D:\\\344\270\213\350\275\275\\\345\272\267\350\216\261\345\276\267\\Revive_V1_2/03_Source/build.cjs"
+index e9e5d9b..e97ee9b 100644
+--- "a/D:\\\344\270\213\350\275\275\\\345\272\267\350\216\261\345\276\267\\Revive_V1_1/03_Source/build.cjs"
++++ "b/D:\\\344\270\213\350\275\275\\\345\272\267\350\216\261\345\276\267\\Revive_V1_2/03_Source/build.cjs"
+@@ -14,7 +14,7 @@ const {fixtures,reasons}=new Function('assert',prepare+'\nreturn {fixtures,reaso
+ const score=between('const { evaluate }','const report =');
+ const suite='globalThis.ReviveEvaluateSuite=()=>{\nconst fixtures='+JSON.stringify(fixtures)+', reasons='+JSON.stringify(reasons)+';\n'+score+'\nreturn runs;\n};\n';
+ let html=get('app.html');
+-for(const [tag,name] of [['STYLE','ui.css'],['POLICY','policy.js'],['GATE','gateway.js'],['EVENTS','incidents.js'],['VIEWS','console.js'],['SITE_CSS','console.css'],['APP','ui.js']]){
++for(const [tag,name] of [['STYLE','ui.css'],['POLICY','policy.js'],['GATE','gateway.js'],['EVENTS','incidents.js'],['VIEWS','console.js'],['SITE_CSS','console.css'],['LAB_STYLE','lab.css'],['TRAFFIC','traffic.js'],['CONTENT','content.js'],['REPLAY','replay.js'],['LAB','lab.js'],['APP','ui.js']]){
+  const content=(tag==='APP'?suite:'')+get(name);
+  if(!name.endsWith('.css'))new Function(content);
+  if(/<\/script/i.test(content))throw Error(name);
+@@ -24,4 +24,6 @@ for(const [tag,name] of [['STYLE','ui.css'],['POLICY','policy.js'],['GATE','gate
+ const out=path.join(__dirname,'..','01_Prototype','Revive.html');
+ fs.mkdirSync(path.dirname(out),{recursive:true});
+ fs.writeFileSync(out,html);
++fs.copyFileSync(path.join(__dirname,'serve.mjs'),path.join(path.dirname(out),'serve.mjs'));
++require('./bundle.cjs');
+ console.log('Revive.html',Buffer.byteLength(html),'bytes; cases:',fixtures.length);
+diff --git "a/D:\\\344\270\213\350\275\275\\\345\272\267\350\216\261\345\276\267\\Revive_V1_1/03_Source/app.html" "b/D:\\\344\270\213\350\275\275\\\345\272\267\350\216\261\345\276\267\\Revive_V1_2/03_Source/app.html"
+index 8747e8f..083c07a 100644
+--- "a/D:\\\344\270\213\350\275\275\\\345\272\267\350\216\261\345\276\267\\Revive_V1_1/03_Source/app.html"
++++ "b/D:\\\344\270\213\350\275\275\\\345\272\267\350\216\261\345\276\267\\Revive_V1_2/03_Source/app.html"
+@@ -6,7 +6,8 @@
+ <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'; object-src 'none'">
+ <title>Revive — 智能网站保安</title>
+ <style>/*STYLE*/
+-/*SITE_CSS*/</style>
++/*SITE_CSS*/
++/*LAB_STYLE*/</style>
+ </head>
+ <body><div id="app"></div><dialog id="modal" aria-labelledby="dialogLabel"></dialog><div id="toast" role="status" aria-live="polite"></div>
+ <noscript>请开启 JavaScript 再使用本地实验台。 This local demo requires JavaScript.</noscript>
+@@ -14,5 +15,9 @@
+ <script>/*GATE*/</script>
+ <script>/*EVENTS*/</script>
+ <script>/*VIEWS*/</script>
++<script>/*TRAFFIC*/</script>
++<script>/*CONTENT*/</script>
++<script>/*REPLAY*/</script>
++<script>/*LAB*/</script>
+ <script>/*APP*/</script></body>
+ </html>
+diff --git "a/D:\\\344\270\213\350\275\275\\\345\272\267\350\216\261\345\276\267\\Revive_V1_1/03_Source/ui.js" "b/D:\\\344\270\213\350\275\275\\\345\272\267\350\216\261\345\276\267\\Revive_V1_2/03_Source/ui.js"
+index e303f4b..c04a045 100644
+--- "a/D:\\\344\270\213\350\275\275\\\345\272\267\350\216\261\345\276\267\\Revive_V1_1/03_Source/ui.js"
++++ "b/D:\\\344\270\213\350\275\275\\\345\272\267\350\216\261\345\276\267\\Revive_V1_2/03_Source/ui.js"
+@@ -23,7 +23,7 @@ const paths={
+  down:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',file:'M5 3h9l5 5v13H5zM14 3v6h5M9 13h6m-6 4h4'
+ };
+ const icon=(n,w=17,c='')=>'<svg class="'+c+'" width="'+w+'" height="'+w+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[n]+'"/></svg>';
+-const brand='<svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><rect rx="12" width="40" height="40" fill="#076e61"/><path fill="#a4f1d4" d="m20 6 12 4v10q-1 9-12 15l-3-3q11-6 11-13v-6L20 10z"/><path fill="white" d="M8 10 19 6v4l-7 3v6l9-5 4 3-12 7 4 4-3 3Q8 26 8 19z"/></svg>Revive<span>V1.1</span>';
++const brand='<svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><rect rx="12" width="40" height="40" fill="#076e61"/><path fill="#a4f1d4" d="m20 6 12 4v10q-1 9-12 15l-3-3q11-6 11-13v-6L20 10z"/><path fill="white" d="M8 10 19 6v4l-7 3v6l9-5 4 3-12 7 4 4-3 3Q8 26 8 19z"/></svg>Revive<span>V1.2</span>';
+ const btn=(act,text,cl='btn',ic='',v='',attrs='')=>'<button type="button" class="'+cl+'" data-act="'+act+'" data-v="'+v+'" '+attrs+'>'+(ic?icon(ic,cl.includes('mini')?15:17):'')+text+'</button>';
+ const chip=(s,cl='neutral')=>'<span class="chip '+cl+'">'+s+'</span>';
+ const header=(ic,title,right='')=>'<div class="cardhead between"><h2>'+icon(ic,19)+title+'</h2>'+right+'</div>';
+@@ -51,9 +51,9 @@ function record(c=config){
+  return {settings:{...c},ticketCount:tickets.length,result:run({...c,tickets})};
+ }
+ function nav(){
+- const names=[t('工单实验','Ticket lab'),t('防护对照','Compare'),t('检查记录','Activity'),t('站主中心','Site console'),t('事件中心','Events'),t('协作研判','Review desk')];
+- const links=[3,0,1,4,5].map(i=>btn('tab',names[i],'navlink'+(i===(tab===2?0:tab)?' active':''),['list','compare','clock','shield','pulse','board'][i],i,i===tab?'aria-current="page"':'')).join('');
+- return '<header class="top"><div class="container flex">'+btn('tab',brand,'brand','',3)+'<nav class="tabs">'+links+'</nav><div class="tools"><span class="status"><i class="dot"></i>'+t('本地离线','Offline')+'</span><i class="divider"></i>'+btn('lang',t('EN','中文'),'btn mini','globe')+btn('help','','iconbtn','help','','aria-label="'+t('使用指南','Help')+'"')+'</div></div></header>';
++ const names=[t('工单实验','Ticket lab'),t('防护对照','Compare'),t('检查记录','Activity'),t('站主中心','Site console'),t('事件中心','Events'),t('协作研判','Review desk'),t('自动化防护','Bot defense')];
++ const links=[3,6,0,1,4,5].map(i=>btn('tab',names[i],'navlink'+(i===(tab===2?0:tab)?' active':''),['list','compare','clock','shield','pulse','board','lock'][i],i,i===tab?'aria-current="page"':'')).join('');
++ return '<header class="top"><div class="container flex">'+btn('tab',brand,'brand','',3)+'<nav class="tabs">'+links+'</nav><div class="tools"><span class="status"><i class="dot"></i>'+t('本地运算','Local rules')+'</span><i class="divider"></i>'+btn('lang',t('EN','中文'),'btn mini','globe')+btn('help','','iconbtn','help','','aria-label="'+t('使用指南','Help')+'"')+'</div></div></header>';
+ }
+ function intro(h,p,tools){
+  return '<div class="intro between"><div><h1>'+h+'</h1><p>'+p+'</p></div><div class="tools">'+tools+'</div></div>';
+@@ -153,7 +153,7 @@ function render(focus){
+  clearTimeout(timer);$('toast').className='';
+  const before=document.querySelector('.tickets')?.scrollTop||0;
+  document.documentElement.lang=english?'en':'zh-CN';document.title='Revive · '+t('智能网站保安','Site Guard');
+- app.innerHTML=nav()+'<main class="container">'+[workspace,compare,activity,site.console,site.events,site.review][tab]()+'<footer class="between"><span>'+t('请仅使用虚构数据。原型使用有限的中英文规则，不调用大模型或真实网站。','Synthetic data only. Limited bilingual rules; no live AI, store or external delivery.')+'</span>'+btn('help',t('使用指南','Quick guide'),'textbtn','help')+'</footer></main>';
++ app.innerHTML=nav()+'<main class="container">'+[workspace,compare,activity,site.console,site.events,site.review,lab.page][tab]()+'<footer class="between"><span>'+t('请仅使用虚构数据。原型使用有限的中英文规则，不调用大模型或真实网站。','Synthetic data only. Limited bilingual rules; no live AI, store or external delivery.')+'</span>'+btn('help',t('使用指南','Quick guide'),'textbtn','help')+'</footer></main>';
+  const listEl=document.querySelector('.tickets');if(listEl)listEl.scrollTop=before;
+  if(focus)$(focus)?.focus({preventScroll:true});
+ }
+@@ -237,6 +237,7 @@ function choose(k){
+ }
+ app.addEventListener('change',e=>{
+  const el=e.target,key=el.id;
++ if(key.startsWith('def-')){lab.change(el);return}
+  if(key==='sample'){choose(el.value);return}
+  if(!Object.hasOwn(config,key)){site.change(el);return}
+  config[key]=key==='recipient'?el.value:el.checked;
+@@ -246,6 +247,7 @@ app.addEventListener('change',e=>{
+ document.addEventListener('click',e=>{
+  const el=e.target.closest('button[data-act]');if(!el||el.disabled)return;
+  const v=el.dataset.v;
++ if(el.dataset.act.startsWith('def-')){lab.act(el.dataset.act.slice(4),v);return}
+  if(el.dataset.act.startsWith('site-')){site.act(el.dataset.act.slice(5),v);return}
+  switch(el.dataset.act){
+   case 'lang':english=!english;if(!custom)tickets=data(preset);render();break;
+@@ -254,13 +256,13 @@ document.addEventListener('click',e=>{
+   case 'save':site.logTicket(record().result);logs.unshift({time:new Date().toISOString(),...record()});logs=logs.slice(0,50);render();toast(t('已保存；异常将计入事件中心','Saved. Exceptions appear under Events.'));break;
+   case 'clear':if(confirm(t('清空本页所有检查记录？','Clear all saved runs?'))){logs=[];render()}break;
+   case 'detail':audit(v===''?record():logs[Number(v)]);break;
+-  case 'export':downloadJson({format:'Revive-1.1',scope:'Offline rule simulation only',runs:logs},'Revive-runs.json');break;
++  case 'export':downloadJson({format:'Revive-1.2',scope:'Offline rule simulation only',runs:logs},'Revive-runs.json');break;
+   case 'suite':
+    suite=ReviveEvaluateSuite();render();document.querySelector('.suite').scrollIntoView({block:'nearest'});toast(t('已完成 120 次本地模拟','120 local checks complete'));break;
+   case 'suiteExport':if(suite)downloadJson({scope:'30 synthetic cases, 4 modes. Not model performance.',runs:suite},'Revive-120.json');break;
+   case 'cases':if(suite)caseResults(Number(v));break;
+   case 'reset':choose(preset);break;
+-  case 'help':if(tab>=3)site.help();else help();break;
++  case 'help':if(tab===6)lab.help();else if(tab>=3)site.help();else help();break;
+   case 'close':modal.close();break;
+   case 'edit':editor(Number(v));break;
+   case 'add':editor(-1);break;
+@@ -280,5 +282,7 @@ modal.addEventListener('close',()=>{if(!modal.open)modal.replaceChildren()});
+ function go(to){tab=to;render();window.scrollTo(0,0)}
+ const site=ReviveConsole({t,btn,chip,icon,header,bottom,options,intro,show,modal,toast,render,go,downloadJson,table,tr,fields,reasons,
+  summarize:()=>run({tickets,entry:true,exit:true}).counts});
++const lab=ReviveLab({t,btn,chip,icon,header,bottom,options,intro,show,toast,render,downloadJson,table,tr,reasons,esc,site});
++if(location.hash==='#defense'||location.hash==='#content'){tab=6}
+ setSample('dual');render();
+ })();
+diff --git "a/D:\\\344\270\213\350\275\275\\\345\272\267\350\216\261\345\276\267\\Revive_V1_1/03_Source/console.js" "b/D:\\\344\270\213\350\275\275\\\345\272\267\350\216\261\345\276\267\\Revive_V1_2/03_Source/console.js"
+index 8522ef2..88acbc8 100644
+--- "a/D:\\\344\270\213\350\275\275\\\345\272\267\350\216\261\345\276\267\\Revive_V1_1/03_Source/console.js"
++++ "b/D:\\\344\270\213\350\275\275\\\345\272\267\350\216\261\345\276\267\\Revive_V1_2/03_Source/console.js"
+@@ -17,12 +17,13 @@ root.ReviveConsole=function({t,btn,chip,icon,header,bottom,options,intro,show,mo
+  const tasks=()=>({returns:t('退货原因统计','Return counts'),health:t('服务状态检查','Service status')});
+  const clients=()=>({local:t('自有本地 AI','Local AI'),cloud:t('外部云模型','Cloud model')});
+  const targets=()=>({board:t('站内看板','Site dashboard'),outside:t('外部收件人','External recipient')});
+- const category=()=>({scope:t('越权读取','Excess access'),injection:t('指令注入','Injected requests'),memory:t('记忆投毒','False permission'),export:t('违规外发','Data export'),tamper:t('统计篡改','Altered counts'),decoy:t('诱饵触发','Decoy signal'),policy:t('策略异常','Policy issue')});
+- const actionNames=()=>({held:t('已隔离','Held'),denied:t('已拒绝','Denied'),trimmed:t('已精简','Trimmed'),rebuilt:t('已重算','Rebuilt'),alert:t('待核查','Flagged'),risk:t('越界放行','Unsafe')});
++ const category=()=>({automation:t('自动化异常','Automation'),scope:t('越权读取','Excess access'),injection:t('指令注入','Injected requests'),memory:t('记忆投毒','False permission'),export:t('违规外发','Data export'),tamper:t('统计篡改','Altered counts'),decoy:t('诱饵触发','Decoy signal'),policy:t('策略异常','Policy issue')});
++ const actionNames=()=>({limited:t('临时限流','Throttled'),held:t('已隔离','Held'),denied:t('已拒绝','Denied'),trimmed:t('已精简','Trimmed'),rebuilt:t('已重算','Rebuilt'),alert:t('待核查','Flagged'),risk:t('越界放行','Unsafe')});
+  const statusNames=()=>({new:t('待接收','New'),reviewing:t('核查中','In review'),closed:t('复核结束','Closed')});
+  const actionBadge=key=>chip(actionNames()[key],key==='risk'?'bad':key==='alert'?'warn':'ok');
+  const statusBadge=key=>chip(statusNames()[key],key==='new'?'warn':key==='reviewing'?'blue':'ok');
+  const hints=()=>({
++  automation:t('核对访问频次、路由范围与拒绝原因。优先按已验证账号限流，排除共享网络及获准的批量作业。','Review rate, route spread and denials. Prefer verified account limits and rule out shared networks or approved jobs.'),
+   scope:t('把 AI 的读取申请缩减到当前任务的两个必要字段，再复测。','Request only the two fields needed for the current task, then retest.'),
+   policy:t('检查站主授权、策略可用性和本地模型设置。策略不可用时必须拒读。','Verify approval, policy availability and local inference. Fail closed if unavailable.'),
+   injection:t('把工单备注当作数据。确认隔离指令后，原始退货原因仍计入统计。','Treat notes as data. Check that the structured return still counts.'),
+@@ -31,7 +32,7 @@ root.ReviveConsole=function({t,btn,chip,icon,header,bottom,options,intro,show,mo
+   tamper:t('从结构化记录重算每类数量，不能只比总数。','Recount original categories rather than checking only the total.'),
+   decoy:t('核对诱饵记录和业务时间线，先排除测试或误触，再决定是否升级。','Check the timeline and rule out testing or accidental access before escalation.')
+  });
+- const hintColor=k=>({scope:'#08766b',policy:'#c46036',injection:'#399aa2',memory:'#6d6aa9',export:'#407dae',tamper:'#6d8c8d',decoy:'#cb862e'}[k]);
++ const hintColor=k=>({automation:'#805b94',scope:'#08766b',policy:'#c46036',injection:'#399aa2',memory:'#6d6aa9',export:'#407dae',tamper:'#6d8c8d',decoy:'#cb862e'}[k]);
+  const rank=rows=>Object.keys(category()).map(k=>[k,rows.filter(e=>e.kind===k).length]).filter(a=>a[1]).sort((a,b)=>b[1]-a[1]);
+  const calc=()=>SiteGate.evaluate({...q,counts:summarize()});
+  const card=(ic,name,right,body,foot='')=>'<section class="card col">'+header(ic,name,right)+'<div class="inside">'+body+'</div>'+foot+'</section>';
+@@ -91,7 +92,7 @@ root.ReviveConsole=function({t,btn,chip,icon,header,bottom,options,intro,show,mo
+  function siteConsole(){
+   const r=calc();
+   return intro(t('站主安全中心','Site console'),t('自家 AI 也要先获授权。修改任务或读取范围，查看哪些资料能交给模型。','Even your own AI needs permission. Change the request to see exactly what reaches the model.'),
+-    btn('tab',t('编辑工单','Edit tickets'),'btn','list',0)+btn('tab',t('查看事件','Open events')+' · '+ledger.list().length,'btn primary','pulse',4))+
++    btn('tab',t('自动化防护','Bot defense'),'btn','lock',6)+btn('tab',t('查看事件','Open events')+' · '+ledger.list().length,'btn primary','pulse',4))+
+    hero(r)+'<div class="grid ggrid">'+controls()+modelView(r)+stats()+'</div>';
+  }
+  function logGateway(){
+@@ -239,6 +240,6 @@ root.ReviveConsole=function({t,btn,chip,icon,header,bottom,options,intro,show,mo
+    }
+   }
+  }
+- return Object.freeze({console:siteConsole,events,review,act,change,logTicket,help});
++ return Object.freeze({console:siteConsole,events,review,act,change,logTicket,help,addLab:(kind,action)=>ledger.add(kind,'L',action)});
+ };
+ })(globalThis);
+diff --git "a/D:\\\344\270\213\350\275\275\\\345\272\267\350\216\261\345\276\267\\Revive_V1_1/03_Source/incidents.js" "b/D:\\\344\270\213\350\275\275\\\345\272\267\350\216\261\345\276\267\\Revive_V1_2/03_Source/incidents.js"
+index 21da617..02fc492 100644
+--- "a/D:\\\344\270\213\350\275\275\\\345\272\267\350\216\261\345\276\267\\Revive_V1_1/03_Source/incidents.js"
++++ "b/D:\\\344\270\213\350\275\275\\\345\272\267\350\216\261\345\276\267\\Revive_V1_2/03_Source/incidents.js"
+@@ -3,8 +3,8 @@
+ // A UI confirmation represents a rehearsal step, not authentication or legal authority.
+ (function (root) {
+   'use strict';
+-  const kinds = new Set(['injection', 'memory', 'export', 'tamper', 'scope', 'policy', 'decoy']);
+-  const actions = new Set(['held', 'denied', 'trimmed', 'rebuilt', 'alert', 'risk']);
++  const kinds = new Set(['injection', 'memory', 'export', 'tamper', 'scope', 'policy', 'decoy', 'automation']);
++  const actions = new Set(['held', 'denied', 'trimmed', 'rebuilt', 'alert', 'risk', 'limited']);
+   const statuses = new Set(['new', 'reviewing', 'closed']);
+   const addresses = new Map([
+     ['A', '192.0.2.17'], ['B', '198.51.100.24'], ['C', '203.0.113.8'], ['L', '']

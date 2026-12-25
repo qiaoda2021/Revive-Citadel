@@ -1,0 +1,9 @@
+Revive V1.5 Ubuntu · 本机验证
+原 V1.5 01_Prototype/worker.mjs SHA256 C5C8089840664915C44356763FA09DDCCECBA0879334450EE9914AC5D28B1E17
+原 V1.5 05_Hosting/worker/index.js SHA256 40E79D6C3FD46BE8AC758DD9C23E3C81172BF00E7A1F2EC1D73C3C9AED4D5EBA
+原程序以匿名身份生成公开页：200，SHA256 d97f147c22cacd27ffd50bdb4dcfe791c1e6907c0bfb92950e514f2abbb98911
+改动见 build.mjs（登录与旧客户入口指向 HTTPS 原站、禁用页面网络调用、重算 11 个脚本的 CSP 哈希）及 nginx.template，原程序未修改。
+SSH 连接验证：ssh -o ConnectTimeout=10 -o ConnectionAttempts=1 -o BatchMode=yes -o StrictHostKeyChecking=yes -o PreferredAuthentications=none -p 22 root@39.109.58.67 'id -u'
+首次 10s；本机直连 12s 及复核 12s；均 exit 1：ssh: connect to host 39.109.58.67 port 22: Connection timed out
+curl.exe --connect-timeout 6 --max-time 9 -sS -o NUL -w "HTTP status %{http_code}" http://39.109.58.67/ 和直连复核 8s：curl (28) Failed to connect ... Timeout was reached. HTTP status 000。未进入认证，未传输密码，未对远程系统做修改。
+Windows 本地已验证打包、安装脚本语法、压缩负载哈希、公开页面、回滚文件分支。未运行真实 Ubuntu 服务启用 / nginx -t / 账号登录 / 线上回滚。完整测试输出见 checks.log。

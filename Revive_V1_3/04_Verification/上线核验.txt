@@ -1,0 +1,6 @@
+Revive V1.3 / 线上站主监控
+原站点公开访问设置不变，站点版本 4；发布状态 succeeded，生产提交 6edb005c2e2a27a1a2fed2fe4822e28858fa68e7。
+云端已核对 DB 及 guard_events（id, at, method, resource, status, decision, reason, priority, wait）。上线后读取到首页 HTTP 200 记录，证实线上请求写入，不代表发生攻击或独立人数。线上站主登录和导出须由本人验证；未运行公网攻击、未回填历史数据。
+本地 node build.cjs、node --test *.test.cjs、托管端 node scripts/build.mjs、node scripts/validate-artifact.mjs 均退出 0。61 项通过，见 tests.txt。监控测试用隔离 SQLite 及模拟身份核对未登录、错误账号、站主访问、退出、筛选、导出和持久规则。截图是本地模拟数据。Web 读取工具不能直接打开云端页面；发布结果与托管数据库由平台管理端核对。
+原始文件仍在 Revive_V1_2_Data，旧提交 b4f6b3965a3cd0b74c02b4d4366d3082262a2468。差异清单 changes.csv，变更内容 changes.diff（新增文件见 03_Source）。部署所需的站主配置 REVIVE_OWNER_EMAIL 由平台保管，压缩包内没有该值。
+

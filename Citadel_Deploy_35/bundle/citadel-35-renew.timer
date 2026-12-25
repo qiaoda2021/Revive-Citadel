@@ -1,0 +1,8 @@
+[Unit]
+Description=Check Citadel IP certificate every 12 hours
+[Timer]
+OnCalendar=*-*-* 03,15:13:00
+RandomizedDelaySec=45min
+Persistent=true
+[Install]
+WantedBy=timers.target

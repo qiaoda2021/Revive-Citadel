@@ -1,0 +1,562 @@
+diff --git a/db/schema.ts b/db/schema.ts
+index 772368e..f5fe8ec 100644
+--- a/db/schema.ts
++++ b/db/schema.ts
+@@ -22,3 +22,10 @@ export const orders=sqliteTable("demo_orders",{
+ export const changes=sqliteTable("demo_changes",{
+  id:text("id").primaryKey(),orderId:text("order_id").notNull().references(()=>orders.id),at:integer("at").notNull(),previous:text("previous").notNull(),current:text("current").notNull(),revision:integer("revision").notNull()
+ });
++export const products=sqliteTable("demo_products",{
++ sku:text("sku").primaryKey(),title:text("title").notNull(),category:text("category").notNull(),cents:integer("cents").notNull(),stock:integer("stock").notNull(),
++ active:integer("active").notNull(),revision:integer("revision").notNull().default(0),stamp:text("stamp"),updated:integer("updated").notNull()
++});
++export const favorites=sqliteTable("demo_favorites",{
++ key:text("key").primaryKey(),member:text("member").notNull(),sku:text("sku").notNull().references(()=>products.sku)
++},t=>[index("demo_member").on(t.member)]);
+diff --git a/drizzle/0002_fantastic_cyclops.sql b/drizzle/0002_fantastic_cyclops.sql
+new file mode 100644
+index 0000000..0ee6034
+--- /dev/null
++++ b/drizzle/0002_fantastic_cyclops.sql
+@@ -0,0 +1,19 @@
++CREATE TABLE `demo_favorites` (
++	`key` text PRIMARY KEY NOT NULL,
++	`member` text NOT NULL,
++	`sku` text NOT NULL,
++	FOREIGN KEY (`sku`) REFERENCES `demo_products`(`sku`) ON UPDATE no action ON DELETE no action
++);
++--> statement-breakpoint
++CREATE INDEX `demo_member` ON `demo_favorites` (`member`);--> statement-breakpoint
++CREATE TABLE `demo_products` (
++	`sku` text PRIMARY KEY NOT NULL,
++	`title` text NOT NULL,
++	`category` text NOT NULL,
++	`cents` integer NOT NULL,
++	`stock` integer NOT NULL,
++	`active` integer NOT NULL,
++	`revision` integer DEFAULT 0 NOT NULL,
++	`stamp` text,
++	`updated` integer NOT NULL
++);
+diff --git a/drizzle/meta/0002_snapshot.json b/drizzle/meta/0002_snapshot.json
+new file mode 100644
+index 0000000..917276d
+--- /dev/null
++++ b/drizzle/meta/0002_snapshot.json
+@@ -0,0 +1,496 @@
++{
++  "version": "6",
++  "dialect": "sqlite",
++  "id": "30e93a6e-5175-43b6-b2fa-d4de7e03fff2",
++  "prevId": "92189f7c-01c4-4c7a-baa0-e731ad6d9f24",
++  "tables": {
++    "demo_changes": {
++      "name": "demo_changes",
++      "columns": {
++        "id": {
++          "name": "id",
++          "type": "text",
++          "primaryKey": true,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "order_id": {
++          "name": "order_id",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "at": {
++          "name": "at",
++          "type": "integer",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "previous": {
++          "name": "previous",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "current": {
++          "name": "current",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "revision": {
++          "name": "revision",
++          "type": "integer",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        }
++      },
++      "indexes": {},
++      "foreignKeys": {
++        "demo_changes_order_id_demo_orders_id_fk": {
++          "name": "demo_changes_order_id_demo_orders_id_fk",
++          "tableFrom": "demo_changes",
++          "tableTo": "demo_orders",
++          "columnsFrom": [
++            "order_id"
++          ],
++          "columnsTo": [
++            "id"
++          ],
++          "onDelete": "no action",
++          "onUpdate": "no action"
++        }
++      },
++      "compositePrimaryKeys": {},
++      "uniqueConstraints": {},
++      "checkConstraints": {}
++    },
++    "demo_customers": {
++      "name": "demo_customers",
++      "columns": {
++        "id": {
++          "name": "id",
++          "type": "text",
++          "primaryKey": true,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "alias": {
++          "name": "alias",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "city": {
++          "name": "city",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "tier": {
++          "name": "tier",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "joined": {
++          "name": "joined",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "display": {
++          "name": "display",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "phone": {
++          "name": "phone",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "email": {
++          "name": "email",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "address": {
++          "name": "address",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        }
++      },
++      "indexes": {},
++      "foreignKeys": {},
++      "compositePrimaryKeys": {},
++      "uniqueConstraints": {},
++      "checkConstraints": {}
++    },
++    "guard_events": {
++      "name": "guard_events",
++      "columns": {
++        "id": {
++          "name": "id",
++          "type": "integer",
++          "primaryKey": true,
++          "notNull": true,
++          "autoincrement": true
++        },
++        "at": {
++          "name": "at",
++          "type": "integer",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "method": {
++          "name": "method",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "resource": {
++          "name": "resource",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "status": {
++          "name": "status",
++          "type": "integer",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "decision": {
++          "name": "decision",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "reason": {
++          "name": "reason",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "priority": {
++          "name": "priority",
++          "type": "integer",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "wait": {
++          "name": "wait",
++          "type": "integer",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        }
++      },
++      "indexes": {
++        "guard_event_time": {
++          "name": "guard_event_time",
++          "columns": [
++            "at"
++          ],
++          "isUnique": false
++        }
++      },
++      "foreignKeys": {},
++      "compositePrimaryKeys": {},
++      "uniqueConstraints": {},
++      "checkConstraints": {}
++    },
++    "demo_favorites": {
++      "name": "demo_favorites",
++      "columns": {
++        "key": {
++          "name": "key",
++          "type": "text",
++          "primaryKey": true,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "member": {
++          "name": "member",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "sku": {
++          "name": "sku",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        }
++      },
++      "indexes": {
++        "demo_member": {
++          "name": "demo_member",
++          "columns": [
++            "member"
++          ],
++          "isUnique": false
++        }
++      },
++      "foreignKeys": {
++        "demo_favorites_sku_demo_products_sku_fk": {
++          "name": "demo_favorites_sku_demo_products_sku_fk",
++          "tableFrom": "demo_favorites",
++          "tableTo": "demo_products",
++          "columnsFrom": [
++            "sku"
++          ],
++          "columnsTo": [
++            "sku"
++          ],
++          "onDelete": "no action",
++          "onUpdate": "no action"
++        }
++      },
++      "compositePrimaryKeys": {},
++      "uniqueConstraints": {},
++      "checkConstraints": {}
++    },
++    "demo_orders": {
++      "name": "demo_orders",
++      "columns": {
++        "id": {
++          "name": "id",
++          "type": "text",
++          "primaryKey": true,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "customer": {
++          "name": "customer",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "ordered": {
++          "name": "ordered",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "product": {
++          "name": "product",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "english": {
++          "name": "english",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "amount": {
++          "name": "amount",
++          "type": "integer",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "state": {
++          "name": "state",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "ticket": {
++          "name": "ticket",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": false,
++          "autoincrement": false
++        },
++        "opened": {
++          "name": "opened",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": false,
++          "autoincrement": false
++        },
++        "reason": {
++          "name": "reason",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": false,
++          "autoincrement": false
++        },
++        "note": {
++          "name": "note",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": false,
++          "autoincrement": false
++        },
++        "translation": {
++          "name": "translation",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": false,
++          "autoincrement": false
++        },
++        "revision": {
++          "name": "revision",
++          "type": "integer",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false,
++          "default": 0
++        },
++        "stamp": {
++          "name": "stamp",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": false,
++          "autoincrement": false
++        }
++      },
++      "indexes": {
++        "demo_customer_orders": {
++          "name": "demo_customer_orders",
++          "columns": [
++            "customer"
++          ],
++          "isUnique": false
++        }
++      },
++      "foreignKeys": {
++        "demo_orders_customer_demo_customers_id_fk": {
++          "name": "demo_orders_customer_demo_customers_id_fk",
++          "tableFrom": "demo_orders",
++          "tableTo": "demo_customers",
++          "columnsFrom": [
++            "customer"
++          ],
++          "columnsTo": [
++            "id"
++          ],
++          "onDelete": "no action",
++          "onUpdate": "no action"
++        }
++      },
++      "compositePrimaryKeys": {},
++      "uniqueConstraints": {},
++      "checkConstraints": {}
++    },
++    "demo_products": {
++      "name": "demo_products",
++      "columns": {
++        "sku": {
++          "name": "sku",
++          "type": "text",
++          "primaryKey": true,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "title": {
++          "name": "title",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "category": {
++          "name": "category",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "cents": {
++          "name": "cents",
++          "type": "integer",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "stock": {
++          "name": "stock",
++          "type": "integer",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "active": {
++          "name": "active",
++          "type": "integer",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "revision": {
++          "name": "revision",
++          "type": "integer",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false,
++          "default": 0
++        },
++        "stamp": {
++          "name": "stamp",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": false,
++          "autoincrement": false
++        },
++        "updated": {
++          "name": "updated",
++          "type": "integer",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        }
++      },
++      "indexes": {},
++      "foreignKeys": {},
++      "compositePrimaryKeys": {},
++      "uniqueConstraints": {},
++      "checkConstraints": {}
++    }
++  },
++  "views": {},
++  "enums": {},
++  "_meta": {
++    "schemas": {},
++    "tables": {},
++    "columns": {}
++  },
++  "internal": {
++    "indexes": {}
++  }
++}
+\ No newline at end of file
+diff --git a/drizzle/meta/_journal.json b/drizzle/meta/_journal.json
+index 4519e0a..34ae634 100644
+--- a/drizzle/meta/_journal.json
++++ b/drizzle/meta/_journal.json
+@@ -15,6 +15,13 @@
+       "when": 1798000733029,
+       "tag": "0001_bright_human_robot",
+       "breakpoints": true
++    },
++    {
++      "idx": 2,
++      "version": "6",
++      "when": 1798004856707,
++      "tag": "0002_fantastic_cyclops",
++      "breakpoints": true
+     }
+   ]
+ }
+\ No newline at end of file
