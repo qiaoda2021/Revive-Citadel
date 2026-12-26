@@ -4,7 +4,7 @@ import {createServer,request} from 'node:http';
 import {once} from 'node:events';
 import {pipeline} from 'node:stream/promises';
 import {protect,UpstreamUnavailable} from '../defend.mjs';
-import {frontProxy,secureCookie,secureSession} from './https-origin.mjs';
+import {frontProxy,secureCookie,secureSession,secureIdentity} from './https-origin.mjs';
 
 const host='127.0.0.1';
 const responseFields=['content-type','content-disposition','content-security-policy',
@@ -28,8 +28,8 @@ async function collect(stream,cap){
 
 // Only a paired loopback service may receive requests. Never copy a browser's
 // target, Host, forwarding headers, authorization or unrelated local cookies.
-function connector({port,secret,cookieName,available},front){
-  if(!Number.isInteger(port)||port<1||port>65535||
+function connector({port,secret,cookieName,available},front,socketPath){
+  if((!socketPath&&(!Number.isInteger(port)||port<1||port>65535))||
      typeof secret!=='string'||!/^[a-zA-Z0-9_-]{43}$/.test(secret)||typeof cookieName!=='string'||
      (front?cookieName!=='__Host-revive':!/^revive_lab_[a-f0-9]{16}$/.test(cookieName))||
      typeof available!=='function')throw Error('Invalid local pairing');
@@ -59,8 +59,10 @@ function connector({port,secret,cookieName,available},front){
     const signal=AbortSignal.any([req.signal,AbortSignal.timeout(20000)]);
     // No redirects, environment proxy, retries or untrusted destination.
     return new Promise((resolve,reject)=>{
-      const out=request({host,port,path,method,headers,signal,agent:false},response=>{
-        if((response.headers['content-encoding']&&response.statusCode<400)||response.statusCode===101){
+      const target=socketPath?{socketPath}:{host,port};
+      const out=request({...target,path,method,headers,signal,agent:false},response=>{
+        if((socketPath&&response.headers['x-revive-link-error']!==undefined)||
+           (response.headers['content-encoding']&&response.statusCode<400)||response.statusCode===101){
           response.destroy();reject(offline());return;
         }
         resolve(response);
@@ -69,11 +71,16 @@ function connector({port,secret,cookieName,available},front){
       out.end(body);
     });
   }
-  async function sessionInfo(req){
+  async function sessionInfo(req,internal=false){
     try{
-      const response=await open(req,sessionPath,'GET');
+      const response=await open(req,internal?'/_revive/identity':sessionPath,'GET');
+      if(!internal&&response.statusCode===429){
+        response.destroy();
+        return {limited:true};
+      }
       const bytes=await collect(response,8192);
       if(response.statusCode!==200||!/^application\/json(?:;|$)/i.test(response.headers['content-type']))throw offline();
+      if(internal)return {user:secureIdentity(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)))};
       if(front)return secureSession(bytes);
       const {user}=JSON.parse(bytes.toString());
       if(user===null)return {user:null};
@@ -83,16 +90,19 @@ function connector({port,secret,cookieName,available},front){
     }catch{throw offline()}
   }
   async function current(req){
-    return cookie(req)?(await sessionInfo(req)).user:null;
+    if(!cookie(req))return null;
+    const data=await sessionInfo(req,Boolean(socketPath));
+    if(data.limited)throw offline();
+    return data.user;
   }
   async function forward(req,res){
     const path=req.url.split('?',1)[0];
     if(front&&path===sessionPath){
       const data=await sessionInfo(req);
-      res.writeHead(200,{'Cache-Control':'no-store','Content-Type':'application/json; charset=utf-8',
+      res.writeHead(data.limited?429:200,{'Cache-Control':'no-store','Content-Type':'application/json; charset=utf-8',
         'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
         'Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'"});
-      res.end(JSON.stringify(data));
+      res.end(JSON.stringify(data.limited?{error:'请求过于频繁，请稍后再试。'}:data));
       return;
     }
     const shop=path===shopPath;
@@ -137,7 +147,26 @@ function connector({port,secret,cookieName,available},front){
     res.writeHead(statusCode,selected);
     await pipeline(response,res);
   }
-  return {current,forward};
+  async function review(req,summary){
+    if(!socketPath)throw offline();
+    const response=await open(req,'/_revive/review','POST',Buffer.from(JSON.stringify(summary)));
+    const data=await collect(response,1024);
+    if(response.statusCode!==200)throw offline();
+    return JSON.parse(data.toString());
+  }
+  return {current,forward,review};
+}
+
+// Linux services have no TCP alternative. The path is derived only from the
+// operator's site id. Its parent is provisioned for the store and agent pair.
+export function unixConnector({id,origin,fixedIPv4},secret,proxySecret){
+  if(process.platform!=='linux'||typeof id!=='string'||!/^[a-z][a-z0-9-]{1,19}$/.test(id))
+    throw Error('Invalid site identity');
+  const front=frontProxy(origin,proxySecret,secret,fixedIPv4);
+  if(!front)throw Error('HTTPS required');
+  const link=connector({secret,cookieName:'__Host-revive',available:()=>true},front,
+    '/run/revive-'+id+'-origin/http.sock');
+  return {front,...link};
 }
 
 export async function startAgent(pair,{historyFile=':memory:',port=0,onEvent,origin,proxySecret,fixedIPv4}={}){

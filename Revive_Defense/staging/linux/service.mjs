@@ -1,21 +1,19 @@
 // Test fixture, only for the transient network and synthetic credentials in run.sh.
-import { once } from 'node:events';
-import { timingSafeEqual } from 'node:crypto';
-import { networkInterfaces } from 'node:os';
+import { serveAgent, serveStore, listenEntry } from '../../runtime/pipe.mjs';
 import { join } from 'node:path';
 import { readFileSync, writeFileSync, appendFileSync, lstatSync, existsSync } from 'node:fs';
 import { localControl } from '../../control.mjs';
 import { protect } from '../../defend.mjs';
-import { startAgent } from '../../standalone/agent.mjs';
 import { frontProxy } from '../../standalone/https-origin.mjs';
 
 const [role, dir, fault = 'none'] = process.argv.slice(2);
-const ip = '192.0.2.20', origin = 'https://' + ip, loopback = '127.0.0.1';
+const ip = '192.0.2.20', origin = 'https://' + ip;
+const site = {id:dir.split('-')[0].slice(5), origin, fixedIPv4:ip};
 const service = role === 'agent' ? 'agent' : 'store';
 if (!['agent', 'store', 'combined'].includes(role) ||
-    (fault !== 'none' && !(role === 'store' && ['disconnect', 'timeout', 'mismatch'].includes(fault))) ||
+    (fault !== 'none' && !(role === 'store' && ['disconnect', 'timeout', 'mismatch', 'quota'].includes(fault))) ||
     !new RegExp('^/run/rvt[0-9a-f]{10}-' + service + '$').test(dir) ||
-    process.platform !== 'linux' || !process.getuid() || Object.keys(networkInterfaces()).join() !== 'lo')
+    process.platform !== 'linux' || !process.getuid() || !readFileSync('/proc/net/dev','utf8').trim().split('\n').slice(2).every(x=>x.trim().startsWith('lo:')))
   throw Error('Isolated Linux fixture required');
 process.umask(0o077);
 const st = lstatSync(dir);
@@ -39,11 +37,7 @@ let close, control;
 if (role === 'agent') {
   if (existsSync(store) || existsSync(setupFile) || !existsSync(historyFile) ||
       existsSync(join(process.env.CREDENTIALS_DIRECTORY, 'revive-ai'))) throw Error('Unexpected agent scope');
-  const agent = await startAgent({
-    port: 14318, secret: secret('link'), cookieName: '__Host-revive',
-    // Trusted fixture services share a private loopback. The client cannot bind.
-    available: () => true
-  }, { ...options, fixedIPv4: ip, proxySecret: secret('front'), port: 14317 });
+  const agent = await serveAgent(site,{historyFile, link:secret('link'), front:secret('front')});
   control = await localControl(socketDir, agent.policy);
   close = agent.close;
 } else {
@@ -60,20 +54,12 @@ if (role === 'agent') {
   if (role === 'combined') {
     const policy = protect(app, options);
     const front = frontProxy(origin, secret('front'), undefined, ip);
-    server.prependListener('request', front.authenticate);
-    server.prependListener('checkContinue', front.authenticate);
+    close = await listenEntry(server, site, front);
     control = await localControl(socketDir, policy);
   } else {
-    const expected = Buffer.from(secret('link'));
     const [handle] = server.listeners('request');
     server.off('request', handle);
-    server.on('request', (req, res) => {
-      const value = Buffer.from(req.headers['x-revive-link'] || '');
-      if (value.length !== expected.length || !timingSafeEqual(value, expected) ||
-          req.socket.remoteAddress !== loopback || req.headers['x-real-ip'] !== loopback ||
-          req.headers['x-revive-proxy'] !== undefined || req.headers['x-forwarded-for'] !== undefined)
-        return res.writeHead(403, { Connection: 'close' }).end();
-      delete req.headers['x-revive-link'];
+    server.on('request', async (req, res) => {
       // Faults are selected only by the isolated test supervisor, never by HTTP.
       if (fault === 'disconnect' && req.method === 'POST' && req.url === '/api/revive/order') {
         const count = join(dir, 'deliveries');
@@ -85,14 +71,27 @@ if (role === 'agent') {
         };
       }
       if (fault === 'timeout' && req.url === '/api/revive/session') return;
+      if (fault === 'quota' && req.method === 'GET' && req.url === '/api/revive/session')
+        return res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
+          .end(JSON.stringify({error:'操作过于频繁，请稍后再试。'}));
       if (fault === 'mismatch' && req.url === '/api/revive/shop')
         return res.writeHead(200, { 'Content-Type': 'application/json' }).end('{"unexpected":"fixture"}');
-      handle.call(server, req, res).catch(() => res.destroy());
+      return handle.call(server, req, res);
     });
+    const { readModel, storeReview } = await import('../../runtime/review.mjs');
+    const { settings } = await import('../../../Citadel_Workbench/live/settings.mjs');
+    const review = storeReview(()=>readModel(settings,store,{}),async (url,options)=>{
+      // Only the fixture accepts this synthetic model credential. Never contact a provider.
+      const {messages}=JSON.parse(options.body);
+      const facts=JSON.parse(messages[1].content);
+      if(url!=='https://api.deepseek.com/chat/completions'||options.redirect!=='error'||
+        !/^Bearer sk-[a-f0-9]{32}$/.test(options.headers.Authorization)||
+        Object.keys(facts).sort().join()!=='counts,hours,total,truncated'||facts.counts.request!==1)
+        throw Error('Unexpected review');
+      return Response.json({choices:[{finish_reason:'stop',message:{content:'{"choice":"format"}'}}]});
+    });
+    close = await serveStore(app,site,secret('link'),review);
   }
-  server.listen(role === 'store' ? 14318 : 14317, loopback);
-  await once(server, 'listening');
-  close = () => new Promise(resolve => server.close(resolve));
 }
 writeFileSync(join(dir, 'ready'), String(process.pid), { mode: 0o600 });
 process.once('SIGTERM', async () => {

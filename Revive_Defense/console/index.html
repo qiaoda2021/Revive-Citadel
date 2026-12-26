@@ -75,6 +75,27 @@
               <p>商城列表未通过交付前检查</p>
             </div>
           </div>
+          <section id="analysis" aria-labelledby="analysis-title" hidden>
+            <div class="analysis-copy">
+              <div class="analysis-title">
+                <h2 id="analysis-title">防护分析</h2>
+                <span id="analysis-source"></span>
+              </div>
+              <dl>
+                <div><dt>顾客影响</dt><dd id="analysis-impact"></dd></div>
+                <div><dt>下一步</dt><dd id="analysis-next"></dd></div>
+                <div><dt>判断依据</dt><dd id="analysis-evidence"></dd></div>
+              </dl>
+            </div>
+            <div id="review-options" hidden>
+              <p id="review-privacy">点击后仅将本时段的分类统计发送给 DeepSeek。复核只提供建议，不会更改防护策略。</p>
+              <button type="button" id="review" aria-describedby="review-privacy">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10l2 2 4-4"/></svg>
+                用 AI 复核
+              </button>
+              <p id="review-status" role="status"></p>
+            </div>
+          </section>
         </div>
         <div class="lower">
           <section class="history">

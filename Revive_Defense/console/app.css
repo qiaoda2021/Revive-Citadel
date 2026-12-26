@@ -96,6 +96,31 @@ header { background: #0b2335; color: #d4e5ef }
 .metrics strong { font-size: 25px }
 .metrics strong::after { content: ' 次'; color: var(--muted); font: 13px 'Microsoft YaHei', sans-serif }
 .metrics p { grid-column: 2 }
+#analysis {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  margin: 0 30px;
+  padding: 21px 0 24px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.analysis-copy { flex: 1; min-width: 0 }
+.analysis-title { display: flex; align-items: center; gap: 10px; margin-bottom: 12px }
+#analysis-source { border-radius: 6px; background: #e8f3f7; color: #345869; padding: 2px 8px; font-size: 12px }
+#analysis-source[data-source=ai] { color: #00675d; background: #ddf6ee }
+#analysis dl > div { display: grid; grid-template-columns: 4.5em minmax(0, 1fr); gap: 8px }
+#analysis dl > div + div { margin-top: 7px }
+#analysis dt { margin: 0; color: var(--muted); font-weight: 400 }
+#analysis dd { color: var(--ink); overflow-wrap: anywhere }
+#analysis-next { font-weight: 600 }
+#analysis #analysis-evidence { color: var(--muted) }
+#review-options { flex: 0 0 270px; border-left: 1px solid var(--line); padding-left: 24px; font-size: 13px; color: var(--muted) }
+#review { gap: 7px; margin-top: 12px; padding: 0 16px; color: white; background: var(--teal); border: 0 }
+#review svg { width: 18px; height: 18px }
+#review:hover { background: #005e56 }
+#review:disabled { background: #597779; cursor: default }
+#review-status:not(:empty) { margin-top: 8px; color: var(--ink) }
 .lower { display: grid; grid-template-columns: minmax(0, 1fr) 284px; gap: 20px; margin-top: 20px; align-items: start }
 .heading { padding: 19px 24px }
 .scroll { max-height: 425px; overflow: auto; border-radius: 0 0 16px 16px }
@@ -116,6 +141,8 @@ footer { padding: 22px 0 30px }
   .lower { grid-template-columns: minmax(0, 1fr) }
   .metrics > div { padding: 0 18px; column-gap: 8px }
   .metrics p { grid-column: 1 / -1 }
+  #analysis { margin-inline: 18px; gap: 18px }
+  #review-options { flex-basis: 230px; padding-left: 18px }
 }
 @media (max-width: 760px) {
   .bar { min-height: 60px; gap: 12px; font-size: 13px }
@@ -132,6 +159,9 @@ footer { padding: 22px 0 30px }
   .metrics p { grid-column: 2 }
   .metrics svg { grid-row: span 2 }
   .metrics strong { font-size: 21px; line-height: 1.2 }
+  #analysis { display: block; margin-inline: 20px; padding-block: 16px 18px }
+  #review-options { margin-top: 15px; padding: 0; border: 0 }
+  #review { width: 100%; min-height: 46px }
   .lower { margin-top: 14px; gap: 14px }
   .heading, aside, #partial { padding: 16px 19px }
   .row { grid-template-columns: minmax(0, 1fr) auto; padding: 13px 19px; gap: 5px 10px }
