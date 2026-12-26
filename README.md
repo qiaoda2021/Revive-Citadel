@@ -2,6 +2,8 @@
 
 Revive 是一套中文单店商城与安全工作台。店主可以管理商品和退货、检查内容、在隔离副本中验证规则，再决定是否批准或撤回。Citadel 是集团展示官网。
 
+项目改动通过 [Pull Request 流程](CONTRIBUTING.md) 提交和审查。
+
 ## 启动动态工作台
 
 1. 安装 Node.js 24。在 Windows 双击 [start.cmd](Citadel_Workbench/live/start.cmd)，或在仓库根目录运行 `node Citadel_Workbench/live/server.mjs`。
