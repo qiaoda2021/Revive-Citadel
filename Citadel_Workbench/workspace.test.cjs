@@ -32,6 +32,70 @@ async function reset(page) {
   await page.locator('.wb-task').waitFor();
 }
 
+async function sampleFile(page, format, n) {
+  const [file] = await Promise.all([page.waitForEvent('download'), click(page,'sample-export',format)]);
+  assert.equal(file.suggestedFilename(), 'Revive-demo-RV-1226-'+n+'.'+format);
+  const content = await fs.readFile(await file.path(), 'utf8');
+  return format === 'json' ? JSON.parse(content) : content;
+}
+
+test('模拟工单按编号、代号和状态查找，导出范围与列表一致，不影响原演示', async t => {
+  const p = await openWorkspace(t);
+  const initial = await saved(p);
+  await menu(p,15);
+  assert.equal(new URL(p.url()).hash,'#samples');
+  const list=p.locator('.wb-samples tbody tr'), input=p.locator('#wb-sample-query');
+  assert.equal(await list.count(),12);
+  const all=await sampleFile(p,'json',12);
+  assert.equal(all.synthetic,true);
+  assert.equal(all.batch,'RV-1226');
+  assert.equal(all.tickets.length,12);
+  for(const k of ['ticketId','orderId'])assert.equal(new Set(all.tickets.map(row=>row[k])).size,12);
+  await input.fill('  rv-1226-002 ');
+  assert.equal(await list.count(),1);
+  assert.match(await list.first().innerText(),/ORD-8347/);
+  const csv=await sampleFile(p,'csv',1);
+  assert.equal(csv.charCodeAt(0),0xfeff);
+  assert.equal(csv.trim().split('\r\n').length,2);
+  assert.ok(csv.includes('"RV-1226","RV-1226-002","ORD-8347","2026-12-26","DEMO-02","陶瓷杯","59.90","商品破损","处理中"'));
+  await input.fill('DEMO-01');
+  assert.equal(await list.count(),2);
+  await p.selectOption('#wb-sample-status','closed');
+  assert.deepEqual((await sampleFile(p,'json',1)).tickets,[all.tickets[7]]);
+  await input.fill('ORD-8351');
+  assert.equal(await list.count(),0);
+  for (const fmt of ['csv','json'])assert.ok(await p.locator(button('sample-export',fmt)).isDisabled());
+  await click(p,'sample-reset');
+  assert.equal(await list.count(),12);
+  await input.fill('跑鞋');
+  assert.equal(await list.count(),2);
+  await input.fill('"><i id="should-not-render">');
+  await p.click('[data-act=lang]');
+  assert.equal(await p.locator('#should-not-render').count(),0);
+  await p.reload();
+  assert.equal(await list.count(),12);
+  await p.goto(p.url().split('#')[0]+'#tickets');
+  assert.equal(await p.locator('.tickets .ticket').count(),6);
+  assert.deepEqual(await saved(p),initial);
+});
+
+test('英文手机导航可打开模拟工单，切换语言保留编号筛选', async t => {
+  const p=await openWorkspace(t,{width:320,height:700,lang:'en'});
+  await click(p,'menu');
+  await p.locator('dialog').getByRole('button',{name:'Sample tickets',exact:true}).click();
+  await p.fill('#wb-sample-query','ord-8351');
+  assert.match(await p.innerText('.wb-samples tbody'),/Light jacket/);
+  assert.match(await sampleFile(p,'csv',1),/"Fit issue","Pending"/);
+  for(const width of [320,390,760,801,1001,1231,1440]){
+    await p.setViewportSize({width,height:700});
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1 &&
+      document.querySelector('.wb-samples').scrollWidth<=document.querySelector('.wb-samples').clientWidth+1),String(width));
+  }
+  await p.click('[data-act=lang]');
+  assert.match(await p.innerText('.wb-samples tbody'),/轻薄外套/);
+  assert.equal(await p.locator('.wb-samples tbody tr').count(),1);
+});
+
 test('订单 v2 异常自动撤回，重新验证并批准，刷新后手动撤回只恢复 v1', async t => {
   const p = await openWorkspace(t);
   await click(p, 'proof', 'order');

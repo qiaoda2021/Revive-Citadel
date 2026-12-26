@@ -2,7 +2,7 @@ function Workbench(){
  'use strict';
  const key='revive.workspace.simulation.v1', live='https://39.109.58.35';
  const base=location.protocol==='file:'?live:'';
- const hashes=['tickets','compare','runs','gateway','events','review','defense','customers','check','send','','risks','traffic','memory','history'];
+ const hashes=['tickets','compare','runs','gateway','events','review','defense','customers','check','send','','risks','traffic','memory','history','samples'];
  const $q=(s,p=document)=>p.querySelector(s), $all=(s,p=document)=>Array.from(p.querySelectorAll(s));
  let saved,lastStored,storageProblem='',slim=false,filter='open',needle='',returnFocus=null;
  try{
@@ -20,7 +20,7 @@ function Workbench(){
  const pending=()=>openItems().filter(x=>x.status==='ready');
  const unresolved=()=>pending()[0]||openItems()[0];
  const nfmt=n=>n.toLocaleString('en-US');
- const names=()=>[t('批量检查退货单','Return tickets'),t('防护对照','Compare'),t('工单记录','Saved runs'),t('资料访问','Data access'),t('模拟事件','Events'),t('协作复核','Review'),t('访问回放','Replay'),t('客户','Customers'),t('内容检查','Check content'),t('发送前检查','Before sending'),t('安全总览','Overview'),t('风险与修复','Issues & fixes'),t('访问防护','Traffic'),t('业务记忆','Business rules'),t('操作记录','Activity')];
+ const names=()=>[t('批量检查退货单','Return tickets'),t('防护对照','Compare'),t('工单记录','Saved runs'),t('资料访问','Data access'),t('模拟事件','Events'),t('协作复核','Review'),t('访问回放','Replay'),t('客户','Customers'),t('内容检查','Check content'),t('发送前检查','Before sending'),t('安全总览','Overview'),t('风险与修复','Issues & fixes'),t('访问防护','Traffic'),t('业务记忆','Business rules'),t('操作记录','Activity'),t('模拟工单','Sample tickets')];
  const status=()=>({ready:t('待你确认','Your approval'),open:t('待处理','Open'),fixed:t('已修复','Fixed'),failed:t('需重修','Needs revision'),rollback:t('已撤回','Rolled back'),accepted:t('已接受风险','Accepted'),dismissed:t('误报','False alarm'),checked:t('已巡检','Reviewed')});
  const styles={ready:'amber',open:'blue',fixed:'jade',failed:'red',rollback:'red',dismissed:'gray',accepted:'gray'};
  Object.assign(paths,{
@@ -61,13 +61,14 @@ function Workbench(){
  const logo=brand.slice(0,brand.indexOf('<span>'));
  const badge=(n,label='')=>'<span class="wb-count">'+n+label+'</span>';
  const head=(text,actions='',desc='')=>'<div class="wb-heading"><div><h1 tabindex="-1">'+text+'</h1>'+(desc?'<p>'+desc+'</p>':'')+'</div><div class="wb-actions">'+actions+'</div></div>';
+ const samplesView=SampleTickets({b,ico,head,tag});
  function sidebar(){
    const row=(i,ic)=>b('nav','<span>'+names()[i]+'</span>'+(i===11&&openItems().length?badge(openItems().length):''),'wb-nav'+(tab===i?' on':''),ic,i,aria(names()[i])+(tab===i?' aria-current="page"':''));
    return '<div class="wb-side-in">'+b('nav',logo,'wb-logo','',10,aria('Revive'))+
    '<nav aria-label="'+t('工作台','Workspace')+'">'+row(10,'grid')+
    '<div class="wb-group">'+t('AI 安全','AI SAFETY')+'</div>'+row(8,'chat')+row(9,'send')+
    '<div class="wb-group">'+t('网站防护','WEBSITE')+'</div>'+row(11,'risk')+row(12,'activity')+row(13,'dna')+row(14,'clock')+'</nav>'+
-   '<div class="wb-side-end">'+b('more','<span>'+t('更多工具','More tools')+'</span>','wb-nav'+(tab<8?' on':''),'more','',aria(t('更多工具','More tools')))+
+   '<div class="wb-side-end">'+row(15,'ticket')+b('more','<span>'+t('更多工具','More tools')+'</span>','wb-nav'+(tab<8?' on':''),'more','',aria(t('更多工具','More tools')))+
    '<a class="wb-nav" href="'+base+(english?'/':'/?lang=zh')+'" '+aria(t('返回 Citadel 官网','Back to Citadel'))+'>'+ico('external',19)+'<span>'+t('返回 Citadel 官网','Back to Citadel')+'</span></a></div></div>';
  }
  function bar(){
@@ -172,6 +173,7 @@ function Workbench(){
     case 12:return head(names()[12],b('replay',t('模拟访问回放','Replay visits'),'wb-btn','activity'),t('基于示例流量，不代表真实网站的访问或拦截结果。','Sample traffic only, not live measurements or protection.'))+Traffic.render();
     case 13:return memoryPage();
     case 14:return journal();
+    case 15:return samplesView.page(names()[15]);
    }
  }
  function storageMessage(){
@@ -392,6 +394,8 @@ function Workbench(){
     case 'recent':easy.act('recent');break;
     case 'help':help();break;
     case 'report':report();break;
+    case 'sample-reset':samplesView.clear();break;
+    case 'sample-export':samplesView.exportRows(v);break;
     case 'text':case 'json':saveReport(a);break;
     case 'patrol':checkRun();break;
     case 'reset':openPanel(t('重置工作台演示？','Reset this demo?'),'<p>'+t('恢复演示站点的初始状态，清除本机练习记录和输入草稿。真实商城不受影响。','Restore the initial demo, removing local decisions and drafts. The store is unaffected.')+'</p>',closeBtn(t('取消','Cancel'))+b('do-reset',t('确认重置','Reset demo'),'wb-btn main'));break;
@@ -405,6 +409,8 @@ function Workbench(){
    }
  }
  app.addEventListener('input',e=>{if(e.target.id==='wb-find'){needle=e.target.value;rememberList();$('wb-rows').innerHTML=rows()}});
+ app.addEventListener('input',e=>{if(e.target.id==='wb-sample-query')samplesView.refresh()});
+ app.addEventListener('change',e=>{if(e.target.id==='wb-sample-status')samplesView.refresh()});
  app.addEventListener('click',e=>{
   const row=e.target.closest('tr[data-issue]');
   const opener=e.target.closest('button')||row?.querySelector('button');

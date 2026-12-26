@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Revive · 店主安全控制台</title>
+  <link rel="stylesheet" href="/revive/app.css">
+  <script src="/revive/app.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <div class="brand">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12l3 3 5-6"/></svg>
+        Revive
+      </div>
+      <span>店主安全控制台</span>
+      <span class="private">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3"/></svg>
+        只读
+      </span>
+    </div>
+  </header>
+  <main class="wrap">
+    <section id="gate">
+      <div role="status">
+        <h1 id="message">正在确认店主身份…</h1>
+        <p id="hint">使用当前浏览器中的店铺登录状态。</p>
+      </div>
+      <button id="retry" hidden>重新验证</button>
+    </section>
+    <div id="view" hidden>
+      <div class="toolbar">
+        <div>
+          <h1>访问防护</h1>
+          <div class="sync"><time id="synced"></time><span>前台每 5 秒更新</span></div>
+        </div>
+        <div class="actions">
+          <div class="period" role="group" aria-label="统计时段">
+            <button data-hours="6" aria-pressed="false">近 6 小时</button>
+            <button data-hours="24" aria-pressed="true">近 24 小时</button>
+          </div>
+          <button id="refresh" aria-label="立即刷新" title="立即刷新">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 10a9 9 0 1 0-2 8M21 4v6h-6"/></svg>
+          </button>
+        </div>
+      </div>
+      <p id="loading" role="status" hidden>正在读取拦截记录…</p>
+      <section id="report" hidden aria-label="防护概览">
+        <div class="summary">
+          <div class="banner">
+            <svg aria-hidden="true" viewBox="0 0 340 164" preserveAspectRatio="xMidYMid slice">
+              <g id="helix" transform="translate(26 -28) rotate(34 140 110)"></g>
+            </svg>
+            <div class="context">顾客影响 <span id="profile"></span><span id="total"></span></div>
+            <h2 id="impact"></h2>
+            <p id="advice"></p>
+          </div>
+          <p id="partial" role="alert" hidden>部分记录未保留。以下统计和明细仅覆盖留存记录，实际拦截可能更多。</p>
+          <div class="metrics">
+            <div>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h12m-5-5 5 5-5 5m10-12v14"/></svg>
+              <div>请求校验<strong id="request"></strong></div>
+              <p>请求未通过入口检查</p>
+            </div>
+            <div>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h4l3-9 5 18 4-12 2 3h2"/></svg>
+              <div>流量限制<strong id="traffic"></strong></div>
+              <p>访问过快或处理能力受限</p>
+            </div>
+            <div>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4-6 6 6 6M3 10h11q6 0 6 6v4"/></svg>
+              <div>响应拦截<strong id="egress"></strong></div>
+              <p>商城列表未通过交付前检查</p>
+            </div>
+          </div>
+        </div>
+        <div class="lower">
+          <section class="history">
+            <div class="heading"><h2>拦截记录</h2><span id="range"></span></div>
+            <div class="scroll" role="region" aria-label="最近拦截记录" tabindex="0">
+              <div class="row labels"><span>本地时间</span><span>请求类别</span><span>拦截原因</span><span>状态码</span></div>
+              <ol id="events"></ol>
+              <p id="empty" hidden></p>
+            </div>
+          </section>
+          <aside>
+            <h2>哪些情况计入拦截？</h2>
+            <dl>
+              <dt>防护拦截</dt><dd>代理阻止了请求或响应。次数无法说明涉及多少顾客或攻击。</dd>
+              <dt>业务拒绝</dt><dd>店铺因库存不足、权限不足等拒绝操作，请查店铺记录。</dd>
+              <dt>服务故障</dt><dd>店铺超时、服务中断需另查运行日志。仅凭状态码无法判定拦截。</dd>
+            </dl>
+          </aside>
+        </div>
+        <footer>仅显示脱敏记录，不展示账号、地址或请求内容。关闭本页不会关闭代理。</footer>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

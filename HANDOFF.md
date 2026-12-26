@@ -1,4 +1,7 @@
 # Revive × Citadel｜Codex 开发交接
+
+**2026-12-26 上线更新**　经用户授权，公网 `/revive` 已切换为动态版。当前代码在 [Citadel_Workbench/live](Citadel_Workbench/live/)，运行与回退见 [部署记录](Citadel_Workbench/deploy/README.md)。根站及原商城跳转保留。下方为历史快照，静态构建与发布脚本不适用于当前生产工作台。
+
 快照：2026-12-25（原机本地日期）。**新电脑请用 Codex 打开解压后的整个「康莱德」文件夹，勿只打开某个 Git 子仓库。** 先读本文和 AGENTS.md，再打开 Citadel_Workbench/revive.html 与 home.png。优先完成新版 Revive 的回归验收，不要动展示官网，不要自行发布。
 
 ## 一、产品、最终目标与当前边界

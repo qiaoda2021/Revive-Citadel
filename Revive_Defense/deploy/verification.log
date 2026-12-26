@@ -1,0 +1,132 @@
+Linux isolation tests
+gateway1.tar.gz: OK
+online.mjs: OK
+control.mjs: OK
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+defend.mjs: OK
+egress.mjs: OK
+policy.mjs: OK
+90-revive-defense.conf: OK
+control.test.mjs: OK
+defend.test.mjs: OK
+policy.test.mjs: OK
+workspace.test.mjs: OK
+/etc/nginx/conf.d/citadel-35.conf: OK
+/var/www/citadel-35/index.html: OK
+/etc/systemd/system/revive.service: OK
+/opt/revive/app/index.html: OK
+/opt/revive/app/app.js: OK
+/opt/revive/app/app.css: OK
+/opt/revive/app/server.mjs: OK
+/opt/revive/app/auth.mjs: OK
+/opt/revive/app/shop.mjs: OK
+/opt/revive/app/checks.mjs: OK
+/opt/revive/app/guard.mjs: OK
+active
+active
+active
+active
+✔ 告警输出错误不影响决策，审计有界且无来源标识 (2.583142ms)
+✔ 异步输出阻塞时舍弃超限通知，仍保留本地计数和近期记录 (7.567764ms)
+✔ 动态工作台联调 · 店主、顾客和访客的合法响应均能通过，防御日志不含业务字段 (1051.044281ms)
+✔ 回环 HTTPS 代理联调 · 核对代理头、同源提交、HEAD 和独立客户额度 (356.074649ms)
+ℹ tests 34
+ℹ suites 0
+ℹ pass 34
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2407.95631
+2026-12-26T07:08:39+00:00
+
+Isolated launcher and policy rehearsal
+probe1.tar.gz: OK
+probe.mjs: OK
+trial.sh: OK
+Isolated policy rehearsal and rollback OK
+Defense processed page, assets, session and guest storefront OK
+Original workspace healthy
+2436d641a72d464d266bd074ebb39f64011a962a8b3dfe29d008d04c461a3fbd  /etc/systemd/system/revive.service
+3b6a1df555b30a270a5db0a6c9c378ef10bc1c021f937afca4f7683ad883ea49  /etc/nginx/conf.d/citadel-35.conf
+active
+2026-12-26T07:10:11+00:00
+
+Production activation
+release/switch.sh: OK
+release/expected.sha256: OK
+/root/revive-defense-1226-1159/gateway1/90-revive-defense.conf: OK
+/etc/nginx/conf.d/citadel-35.conf: OK
+/var/www/citadel-35/index.html: OK
+/etc/systemd/system/revive.service: OK
+/opt/revive/app/index.html: OK
+/opt/revive/app/app.js: OK
+/opt/revive/app/app.css: OK
+/opt/revive/app/server.mjs: OK
+/opt/revive/app/auth.mjs: OK
+/opt/revive/app/shop.mjs: OK
+/opt/revive/app/checks.mjs: OK
+/opt/revive/app/guard.mjs: OK
+/opt/revive-defense/online.mjs: OK
+/opt/revive-defense/control.mjs: OK
+/opt/revive-defense/defend.mjs: OK
+/opt/revive-defense/egress.mjs: OK
+/opt/revive-defense/policy.mjs: OK
+/opt/revive-defense/verify/probe.mjs: OK
+/opt/revive/node: OK
+active
+active
+active
+active
+Defense processed page, assets, session and guest storefront OK
+active
+active
+active
+active
+enabled
+enabled
+2026-12-26T07:11:45+00:00
+Defense apply OK
+{"version":1,"profile":"normal","remainingMs":0,"active":0,"peers":1,"totals":{"received":5,"blocked":0,"completed":5,"aborted":0,"serverErrors":0,"alerts":0,"sinkErrors":0,"sinkDropped":0}}
+MainPID=130453
+NRestarts=0
+ActiveState=active
+DropInPaths=/etc/systemd/system/revive.service.d/90-revive-defense.conf
+ActiveEnterTimestamp=Sat 2026-12-26 07:11:44 UTC
+
+Public browser and guest API checks
+HTTPS OK, original homepage, redirects, CSP, app files, session and storefront verified.
+Edge OK 360
+Edge OK 1440
+/api/revive/session 200 TLSv1.3 guest scope OK
+/api/revive/shop?view=overview 200 TLSv1.3 guest scope OK
+2026-12-26T15:12:03.4404366+08:00
+
+Post-activation stability
+App, homepage, nginx, original unit, guard and log monitor integrity OK
+{"version":1,"profile":"normal","remainingMs":0,"active":0,"peers":2,"totals":{"received":24,"blocked":0,"completed":24,"aborted":0,"serverErrors":0,"alerts":0,"sinkErrors":0,"sinkDropped":0}}
+/run/revive-defense-control 700 revive
+/run/revive-defense-control/policy.sock 700 revive
+active
+active
+active
+active
+enabled
+enabled
+MainPID=129376
+NRestarts=0
+MemoryCurrent=12656640
+ActiveState=active
+SubState=running
+Started revive-defense.service - Revive access log alerts and aggregate metrics.
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+MainPID=130453
+NRestarts=0
+FragmentPath=/etc/systemd/system/revive.service
+DropInPaths=/etc/systemd/system/revive.service.d/90-revive-defense.conf
+ActiveEnterTimestamp=Sat 2026-12-26 07:11:44 UTC
+2026-12-26T07:13:00+00:00
+standard protection confirmed
+STABLE

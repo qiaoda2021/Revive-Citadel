@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Rq8oFvujdY9ATKUsbwD04WQ4/bL1a/Z9UZGC+HmTEyI=' 'sha256-LJ8lUgdNvUaqC/bG09OZRlFNw7Np6Yr34HV1derjVXg=' 'sha256-Jw/U5556GwPHGU6jCtitwCQE3YhiyORWw13NHdmbvx8=' 'sha256-QPPBPWdFX/52RrJFe6bqY65rWiydwvCSkt9snYpVN7s=' 'sha256-Irp9V2P0AtNHjcIwEe6PXwWpUVgdXHDqt61kA9NwnZ8=' 'sha256-/LUhv0mOaBFhkf3Brku2zzSPx4sxzwa/kbVbj/0cAAY=' 'sha256-Hj+992onL66jBDwBXo6+QsA2AY+R7a4SHLqoKtGO0zo=' 'sha256-rlkcqsVyoStH6yHAt2HxTupfSJReARawU4hlyFnKQfM=' 'sha256-6aHYzCNN1oVzB0Jm8loJWq8bFBgrN2bNVnf29g6KKsc=' 'sha256-frC2KQQfj8bqz5I3FEYMuolOJZnQjdty9P5uCKJgYCE=' 'sha256-PDPeYb/roVF4+QhBOzHD/2tQqsenhGeBBl3NGZ6AW5E='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Rq8oFvujdY9ATKUsbwD04WQ4/bL1a/Z9UZGC+HmTEyI=' 'sha256-LJ8lUgdNvUaqC/bG09OZRlFNw7Np6Yr34HV1derjVXg=' 'sha256-Jw/U5556GwPHGU6jCtitwCQE3YhiyORWw13NHdmbvx8=' 'sha256-QPPBPWdFX/52RrJFe6bqY65rWiydwvCSkt9snYpVN7s=' 'sha256-Irp9V2P0AtNHjcIwEe6PXwWpUVgdXHDqt61kA9NwnZ8=' 'sha256-/LUhv0mOaBFhkf3Brku2zzSPx4sxzwa/kbVbj/0cAAY=' 'sha256-Hj+992onL66jBDwBXo6+QsA2AY+R7a4SHLqoKtGO0zo=' 'sha256-rlkcqsVyoStH6yHAt2HxTupfSJReARawU4hlyFnKQfM=' 'sha256-6aHYzCNN1oVzB0Jm8loJWq8bFBgrN2bNVnf29g6KKsc=' 'sha256-frC2KQQfj8bqz5I3FEYMuolOJZnQjdty9P5uCKJgYCE=' 'sha256-yPYbjqJrt9YS4neB7joG/xsvuiJ8mexko81av8Q96D0='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'; object-src 'none'">
 <title>Revive — 智能网站保安</title>
 <style>:root{color-scheme:light;--teal:#07685f;--deep:#102e31;--text:#172f34;--mute:#5c7178;--border:#dce5e6;--bg:#f3f6f6;--faint:#f7f9f9;--positive:#007561;--amber:#965008;--negative:#b2342a;--mono:'Cascadia Mono',Consolas,monospace}
 *{box-sizing:border-box}
@@ -1040,6 +1040,37 @@ body:not(.ez-home){background:var(--wb-bg)}
  .wb-view:has(.wb-stats):lang(en) .wb-heading .wb-btn{flex:1}
  .wb-view:has(.wb-stats):lang(en) .wb-heading h1{flex-direction:row;align-items:center;gap:12px}
  .wb-quick button{font-size:13px}
+}
+.wb-samples{overflow:hidden}
+.wb-sample-tools,.wb-samples .wb-between{display:flex;align-items:center;gap:14px;padding:17px 22px;flex-wrap:wrap}
+.wb-sample-tools{border-bottom:1px solid var(--wb-line)}
+.wb-sample-tools label{flex:1;display:flex;gap:9px;align-items:center;border:1px solid #cedbe5;border-radius:9px;padding:0 12px;color:var(--wb-muted)}
+.wb-sample-tools label:focus-within{border-color:var(--wb-color);box-shadow:0 0 0 2px #0077691a}
+.wb-sample-tools input{background:transparent;outline:none;border:0;min-width:0;flex:1;font-size:14px;padding:0;height:40px;color:var(--wb-ink)}
+.wb-sample-tools select{width:auto;min-height:42px;font-size:14px;border-color:#cedbe5}
+.wb-samples .wb-btn:disabled{cursor:default;opacity:.5}
+.wb-samples table{font-size:14px;font-variant-numeric:tabular-nums}
+.wb-samples th,.wb-samples td{padding:12px clamp(12px,1.7vw,22px)}
+.wb-samples small{display:block;color:var(--wb-muted);margin-top:3px;font-size:13px}
+.wb-samples tbody tr:hover{background:#f5fbfa}
+.wb-samples tbody tr:last-child td{border:0}
+.wb-samples th:last-child,.wb-samples td:last-child{text-align:right}
+.wb-samples .wb-no-sample{text-align:center;margin:0;padding:44px 20px 60px}
+@media(max-width:800px){
+ .wb-sample-tools,.wb-samples .wb-between{padding:14px;gap:10px;justify-content:space-between}
+ .wb-sample-tools label{flex-basis:100%;min-width:0;padding:0 9px}
+ .wb-sample-tools input{font-size:13px}
+ .wb-samples table,.wb-samples tbody{display:block}
+ .wb-samples thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .wb-samples tr{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;border-top:1px solid var(--wb-line);padding:14px}
+ .wb-samples td{padding:0;border:0}
+ .wb-samples td:last-child{grid-column:2;grid-row:1}
+ .wb-samples td:nth-child(3){grid-column:1/-1;grid-row:3;color:var(--wb-muted);font-size:13px}
+ .wb-samples td:nth-child(4){text-align:right}
+}
+@media(max-width:480px){
+ .wb-samples .wb-actions{width:100%}
+ .wb-samples .wb-btn{flex:1;padding-inline:5px;gap:5px;font-size:13px}
 }
 @media(prefers-reduced-motion:no-preference){
  .wb-pop.drawer[open]{animation:wb-slide .2s ease-out}
@@ -2953,11 +2984,98 @@ const Traffic = (() => {
   return { render, init, summary };
 })();
 
+// Public fixtures only. Keep this batch independent of the editable lab and local activity.
+function SampleTickets(ui){
+ 'use strict';
+ const {b,ico,head,tag}=ui;
+ const batch='RV-1226';
+ const items={
+   coat:['轻薄外套','Light jacket'],cup:['陶瓷杯','Ceramic mug'],bag:['帆布包','Canvas tote'],
+   lamp:['阅读灯','Reading lamp'],tee:['棉质短袖','Cotton tee'],shoes:['跑鞋','Running shoes']
+ };
+ const states={pending:['待处理','Pending'],active:['处理中','In progress'],closed:['已完成','Completed']};
+ const fixtures=[
+   ['001','8351',26,'01','coat',239,'size','pending'],
+   ['002','8347',26,'02','cup',59.90,'damage','active'],
+   ['003','8342',25,'03','bag',89,'wrong','closed'],
+   ['004','8336',25,'04','lamp',169,'damage','pending'],
+   ['005','8329',25,'05','tee',79,'size','active'],
+   ['006','8318',24,'06','shoes',329,'wrong','closed'],
+   ['007','8313',24,'07','bag',89,'other','pending'],
+   ['008','8306',23,'01','cup',59.90,'wrong','closed'],
+   ['009','8294',23,'08','shoes',329,'size','active'],
+   ['010','8273',22,'09','lamp',169,'other','closed'],
+   ['011','8250',21,'10','coat',239,'wrong','active'],
+   ['012','8221',20,'02','tee',79,'size','pending']
+ ].map(([id,order,day,buyer,item,amountCny,reason,status])=>({
+   ticketId:batch+'-'+id,orderId:'ORD-'+order,date:'2026-12-'+day,customerId:'DEMO-'+buyer,
+   item,amountCny,reason,status
+ }));
+ let query='',status='';
+ const stateName=k=>t(...states[k]);
+ function matching(){
+   const term=query.trim().toLowerCase();
+   return fixtures.filter(row=>!status||row.status===status).map(row=>({
+     ...row,item:t(...items[row.item]),reason:reasons()[row.reason],status:stateName(row.status)
+   })).filter(row=>[...Object.values(row),row.amountCny.toFixed(2)].some(value=>String(value).toLowerCase().includes(term)));
+ }
+ function results(rows){
+   const count=t('显示 '+rows.length+' / '+fixtures.length+' 张工单',rows.length+' / '+fixtures.length+' tickets');
+   const controls=['csv','json'].map(type=>b('sample-export',t('导出 ','Export ')+type.toUpperCase(),
+     'wb-btn'+(type==='csv'?' main':''),'down',type,rows.length?'':'disabled')).join('');
+   const intro='<div class="wb-between"><strong role="status">'+count+'</strong><div class="wb-actions">'+controls+'</div></div>';
+   if(!rows.length)return intro+'<p class="wb-no-sample">'+t('没有匹配的工单。请换个关键词或清除筛选。','No matches. Try another search or clear filters.')+'</p>';
+   const cols=[t('工单号 / 订单号','Ticket / Order'),t('商品 / 顾客代号','Item / Customer'),t('退货原因','Reason'),t('订单金额','Order total'),t('处理状态','Status')];
+   const tones={[stateName('pending')]:'amber',[stateName('active')]:'blue',[stateName('closed')]:'jade'};
+   const body=rows.map(r=>{
+     return '<tr><td><strong>'+r.ticketId+'</strong><small>'+r.orderId+'</small></td>'+
+       '<td>'+r.item+'<small>'+r.customerId+'</small></td><td>'+r.reason+'</td>'+
+       '<td>¥'+r.amountCny.toFixed(2)+'</td><td>'+tag(r.status,tones[r.status])+'<small>'+r.date+'</small></td></tr>';
+   }).join('');
+   return intro+'<table aria-label="'+t('模拟售后工单','Sample return tickets')+'"><thead><tr>'+
+     cols.map(x=>'<th scope="col">'+x+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table>';
+ }
+ function page(title){
+   const hint=t('搜工单号、订单号、商品或顾客代号','Ticket, order, item or customer ID');
+   const choices={'':t('全部状态','All statuses')};
+   for(const k of Object.keys(states))choices[k]=stateName(k);
+   return head(title,tag(batch,'blue'),t('公开的虚构数据，与真实商城分开。仅导出当前筛选结果。','Public fictional data, separate from the store. Exports include only the matches.'))+
+     '<section class="wb-card wb-samples"><div class="wb-sample-tools"><label>'+ico('find')+
+     '<input type="search" id="wb-sample-query" autocomplete="off" maxlength="80" aria-label="'+hint+'" placeholder="'+hint+'" value="'+esc(query)+'"></label>'+
+     '<select id="wb-sample-status" aria-label="'+t('处理状态','Status')+'">'+options(choices,status)+'</select>'+
+     b('sample-reset',t('清除筛选','Clear filters'),'wb-link','reset')+'</div>'+
+     '<div id="wb-sample-results">'+results(matching())+'</div></section>';
+ }
+ function refresh(){
+   query=$('wb-sample-query').value;
+   status=$('wb-sample-status').value;
+   $('wb-sample-results').innerHTML=results(matching());
+ }
+ function clear(){
+   $('wb-sample-query').value=$('wb-sample-status').value='';
+   refresh();
+   $('wb-sample-query').focus();
+ }
+ function exportRows(type){
+   const rows=matching();
+   if(!rows.length)return;
+   const filename='Revive-demo-'+batch+'-'+rows.length;
+   if(type==='json')return downloadJson({synthetic:true,batch,tickets:rows},filename+'.json');
+   const titles=[t('模拟批次','Demo batch'),t('工单号','Ticket ID'),t('订单号','Order ID'),t('工单日期','Ticket date'),
+     t('顾客代号','Customer ID'),t('商品','Item'),t('订单金额（元）','Amount (CNY)'),t('退货原因','Return reason'),t('处理状态','Status')];
+   const values=rows.map(r=>[batch,r.ticketId,r.orderId,r.date,r.customerId,r.item,r.amountCny.toFixed(2),r.reason,r.status]);
+   const csv=[titles,...values].map(row=>row.map(cell=>'"'+cell.replaceAll('"','""')+'"').join(',')).join('\r\n');
+   const a=document.createElement('a'),url=URL.createObjectURL(new Blob(['\ufeff',csv,'\r\n'],{type:'text/csv;charset=utf-8'}));
+   a.href=url;a.download=filename+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ }
+ return {page,refresh,clear,exportRows};
+}
+
 function Workbench(){
  'use strict';
  const key='revive.workspace.simulation.v1', live='https://39.109.58.35';
  const base=location.protocol==='file:'?live:'';
- const hashes=['tickets','compare','runs','gateway','events','review','defense','customers','check','send','','risks','traffic','memory','history'];
+ const hashes=['tickets','compare','runs','gateway','events','review','defense','customers','check','send','','risks','traffic','memory','history','samples'];
  const $q=(s,p=document)=>p.querySelector(s), $all=(s,p=document)=>Array.from(p.querySelectorAll(s));
  let saved,lastStored,storageProblem='',slim=false,filter='open',needle='',returnFocus=null;
  try{
@@ -2975,7 +3093,7 @@ function Workbench(){
  const pending=()=>openItems().filter(x=>x.status==='ready');
  const unresolved=()=>pending()[0]||openItems()[0];
  const nfmt=n=>n.toLocaleString('en-US');
- const names=()=>[t('批量检查退货单','Return tickets'),t('防护对照','Compare'),t('工单记录','Saved runs'),t('资料访问','Data access'),t('模拟事件','Events'),t('协作复核','Review'),t('访问回放','Replay'),t('客户','Customers'),t('内容检查','Check content'),t('发送前检查','Before sending'),t('安全总览','Overview'),t('风险与修复','Issues & fixes'),t('访问防护','Traffic'),t('业务记忆','Business rules'),t('操作记录','Activity')];
+ const names=()=>[t('批量检查退货单','Return tickets'),t('防护对照','Compare'),t('工单记录','Saved runs'),t('资料访问','Data access'),t('模拟事件','Events'),t('协作复核','Review'),t('访问回放','Replay'),t('客户','Customers'),t('内容检查','Check content'),t('发送前检查','Before sending'),t('安全总览','Overview'),t('风险与修复','Issues & fixes'),t('访问防护','Traffic'),t('业务记忆','Business rules'),t('操作记录','Activity'),t('模拟工单','Sample tickets')];
  const status=()=>({ready:t('待你确认','Your approval'),open:t('待处理','Open'),fixed:t('已修复','Fixed'),failed:t('需重修','Needs revision'),rollback:t('已撤回','Rolled back'),accepted:t('已接受风险','Accepted'),dismissed:t('误报','False alarm'),checked:t('已巡检','Reviewed')});
  const styles={ready:'amber',open:'blue',fixed:'jade',failed:'red',rollback:'red',dismissed:'gray',accepted:'gray'};
  Object.assign(paths,{
@@ -3016,13 +3134,14 @@ function Workbench(){
  const logo=brand.slice(0,brand.indexOf('<span>'));
  const badge=(n,label='')=>'<span class="wb-count">'+n+label+'</span>';
  const head=(text,actions='',desc='')=>'<div class="wb-heading"><div><h1 tabindex="-1">'+text+'</h1>'+(desc?'<p>'+desc+'</p>':'')+'</div><div class="wb-actions">'+actions+'</div></div>';
+ const samplesView=SampleTickets({b,ico,head,tag});
  function sidebar(){
    const row=(i,ic)=>b('nav','<span>'+names()[i]+'</span>'+(i===11&&openItems().length?badge(openItems().length):''),'wb-nav'+(tab===i?' on':''),ic,i,aria(names()[i])+(tab===i?' aria-current="page"':''));
    return '<div class="wb-side-in">'+b('nav',logo,'wb-logo','',10,aria('Revive'))+
    '<nav aria-label="'+t('工作台','Workspace')+'">'+row(10,'grid')+
    '<div class="wb-group">'+t('AI 安全','AI SAFETY')+'</div>'+row(8,'chat')+row(9,'send')+
    '<div class="wb-group">'+t('网站防护','WEBSITE')+'</div>'+row(11,'risk')+row(12,'activity')+row(13,'dna')+row(14,'clock')+'</nav>'+
-   '<div class="wb-side-end">'+b('more','<span>'+t('更多工具','More tools')+'</span>','wb-nav'+(tab<8?' on':''),'more','',aria(t('更多工具','More tools')))+
+   '<div class="wb-side-end">'+row(15,'ticket')+b('more','<span>'+t('更多工具','More tools')+'</span>','wb-nav'+(tab<8?' on':''),'more','',aria(t('更多工具','More tools')))+
    '<a class="wb-nav" href="'+base+(english?'/':'/?lang=zh')+'" '+aria(t('返回 Citadel 官网','Back to Citadel'))+'>'+ico('external',19)+'<span>'+t('返回 Citadel 官网','Back to Citadel')+'</span></a></div></div>';
  }
  function bar(){
@@ -3127,6 +3246,7 @@ function Workbench(){
     case 12:return head(names()[12],b('replay',t('模拟访问回放','Replay visits'),'wb-btn','activity'),t('基于示例流量，不代表真实网站的访问或拦截结果。','Sample traffic only, not live measurements or protection.'))+Traffic.render();
     case 13:return memoryPage();
     case 14:return journal();
+    case 15:return samplesView.page(names()[15]);
    }
  }
  function storageMessage(){
@@ -3347,6 +3467,8 @@ function Workbench(){
     case 'recent':easy.act('recent');break;
     case 'help':help();break;
     case 'report':report();break;
+    case 'sample-reset':samplesView.clear();break;
+    case 'sample-export':samplesView.exportRows(v);break;
     case 'text':case 'json':saveReport(a);break;
     case 'patrol':checkRun();break;
     case 'reset':openPanel(t('重置工作台演示？','Reset this demo?'),'<p>'+t('恢复演示站点的初始状态，清除本机练习记录和输入草稿。真实商城不受影响。','Restore the initial demo, removing local decisions and drafts. The store is unaffected.')+'</p>',closeBtn(t('取消','Cancel'))+b('do-reset',t('确认重置','Reset demo'),'wb-btn main'));break;
@@ -3360,6 +3482,8 @@ function Workbench(){
    }
  }
  app.addEventListener('input',e=>{if(e.target.id==='wb-find'){needle=e.target.value;rememberList();$('wb-rows').innerHTML=rows()}});
+ app.addEventListener('input',e=>{if(e.target.id==='wb-sample-query')samplesView.refresh()});
+ app.addEventListener('change',e=>{if(e.target.id==='wb-sample-status')samplesView.refresh()});
  app.addEventListener('click',e=>{
   const row=e.target.closest('tr[data-issue]');
   const opener=e.target.closest('button')||row?.querySelector('button');

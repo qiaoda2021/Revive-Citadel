@@ -1,0 +1,511 @@
+'use strict';
+const $=s=>document.querySelector(s), app=$('#app'), dialog=$('#drawer');
+const esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
+const date=ms=>new Date(ms).toLocaleString('zh-CN',{hour12:false});
+const money=c=>'¥'+(c/100).toFixed(2);
+let session,state,shop,page,filter='',query='',hours=24,serial=0,busy=false,timeout;
+const owner=()=>session.user?.role==='owner';
+const apiRoot='/api/revive/';
+async function api(path,data) {
+  const response=await fetch(apiRoot+path,data?{method:'POST',headers:{'Content-Type':'application/json','X-Revive-User':String(session?.user?.id||0)},body:JSON.stringify(data)}:{});
+  const result=await response.json();
+  if(!response.ok) throw Object.assign(new Error(result.error),{status:response.status});
+  if(path==='session')result.defense=response.headers.get('X-Revive-Defense')==='1';
+  return result;
+}
+function toast(text){
+  const el=$('#toast');el.textContent=text;el.hidden=false;
+  clearTimeout(timeout);timeout=setTimeout(()=>el.hidden=true,4000);
+}
+const iconPaths={
+  home:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  risks:'M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM12 7v5m0 4h.01',
+  traffic:'M2 12h4l3-9 5 18 4-12 2 3h2',
+  memory:'M3 3c11 0 6 18 18 18M21 3C9 3 14 21 3 21M6 4h12M9 8h6M9 16h6M6 20h12',
+  history:'M3 11a9 9 0 1 1 1 6M3 5v6h6M12 7v5l4 2',
+  check:'M4 3h12l4 4v14H4zM8 13l3 3 5-6',
+  send:'M21 3 3 10l7 3 3 8zM10 13 21 3',
+  shop:'M4 10v11h16V10M2 9l2-6h16l2 6q-2 5-5 1-5 4-10 0-3 4-5-1zM9 21v-6h6v6',
+  orders:'M4 5h16v16H4zM8 3h8v5H8zM8 12h8M8 16h5',
+  customers:'M15 9a4 4 0 1 1-8 0 4 4 0 0 1 8 0M3 21v-2q0-5 8-5t8 5v2',
+  settings:'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+  menu:'M3 6h18M3 12h18M3 18h18',close:'M6 6l12 12M18 6 6 18',
+  scan:'M3 8V3h5m8 0h5v5m0 8v5h-5M8 21H3v-5M2 12h20',
+  arrow:'M4 12h16m-6-6 6 6-6 6',download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
+  done:'M4 12l5 5L20 6',exit:'M10 4H4v16h6M9 12h12m-5-5 5 5-5 5'
+};
+const icon=name=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+iconPaths[name]+'"/></svg>';
+const brand='<div class="brand"><span>'+icon('risks')+'</span>Revive</div>';
+const button=(a,t,v='',cls='')=>'<button type="button" class="'+cls+'" data-a="'+a+'" data-v="'+esc(v)+'">'+t+'</button>';
+const link=(p,t,cls='')=>'<a class="'+cls+'" href="#'+p+'">'+t+'</a>';
+const tag=(t,cls='')=>'<span class="tag '+cls+'">'+esc(t)+'</span>';
+const labels={ready:'待批准',open:'可加强',failed:'验证失败',active:'已生效',pass:'通过',review:'请复核',block:'建议阻断',placed:'已下单',requested:'退货待处理',returned:'已退货',declined:'退货已拒绝'};
+const badge=s=>tag(labels[s],s);
+const names={home:'安全总览',risks:'风险与修复',traffic:'访问防护',memory:'业务记忆',history:'操作记录',check:'内容检查',send:'发送前检查',shop:'商品管理',orders:'订单与退货',customers:'顾客',settings:'系统设置'};
+function nav(){
+  const rows=keys=>keys.map(k=>link(k,icon(k)+(k==='shop'&&!owner()?'浏览商品':names[k]),k===page?'selected':'')).join('');
+  return brand+'<nav>'+(owner()?rows(['home'])+'<small>网站防护</small>'+rows(['risks','traffic','memory','history'])+'<small>内容安全</small>'+rows(['check','send'])+'<small>Revive 商城</small>'+rows(['shop','orders','customers','settings']):rows(['shop','orders']))+'</nav>';
+}
+const empty=txt=>'<p class="empty">'+txt+'</p>';
+const heading=(title,sub='',actions='')=>'<header><div><h1>'+title+'</h1>'+(sub?'<p>'+sub+'</p>':'')+'</div><div class="actions">'+actions+'</div></header>';
+function modal(title,html) {
+  dialog.innerHTML='<header><h2 id="dialog-title">'+esc(title)+'</h2>'+button('close',icon('close')+'<span class="sr">关闭</span>','','plain')+'</header><div class="panel">'+html+'<p class="error" role="alert"></p></div>';
+  if(!dialog.open)dialog.showModal();
+  dialog.scrollTop=0;
+}
+function login(register=false){
+  const first=session.setup&&(!session.online||target()==='setup');
+  const mode=first?'setup':register?'register':'login';
+  const title=first?'设置店主账号':register?'注册顾客账号':'登录 Revive';
+  return '<div class="welcome"><div class="intro">'+brand+helix()+'<div><small>REVIVE  /  '+(session.online?'ONLINE':'LOCAL')+'</small><h1>守好每一笔订单</h1><p>管理商品、处理退货，在副本中验证每一条新规则。</p></div></div>'+
+    '<main><form id="'+mode+'" class="auth"><small>'+(session.online?'Revive 商城':'本机商城 · SQLite')+'</small><h1>'+title+'</h1>'+
+    (first?'<p>'+(session.online?'请使用服务器生成的一次性初始化码。':'首次使用，请从 Revive 启动窗口复制一次性初始化码。')+'只有店主能管理商城和批准规则。</p><label>初始化码<input required name="key" autocomplete="off" type="password"></label>':'')+
+    '<label>用户名<input name="name" required minlength="2" maxlength="32" autocomplete="username"></label>'+
+    '<label>密码<input name="password" required minlength="12" maxlength="128" type="password" placeholder="至少 12 位" autocomplete="'+(mode==='login'?'current-password':'new-password')+'"></label>'+
+    '<button class="main">'+title+icon('arrow')+'</button><p class="error" role="alert"></p>'+
+    (first?(session.online?link('login','返回登录','text'):''):link(register?'login':'register',register?'已有账号，返回登录':'注册顾客账号','text'))+'</form></main></div>';
+}
+function helix(){
+  let svg='<svg class="helix" viewBox="0 0 210 270" aria-hidden="true"><g transform="rotate(27 105 135)">';
+  for(let i=-10;i<81;i++){
+    const a=i*.105,y=i*4,x=52*Math.cos(a);
+    const dot=(d,r,c)=>'<circle cx="'+(105+d)+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>';
+    if(i%2===0)svg+='<path d="M'+(105+x)+' '+y+'h'+(-2*x)+'" stroke="#70e0ed" opacity=".4" stroke-dasharray="1 3"/>';
+    svg+=dot(x,2.7+1.4*Math.sin(a),'#4eeed6')+dot(-x,2.7-1.4*Math.sin(a),'#7dafff');
+  }
+  return svg+'</g></svg>';
+}
+function table(cols,rows,blank='暂无记录'){
+  return rows.length?'<div class="list"><div class="row th">'+cols.map(c=>'<span>'+c+'</span>').join('')+'</div>'+
+  rows.map(row=>'<div class="row">'+row.map((v,i)=>'<div data-col="'+cols[i]+'">'+v+'</div>').join('')+'</div>').join('')+'</div>':empty(blank);
+}
+const report=()=>'<a class="button" href="'+apiRoot+'report?hours='+hours+'" download>'+icon('download')+'导出报告</a>';
+function tests(list){
+  return list.map(c=>'<div class="test">'+tag(c.ok?'通过':'失败',c.ok?'pass':'failed')+'<div><b>'+esc(c.name)+'</b><p>'+esc(c.detail)+'</p></div></div>').join('');
+}
+function home(){
+  const run=state.lastRun, ok=run?.checks.every(x=>x.ok), rules=state.rules;
+  const open=rules.filter(r=>r.status!=='active'),next=open.find(r=>r.status==='ready')||open[0];
+  const active=rules.length-open.length;
+  const stat=(p,k,n,label)=>link(p,'<div>'+icon(k)+label+'</div><strong>'+n+'</strong>'+icon('arrow'),'card stat');
+  return heading('安全总览','最近巡检 · '+(run?date(run.at):'尚未完成'),link('traffic',icon('traffic')+'实时拦截','button')+report()+button('patrol',icon('scan')+'立即巡检','','main'))+
+  '<div class="stats">'+stat('risks','risks',open.length,'待评估规则')+stat('memory','memory',active,'已启用规则')+
+  stat('traffic','traffic',state.trend.reduce((n,b)=>n+b.n,0),'24 小时请求')+stat('history','check',state.count,'内容与发送检查')+'</div>'+
+  '<div class="duo"><section class="card task"><div class="line"><h2>下一步</h2>'+(next?badge(next.status):tag('全部已启用','active'))+'</div>'+
+  '<h3>'+(next?next.title:'查看最近的巡检结果')+'</h3><p>'+(next?next.impact:'规则运行在Revive 商城，巡检每 15 分钟执行一次。')+'</p>'+
+  '<div class="actions">'+(next?button('rule',next.status==='ready'?'审阅并批准':'查看规则'+icon('arrow'),next.id,'main'):'')+
+  button('run',ok?'巡检通过 · '+run.checks.length+' 项':'查看巡检异常','',ok?'text':'warn')+'</div></section>'+
+  '<section class="card dna">'+helix()+'<b>'+icon('memory')+'SiteDNA</b><h3>规则版本 v'+state.version+'</h3><p>发布前在副本中验证，<br>保留每次变更记录。</p>'+link('memory','查看业务记忆 '+icon('arrow'),'button')+'</section></div>'+
+  '<section class="card"><div class="line"><h2>商城动态</h2>'+link('orders','全部订单 '+icon('arrow'),'text')+'</div>'+
+  (shop.products.length?ordersTable(shop.orders.slice(0,5)):empty('还没有商品。'+link('shop','添加第一件商品','text')))+'</section>';
+}
+function rulesPage(){
+  return heading('风险与修复','下列是当前配置可加强的地方。它们不代表已发生安全事件。',button('patrol','立即巡检','','main'))+
+    '<section class="card">'+search([['','全部'],['open','可加强'],['ready','待批准'],['active','已生效'],['failed','验证失败']])+'<div id="results">'+ruleRows()+'</div></section>';
+}
+const match=(s,status='')=>(!filter||filter===status)&&s.toLowerCase().includes(query.trim().toLowerCase());
+function search(options){
+  return '<div class="line filters"><select aria-label="筛选" id="filter">'+options.map(([v,t])=>'<option value="'+v+'" '+(v===filter?'selected':'')+'>'+t+'</option>').join('')+'</select><input type="search" id="search" aria-label="搜索" placeholder="搜索" value="'+esc(query)+'"></div>';
+}
+function ruleRows(){
+  return table(['保护规则','涉及功能','当前状态','操作'],state.rules.filter(r=>match(r.area+r.title,r.status)).map(r=>[
+    '<b>'+r.title+'</b><p>'+(r.status==='active'?r.rule:r.impact)+'</p>',r.area,badge(r.status),button('rule','查看详情',r.id,'text')]));
+}
+function ruleDetail(id){
+  const r=state.rules.find(x=>x.id===id),active=r.status==='active';
+  modal(r.title,badge(r.status)+'<h3>'+r.area+' · 当前版本 v'+state.version+'</h3><p>'+(active?r.rule:r.impact)+'</p>'+
+  '<h3>启用后的行为</h3><div class="note">'+r.rule+'</div><p>订单归属、成交价快照和收藏隔离始终开启。规则只影响此后的操作。</p>'+
+  (r.checks.length?'<h3>副本验证 · '+date(r.at)+'</h3>'+tests(r.checks):'')+
+  (active?'<p>查看业务记忆可核对版本历史。</p>':'<p>审批时会重新检查数据和业务行为。应用失败会自动回滚，其他待批规则需基于新版本重新验证。</p>')+
+  '<footer>'+(active?(state.undo===id?button('undo','撤回此版本',id,'warn'):button('run','查看最近巡检')):button('test','在副本中验证',id,r.status==='ready'?'':'main')+(r.status==='ready'?button('apply','批准启用',id,'main'):''))+'</footer>');
+}
+function memory(){
+  return heading('业务记忆','每次批准或撤回都会保留一个版本。撤回只恢复规则，已发生的交易保持不变。',button('run','查看巡检'))+
+  '<section class="card"><div class="line"><h2>当前规则 · v'+state.version+'</h2>'+(state.undo?button('undo','撤回上一版',state.undo,'warn'):'')+'</div>'+
+  state.rules.map(r=>'<div class="test">'+badge(r.status)+'<div><b>'+r.title+'</b><p>'+r.rule+'</p></div></div>').join('')+'</section>'+
+  '<section class="card"><h2>版本历史</h2>'+table(['时间','版本','操作人','详情'],state.versions.map(v=>[date(v.at),'v'+v.id,esc(v.actor||'系统'),button('version',({init:'初始化',undo:'撤回',apply:'批准'})[v.action],v.id,'text')]))+'</section>';
+}
+
+const groups={asset:'工作台资源',read:'会话与商城',dashboard:'工作台查询',write:'业务写入',account:'账号操作',review:'审核与报告',invalid:'入口校验'};
+const reasons={busy:'服务繁忙',capacity:'容量保护',concurrency:'并发超限',cooldown:'冷却期内再次请求',rate:'请求频率超限',egress:'商城响应未通过校验'};
+const rejections={400:'请求参数或格式无效',403:'来源校验未通过',404:'接口未开放',405:'请求方法不允许',411:'缺少有效请求长度',413:'请求内容过大',414:'请求地址过长',415:'内容类型或编码不支持',417:'请求条件不支持'};
+function showFeed(panel,data){
+  const {now,profile,counts:c,total,latest,truncated}=data;
+  const status=panel.querySelector('.feed-status');
+  status.innerHTML=tag(profile==='guarded'?'临时加严':'标准防护','active')+'<small>每 5 秒更新 · '+date(now)+'</small>';
+  const key=[total,latest[0]?.id,latest.at(-1)?.id,truncated].join('/');
+  if(panel.dataset.key===key)return;
+  const metric=(name,n)=>'<div><small>'+name+'</small><strong>'+n.toLocaleString('zh-CN')+'</strong></div>';
+  panel.querySelector('.feed-metrics').innerHTML=metric('拦截总数',total)+metric('请求校验',c.request)+
+    metric('流量限制',c.rate+c.cooldown+c.concurrency+c.busy+c.capacity)+metric('响应拦截',c.egress);
+  panel.querySelector('.feed-caption').textContent=(truncated?'部分记录未保留，统计仅覆盖现有记录。':'')+
+    (total?'按时间倒序显示最近 '+latest.length+' 条。':'')+'拦截次数不等于攻击次数。';
+  const list=panel.querySelector('.feed-list');
+  const anchor=list.scrollTop>0?Array.from(list.querySelectorAll('[data-event]')).find(r=>r.getBoundingClientRect().bottom>list.getBoundingClientRect().top):null;
+  const top=anchor?.getBoundingClientRect().top;
+  list.innerHTML=latest.length?'<div class="feed-row feed-head"><span>拦截时间</span><span>请求类别</span><span>拦截原因</span><span>状态码</span></div>'+
+    latest.map(e=>'<div class="feed-row" data-event="'+e.id+'"><time>'+date(e.at)+'</time><span>'+esc(groups[e.group])+'</span><b>'+
+      esc(e.kind==='request'?rejections[e.status]:reasons[e.kind])+'</b>'+tag('HTTP '+e.status,e.kind==='egress'?'failed':'ready')+'</div>').join(''):
+    empty('最近 '+data.hours+' 小时内暂无防御拦截');
+  const same=anchor&&list.querySelector('[data-event="'+anchor.dataset.event+'"]');
+  if(same)list.scrollTop+=same.getBoundingClientRect().top-top;
+  panel.dataset.key=key;
+}
+let feedEpoch=0;
+function hideFeed(){
+  feedEpoch++;
+  const panel=$('#defense-feed');
+  if(panel){panel.hidden=true;delete panel.dataset.loading}
+}
+async function refreshFeed(){
+  const panel=$('#defense-feed'),windowHours=hours;
+  const epoch=feedEpoch;
+  if(!panel||page!=='traffic'||target()!=='traffic'||!session?.user||!owner()||document.hidden||panel.dataset.loading)return;
+  if(!session.defense){
+    panel.hidden=false;
+    panel.querySelector('.feed-list').replaceChildren();
+    panel.querySelector('.feed-metrics').replaceChildren();
+    panel.querySelector('.feed-caption').textContent='';
+    delete panel.dataset.key;
+    panel.querySelector('.feed-status').innerHTML=tag('此实例未接入防御记录');
+    return;
+  }
+  panel.dataset.loading='1';
+  try{
+    const response=await fetch(apiRoot+'defense?hours='+windowHours,{cache:'no-store',signal:AbortSignal.timeout(8000)});
+    if(!response.ok)throw Object.assign(new Error(),{status:response.status});
+    const data=await response.json();
+    if(epoch===feedEpoch&&panel.isConnected&&hours===windowHours&&data.hours===hours){
+      showFeed(panel,data);
+      panel.hidden=false;
+    }
+  }catch(e){
+    if(epoch!==feedEpoch||!panel.isConnected||hours!==windowHours)return;
+    if(e.status===401||e.status===403){
+      app.innerHTML='';dialog.close();render().catch(error);return;
+    }
+    if(panel.hidden){
+      panel.querySelector('.feed-list').replaceChildren();
+      panel.querySelector('.feed-metrics').replaceChildren();
+      panel.hidden=false;
+    }
+    panel.querySelector('.feed-status').innerHTML=tag(e.status===404?'此实例未接入防御记录':'同步中断，正在重试','review');
+    panel.querySelector('.feed-caption').textContent=panel.querySelector('.feed-metrics').childElementCount?'下方保留上次同步的记录。':'暂时无法获取拦截记录。';
+    delete panel.dataset.key;
+  }finally{if(epoch===feedEpoch)delete panel.dataset.loading}
+}
+function traffic(){
+  return heading('访问防护','Revive 防御层 · 仅店主可见',['6','24'].map(v=>button('hours',v+' 小时',v,+v===hours?'main':'')).join(''))+
+    '<section class="card" id="defense-feed"><div class="line"><h2>'+icon('risks')+'实时拦截</h2><div class="feed-status">正在同步…</div></div>'+
+    '<div class="feed-metrics"></div><p class="feed-caption"></p><div class="feed-list" tabindex="0" role="region" aria-label="最近拦截记录"></div></section>'+
+    '<div id="business">'+businessTraffic()+'</div>';
+}
+function businessTraffic(){
+  const total=state.trend.reduce((n,x)=>n+x.n,0),bad=state.trend.reduce((n,x)=>n+x.denied,0);
+  const high=Math.max(1,...state.trend.map(x=>x.n));
+  const times=state.trend.map(x=>date(x.at));
+  const bars=state.trend.map((x,i)=>{
+    const h=Math.round(130*x.n/high),d=Math.round(130*x.denied/high);
+    return '<g><title>'+times[i]+' · '+x.n+' 次，拒绝 '+x.denied+' 次</title><rect fill="#dce9ed" x="'+(i*28+4)+'" y="10" width="20" height="130" rx="3"/><rect fill="#099b8b" x="'+(i*28+4)+'" y="'+(140-h)+'" width="20" height="'+h+'" rx="2"/><rect fill="#c15b30" x="'+(i*28+4)+'" y="'+(140-d)+'" width="20" height="'+d+'"/></g>';
+  }).join('');
+  return '<section class="card"><div class="line"><h2>商城与账号 · '+total+' 次请求</h2>'+tag('业务拒绝 '+bad+' 次','ready')+'</div>'+
+    '<svg class="chart" viewBox="0 0 '+(state.hours*28)+' 152" preserveAspectRatio="none" role="img" aria-label="每小时请求趋势">'+bars+'</svg><div class="line"><small>'+times[0]+'</small><small>'+date(state.now)+'</small></div><p>每格一小时。橙色表示权限或限频拒绝（401、403、429）。</p></section>'+
+    '<section class="card"><h2>最近业务请求 · 最多 100 条</h2><p>工作台自动刷新不计入。业务拒绝和服务错误单独显示。</p>'+table(['时间','接口','状态码','结果'],state.traffic.map(r=>[date(r.at),esc(r.endpoint),r.status,r.status<400?tag('成功','pass'):r.status>=500?tag('服务错误','failed'):[401,403,429].includes(r.status)?tag('业务拒绝','ready'):tag('请求未完成')]))+'</section>';
+}
+function historyPage(){
+  return heading('操作记录','最近 100 条操作和 50 次内容检查。JSON 报告包含全部操作和检查。',report()+button('txt','导出 TXT'))+
+  '<section class="card"><h2>内容与发送检查</h2>'+table(['时间','类型','检查方式','结论'],state.inspections.map(r=>[date(r.at),r.kind==='content'?'内容':'发送前',esc(r.engine),button('findings',badge(r.level),r.id,'plain')]))+'</section>'+
+  '<section class="card"><h2>工作台日志</h2>'+table(['时间','操作人','操作','说明'],state.activity.map(r=>[date(r.at),esc(r.actor),esc(r.kind),esc(r.detail)]))+'</section>';
+}
+function checks(){
+  const send=page==='send';
+  return heading(names[page],'只返回检查建议，不会发送消息或自动批准任何操作。',link('settings',icon('settings')+'AI 模型配置','button'))+
+  '<div class="duo"><form class="card" id="check">'+(send?'<label>接收方<select name="recipient"><option value="external">组织外部</option><option value="internal">组织内部</option></select></label><fieldset><legend>拟发送的字段</legend>'+
+    Object.entries({name:'姓名',email:'邮箱',phone:'电话',address:'地址',order:'订单',amount:'金额',note:'备注'}).map(([v,t])=>'<label class="inline"><input type="checkbox" name="fields" value="'+v+'">'+t+'</label>').join('')+'</fieldset>':'')+
+    '<label>待检查内容<textarea rows="7" name="text" maxlength="16384" placeholder="输入留言、指令或报告内容" '+(send?'':'required')+'></textarea></label>'+
+    '<label>导入纯文本<input type="file" id="file" accept=".txt,text/plain"></label>'+
+    (session.ai?'<label class="inline"><input type="checkbox" name="ai">本次使用 AI 复核</label><p>勾选后会将自动脱敏后的内容交给已配置的模型。自动识别可能遗漏隐私，请先手动移除敏感信息。</p>':'<p>AI 复核未启用。仅使用内置规则，不会向外部模型发送内容。</p>')+
+    '<button class="main">开始检查</button><p class="error" role="alert"></p></form>'+
+    '<section class="card" id="result" aria-live="polite"><h2>检查结果</h2><p>数据库只保存结论和提示，不保存正文或文件。</p></section></div>';
+}
+function settings(){
+  return heading('系统设置')+
+    '<div class="duo ai-layout"><section class="card" id="ai-panel"><h2>AI 模型配置</h2><p role="status">正在读取配置…</p><p class="error" role="alert"></p></section>'+
+    '<section class="card"><h2>使用 AI 复核</h2><p>启用后，每次检查仍需手动勾选「本次使用 AI 复核」。未勾选时只使用内置规则。</p>'+
+    '<div class="note">模型会收到自动脱敏后的内容。自动脱敏可能有遗漏，请先移除敏感信息。</div>'+
+    '<div class="actions">'+link('check',icon('check')+'内容检查','button')+link('send',icon('send')+'发送前检查','button')+'</div></section></div>';
+}
+function settingsForm(c){
+  const status=!c.configured?tag('未配置'):c.enabled?tag('已启用','active'):tag('已停用','ready');
+  return '<div class="line"><h2>AI 模型配置</h2>'+status+'</div>'+
+    (c.environment?'<p>'+(c.configured?'删除配置后将恢复使用运维配置的模型。':'当前使用运维配置的模型。保存后将以此处的设置为准。')+'</p>':'')+
+    '<form id="ai-settings" autocomplete="off" data-revision="'+esc(c.revision)+'" data-environment="'+c.environment+'"><fieldset>'+
+    '<label>DeepSeek 模型<select name="model">'+c.models.map(m=>'<option'+(m===c.model?' selected':'')+'>'+esc(m)+'</option>').join('')+'</select></label>'+
+    '<label>官方接口地址<input readonly value="'+esc(c.url)+'"></label>'+
+    '<div class="line"><label for="ai-key">API 密钥</label><a class="text" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener noreferrer">获取密钥 ↗</a></div>'+
+    '<input id="ai-key" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="'+(c.configured?'已保存，留空沿用原密钥':'请输入 DeepSeek API 密钥')+'" '+(c.configured?'':'required')+'>'+
+    '<label class="inline"><input name="enabled" type="checkbox" '+(!c.configured||c.enabled?'checked':'')+'>启用 AI 复核</label>'+
+    '<p>测试连接会调用一次付费模型，不保存设置。保存后立即生效，不会自动测试。</p>'+
+    '<div class="actions"><button class="main" value="save">保存配置</button><button value="test">测试连接</button>'+
+    (c.configured?button('removeAI','删除配置','','warn'):'')+'</div></fieldset>'+
+    '<p role="status"></p><p class="error" role="alert"></p></form>';
+}
+async function submitAI(form,action){
+  const fields=form.elements, status=form.querySelector('[role="status"]');
+  form.querySelector('.error').textContent='';
+  status.textContent={test:'正在测试连接…',save:'正在保存…',remove:'正在删除…'}[action];
+  form.querySelector('fieldset').disabled=true;
+  try{
+    const result=await api('ai-settings',{action,revision:+form.dataset.revision,model:fields.model.value,
+      key:action==='remove'?'':fields.key.value.trim(),enabled:fields.enabled.checked});
+    if(action==='test'){status.textContent=result.message;return}
+    fields.key.value='';
+    await render();
+    toast(result.message);
+  }catch(e){
+    status.textContent='';
+    throw e;
+  }finally{form.querySelector('fieldset').disabled=false}
+}
+function products(){
+  const member=!owner();
+  return heading(member?'Revive 商城':'商品管理',member?'每次下单扣减一件库存。当前商城不涉及付款。':'新增商品后，在另一个浏览器或隐私窗口注册顾客，体验下单。',member?'':button('product','＋ 新增商品','','main'))+
+  '<section class="card">'+search(member?[['','全部商品'],['saved','我的收藏']]:[['','全部商品'],['yes','在售'],['no','已下架']])+'<div id="results">'+productRows()+'</div></section>';
+}
+function productRows(){
+  return table(['商品','单价','库存','操作'],shop.products.filter(p=>match(p.name,owner()?(p.active?'yes':'no'):(shop.favorites.includes(p.id)?'saved':''))).map(p=>[
+    '<b>'+esc(p.name)+'</b> '+(!p.active?tag('下架'):''),money(p.cents),p.stock,owner()?button('product','编辑商品',p.id,'text'):button('favorite',shop.favorites.includes(p.id)?'取消收藏':'收藏',p.id,'text')+(p.stock?button('buy','下单',p.id,'main'):tag('售罄'))]),'暂无符合条件的商品');
+}
+function editProduct(v){
+  const p=shop.products.find(x=>x.id===+v);
+  modal(p?'编辑商品':'新增商品','<form id="product" data-id="'+v+'"><label>商品名称<input name="name" required maxlength="80" value="'+esc(p?.name)+'"></label><label>价格（元）<input name="price" type="number" min="0.01" max="1000000" step="0.01" value="'+(p?(p.cents/100).toFixed(2):'')+'" required></label><label>库存（件）<input name="stock" type="number" min="0" max="1000000" value="'+(p?.stock??'')+'" required></label><label class="inline"><input name="active" type="checkbox" '+(p&&!p.active?'':'checked')+'>上架销售</label><footer><button class="main">保存商品</button></footer></form>');
+}
+function ordersTable(rows){
+  return table(['商品与订单','金额','订单状态','操作'],rows.map(o=>[
+    '<b>'+esc(o.name)+'</b><p>#'+o.id+' · '+esc(o.customer)+' · '+date(o.at)+'</p>',money(o.cents),badge(o.status)+(o.check?'<p>说明 '+badge(o.check.level)+'</p>':''),button('orderDetail','查看订单',o.id,'text')]),'暂无符合条件的订单');
+}
+function matchingOrders(){return shop.orders.filter(o=>match(o.name+' '+o.customer+' #'+o.id,o.status))}
+function orderRows(){return ordersTable(matchingOrders())}
+function orders(){
+  return heading('订单与退货','订单保留成交价。退货经店主批准后恢复库存，不涉及资金结算。',button('csv','导出筛选结果')+(owner()?button('batch','批量检查退货单','','main'):''))+
+    '<section class="card">'+search([['','全部订单'],...['placed','requested','returned','declined'].map(k=>[k,labels[k]])])+'<div id="results">'+orderRows()+'</div></section>';
+}
+function orderDetail(v){
+  const o=shop.orders.find(o=>o.id===+v);
+  modal('订单 #'+o.id,badge(o.status)+'<h3>'+esc(o.name)+' · '+money(o.cents)+'</h3><p>'+esc(o.customer)+' · '+date(o.at)+'</p>'+
+    (o.reason?'<h3>退货说明</h3><div class="note">'+esc(o.reason)+'</div>':'')+
+    (o.check?'<h3>说明检查 '+badge(o.check.level)+'</h3><p>'+date(o.check.at)+' · 内置规则</p>'+o.check.findings.map(f=>'<p>'+esc(f)+'</p>').join('')+'<p>只检查说明内容，退货仍由店主决定。</p>':'')+
+    (owner()&&o.status==='requested'?'<footer>'+button('decline','拒绝退货',v)+button('accept','同意退货',v,'main')+'</footer>':
+     !owner()&&o.status==='placed'?'<form id="return" data-id="'+v+'"><label>退货说明<textarea name="reason" maxlength="500" required placeholder="请勿填写联系方式"></textarea></label><button>申请退货</button></form>':''));
+}
+function customers(){
+  return heading('顾客','仅显示Revive 商城注册的顾客账号。')+'<section class="card">'+table(['用户名','编号','累计订单','退货待处理'],shop.customers.map(u=>{
+    const orders=shop.orders.filter(o=>o.uid===u.id);
+    return [esc(u.name),'#'+u.id,orders.length,orders.filter(o=>o.status==='requested').length];
+  }))+'</section>';
+}
+function saveText(filename,text){
+  const url=URL.createObjectURL(new Blob(['\ufeff',text],{type:'text/plain;charset=utf-8'}));
+  const a=document.createElement('a');a.download=filename;a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+function exportCSV(){
+  const csv=value=>'"'+String(value).replace(/^[\s]*[=+@-]/,"'$&").replaceAll('"','""')+'"';
+  const rows=matchingOrders().map(o=>[o.id,o.name,o.customer,(o.cents/100).toFixed(2),labels[o.status],date(o.at)]);
+  saveText('Revive-orders.csv',[['订单号','商品','账号','金额','状态','时间'],...rows].map(r=>r.map(csv).join(',')).join('\r\n'));
+}
+const pages={home,risks:rulesPage,memory,traffic,history:historyPage,shop:products,orders,customers,check:checks,send:checks,settings};
+function target(){return location.hash.slice(1)}
+async function render(quiet=false,nextHours=hours){
+  const seq=++serial;
+  const s=await api('session');
+  if(seq!==serial)return;
+  if(session?.user?.id!==s.user?.id){
+    quiet=false;page=null;pending=null;
+    dialog.close();dialog.innerHTML='';app.innerHTML='';
+  }
+  if(!s.user){
+    session=s;state=shop=null;
+    dialog.close();app.innerHTML=login(target()==='register');return;
+  }
+  const admin=s.user.role==='owner';
+  let p=target();
+  if(!Object.hasOwn(pages,p)||(!admin&&!['shop','orders'].includes(p)))p=admin?'home':'shop';
+  if(p!==page){filter=query='';nextHours=24;dialog.close()}
+  const [data,store]=await Promise.all([
+    admin&&!['shop','orders','customers','send','check','settings'].includes(p)?api('state?hours='+nextHours):null,
+    ['home','shop','orders','customers'].includes(p)?api(p==='home'?'shop?view=overview':'shop'):null]);
+  if(seq!==serial || (quiet&&(dialog.open||busy||document.activeElement.matches('button,input,select,textarea,a'))))return;
+  page=p;session=s;state=data;shop=store;hours=nextHours;
+  if(!quiet)dialog.close();
+  if(quiet&&p==='traffic'&&$('#business')){$('#business').innerHTML=businessTraffic();return}
+  const content=pages[p]();
+  if(quiet&&$('main')&&$('.shell')){$('main').innerHTML=content;return}
+  app.innerHTML='<div class="shell"><aside>'+nav()+'</aside><div class="body"><div class="bar"><div>'+button('nav',icon('menu')+'<span class="sr">菜单</span>','','menu plain')+'<b>Revive 商城</b>'+tag(s.online?'在线服务':'本机服务','active')+'</div><div><small>'+ (admin?'店主':'顾客')+' · '+esc(s.user.name)+'</small>'+button('refresh','刷新','','text')+button('logout',icon('exit')+'退出','','plain')+'</div></div><main>'+content+'</main></div></div>';
+  document.title=names[p]+' · Revive';
+  if(p==='traffic')refreshFeed();
+  if(p==='settings'){
+    const panel=$('#ai-panel');
+    try{
+      const config=await api('ai-settings');
+      if(seq===serial)panel.innerHTML=settingsForm(config);
+    }catch(e){
+      if(seq!==serial)return;
+      panel.querySelector('[role="status"]').innerHTML=button('refresh','重新加载');
+      throw e;
+    }
+  }
+}
+
+function error(e){
+  if(e.status===401&&session?.user){location.reload();return}
+  const msg=e.status?e.message:'无法完成请求，请检查网络连接并刷新页面。';
+  const area=dialog.open?$('#drawer .error'):$('#app .error');
+  if(area){area.textContent=msg;area.scrollIntoView({block:'nearest'})}
+  else if(!$('.shell'))app.innerHTML='<main><h2>连接失败</h2><p>'+esc(msg)+'</p>'+button('refresh','重新连接')+'</main>';
+  else toast(msg);
+  if(!e.status)console.error(e);
+}
+async function lock(fn){
+  if(busy)return;
+  busy=true;
+  try{await fn()}catch(e){error(e)}finally{busy=false}
+}
+async function change(action,input){
+  const result=await api(action,input);
+  dialog.close();
+  await render();toast(result.message||'已完成');
+  return result;
+}
+let pending;
+function confirmAction(title,detail,fn){
+  pending=fn;
+  modal(title,'<div class="note">'+esc(detail)+'</div><footer>'+button('close','取消')+button('confirm','确认','','main')+'</footer>');
+}
+async function click(a,v){
+  switch(a){
+    case 'nav':return modal('工作台',nav());
+    case 'close':return dialog.close();
+    case 'refresh':return render();
+    case 'removeAI':{
+      const fallback=$('#ai-settings').dataset.environment==='true';
+      return confirmAction('删除 DeepSeek 配置？','将删除已保存的密钥和模型设置。'+(fallback?'之后将恢复使用运维配置的模型。':'之后仅使用内置规则。'),
+        ()=>{dialog.close();return submitAI($('#ai-settings'),'remove')});
+    }
+    case 'logout':
+      await api('logout',{});
+      serial++;session=state=shop=page=pending=null;
+      dialog.close();dialog.innerHTML='';app.innerHTML='';
+      history.replaceState(null,'','/revive');return render();
+    case 'patrol':await change('patrol',{});return click('run');
+    case 'run':return modal('最近巡检 · v'+state.lastRun.version,'<p>'+date(state.lastRun.at)+' · 业务数据检查使用内存副本，场景测试使用隔离样本。</p>'+tests(state.lastRun.checks));
+    case 'hours':return render(false,+v);
+    case 'rule':return ruleDetail(v);
+    case 'test':await change('policy',{action:a,name:v,version:state.version});return ruleDetail(v);
+    case 'apply':case 'undo':{
+      const version=state.version,r=state.rules.find(x=>x.id===v);
+      return confirmAction(a==='apply'?'启用「'+r.title+'」？':'撤回「'+r.title+'」？',
+        a==='apply'?r.rule+' 将立即影响Revive 商城。':'恢复上一版配置，保留已发生的交易和操作记录。',
+        ()=>change('policy',{action:a,name:v,version}));
+    }
+    case 'version':{
+      const r=state.versions.find(x=>x.id===+v);
+      return modal('规则版本 v'+v,'<p>'+date(r.at)+'</p>'+state.rules.map(x=>'<div class="test">'+tag(r.data[x.id]?'启用':'关闭',r.data[x.id]?'pass':'')+x.title+'</div>').join('')+tests(r.results));
+    }
+    case 'findings':return modal('检查提示',state.inspections.find(x=>x.id===+v).findings.map(t=>'<p>'+esc(t)+'</p>').join(''));
+    case 'product':return editProduct(v);
+    case 'orderDetail':return orderDetail(v);
+    case 'buy':{
+      const p=shop.products.find(x=>x.id===+v);
+      return confirmAction('确认下单？',p.name+' × 1  ·  '+money(p.cents)+'。将扣减库存，不产生付款。',()=>change('order',{id:p.id,version:p.version}));
+    }
+    case 'favorite':return change('favorite',{id:+v,saved:!shop.favorites.includes(+v)});
+    case 'accept':case 'decline':return confirmAction('处理退货 #'+v,a==='accept'?'同意退货并恢复一件库存？':'确定拒绝这次退货？',()=>change('decision',{id:+v,accept:a==='accept'}));
+    case 'confirm':return pending();
+    case 'csv':return exportCSV();
+    case 'batch':{
+      const ids=matchingOrders().filter(o=>o.status!=='placed').map(o=>o.id);
+      if(!ids.length)return toast('当前筛选结果没有退货单。');
+      let start=0;
+      for(;start<ids.length;start+=100)await api('review-returns',{ids:ids.slice(start,start+100)});
+      await render();
+      const count=shop.orders.filter(o=>ids.includes(o.id)&&o.check?.level!=='pass').length;
+      return modal('退货说明检查','<h3>'+ids.length+' 笔已检查，'+count+' 笔建议复核</h3><p>按当前筛选结果检查退货说明，未调用外部模型。可打开订单查看各项提示。</p>');
+    }
+    case 'txt':{
+      const data=await api('report?hours='+hours);
+      return saveText('Revive.txt',['Revive 工作台报告 · '+date(data.now),'版本 v'+data.version,
+        ...data.rules.map(r=>r.title+' · '+labels[r.status]),...data.lastRun.checks.map(r=>(r.ok?'通过':'失败')+' · '+r.name+' · '+r.detail),
+        ...data.activity.map(r=>date(r.at)+' · '+r.actor+' · '+r.kind+' · '+r.detail)].join('\r\n'));
+    }
+  }
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');
+  if(b)lock(()=>click(b.dataset.a,b.dataset.v));
+  if(e.target.closest('dialog a'))dialog.close();
+});
+document.addEventListener('submit',e=>{
+  e.preventDefault();
+  if(e.target.id==='ai-settings')return lock(()=>submitAI(e.target,e.submitter?.value||'save'));
+  const form=e.target,fd=new FormData(form),data=Object.fromEntries(fd),id=+form.dataset.id;
+  lock(async()=>{
+    if(['login','register','setup'].includes(form.id)){
+      await api(form.id,data);
+      if(!['settings','traffic'].includes(target()))history.replaceState(null,'','/revive');
+      return render();
+    }
+    if(form.id==='product'){
+      const p=shop.products.find(x=>x.id===id);
+      return change('product',{id:id||null,version:p?.version,name:data.name,stock:+data.stock,cents:Math.round(+data.price*100),active:fd.has('active')});
+    }
+    if(form.id==='return')return change('return',{id,reason:data.reason});
+    if(form.id==='check'){
+      form.querySelector('.error').textContent='';
+      const target=$('#result');
+      target.innerHTML='<h2>正在检查…</h2>';
+      try{
+        const r=await api('check',{kind:page==='send'?'send':'content',text:data.text,fields:fd.getAll('fields'),recipient:data.recipient,ai:fd.has('ai')});
+        target.innerHTML='<div class="line"><h2>检查结果</h2>'+badge(r.level)+'</div><p>'+esc(r.engine)+'</p>'+r.findings.map(f=>'<div class="note">'+esc(f)+'</div>').join('')+
+          (r.redacted?'<label>脱敏预览<textarea rows="6" readonly>'+esc(r.redacted)+'</textarea></label>':'');
+      }catch(err){target.innerHTML='<h2>未完成检查</h2>';throw err}
+      finally{if(form.elements.ai)form.elements.ai.checked=false}
+    }
+  });
+});
+document.addEventListener('input',e=>{
+  if(e.target.form?.id==='ai-settings'){
+    e.target.form.querySelector('[role="status"]').textContent='';
+    e.target.form.querySelector('.error').textContent='';
+  }
+  if(!['search','filter'].includes(e.target.id))return;
+  query=$('#search').value;filter=$('#filter').value;
+  $('#results').innerHTML=({risks:ruleRows,shop:productRows,orders:orderRows})[page]();
+});
+document.addEventListener('change',e=>{
+  if(e.target.id==='file'&&e.target.files.length)lock(async()=>{
+    const f=e.target.files[0],input=e.target.form.elements.text;
+    if(f.size>65536)throw Object.assign(new Error('文件过大，请使用 64 KB 以内的纯文本。'),{status:400});
+    input.value=await f.text();
+  });
+});
+function clearDraftKey(){if($('#ai-key'))$('#ai-key').value=''}
+addEventListener('pagehide',clearDraftKey);
+addEventListener('hashchange',()=>{clearDraftKey();$('#toast').hidden=true;window.scrollTo(0,0);render().catch(error)});
+async function verifySession(){
+  if(document.hidden||busy||!session)return;
+  const s=await api('session');
+  if(s.user?.id!==session.user?.id||s.setup!==session.setup)await render();
+}
+addEventListener('pagehide',hideFeed);
+addEventListener('pageshow',e=>{if(e.persisted)render().catch(error)});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){hideFeed();return}
+  verifySession().then(refreshFeed).catch(error);
+});
+setInterval(()=>{if(!busy&&!dialog.open)refreshFeed()},5000);
+setInterval(()=>{
+  if(!document.hidden&&!busy&&!dialog.open&&session?.user&&['home','traffic','history','memory'].includes(page))
+    render(true).catch(error);
+  else verifySession().catch(error);
+},15000);
+render().catch(error);

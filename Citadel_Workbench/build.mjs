@@ -20,7 +20,7 @@ function patch(from,to){
 function block(a,b){const i=html.indexOf(a),j=html.indexOf(b,i+1);assert.ok(i>0&&j>i);return html.slice(i,j)}
 patch('</head>','<style>'+read('traffic.css')+'\n'+read('desk.css')+'</style></head>');
 patch('||new URLSearchParams(location.search).get(\'lang\')===\'en\', tab=8,',"||new URLSearchParams(location.search).get('lang')==='en', tab=10,");
-patch(block('function nav(){','function EasyView(){'),[dna,...['model.js','translate.js','traffic.js','desk.js'].map(read)].join('\n')+'\n');
+patch(block('function nav(){','function EasyView(){'),[dna,...['model.js','translate.js','traffic.js','samples.js','desk.js'].map(read)].join('\n')+'\n');
 patch(' return {page,act,links,file,focus};',' return {page,act,links,file,focus,recent:()=>recents.slice(),description:kind=>headings()[kind]};');
 patch('const easy=EasyView();','const easy=EasyView();const wb=Workbench();tab=wb.initial(tab);');
 patch("document.title='Revive · '+t('智能网站保安','Site Guard');","document.title='Revive · '+t('安全工作台','Security workspace');");
