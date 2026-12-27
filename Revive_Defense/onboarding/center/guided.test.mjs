@@ -108,7 +108,15 @@ test('接入中心验证自动模式批准、撤回先后和重新签发，拒�
   clock+=10;
   const lost=imported('active',newer);
   clock+=86400000;
-  const withdrawn=await step('activate',imported('withdrawn',newer));
+  const closing=imported('withdrawn',newer);
+  const withdrawn=await step('activate',closing);
   assert.ok(withdrawn.withdrawn&&!withdrawn.approved&&!withdrawn.active);
   await assert.rejects(step('activate',lost));
+  await step('reapproveIngress');
+  const latest=JSON.parse(flow.file('approval').bytes);
+  assert.equal(latest.body.generation,2);
+  const delayed=imported('withdrawn',latest);
+  clock+=200;
+  await step('reapproveIngress');
+  assert.equal((await step('withdrawn',delayed)).withdrawn,true);
 });

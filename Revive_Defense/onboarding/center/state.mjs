@@ -157,7 +157,9 @@ export function center({lookup=resolveTXT,now=Date.now,storage,build=buildKit,le
         // the approval expired. It must match the exact current generation.
         next.withdrawalChecks=importReceipt('withdrawn');
         const {at,generation}=JSON.parse(input.receipt).body;
-        requireInput(at>(secrets.activeAt??secrets.approval.body.at-1),'请使用本次批准后生成的撤回收据。');
+        // A replacement issued before this receipt arrived may have a later
+        // timestamp, but still belongs to the generation the server closed.
+        if(next.active)requireInput(at>secrets.activeAt,'请使用本次启用后生成的撤回收据。');
         secrets.generation=generation+1;
         next.checkedAt=now();
         next.withdrawn=true;

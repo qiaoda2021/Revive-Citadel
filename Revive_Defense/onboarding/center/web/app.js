@@ -13,6 +13,7 @@ const pendingLabels = {
   add: '正在添加店铺', verify: '正在验证所有权', renew: '正在生成新记录',
   build: '正在生成安装包', install: '正在连接代理', check: '正在核对环境',
   observe: '正在验证业务规则', approve: '正在记录批准', activate: '正在核验防护状态',
+  approveIngress: '正在签发切流批准', reapproveIngress: '正在重新签发切流批准', withdrawn: '正在核对撤回结果',
   reapprove: '正在生成新批准文件', probe: '正在测试拦截', reset: '正在重置接入进度'
 };
 let state, busy = false, expiryTimer;
@@ -28,7 +29,8 @@ function clearShop() {
   byId('add-form').reset();
   for (const id of ['challenge-host', 'challenge-value', 'digest', 'site-id', 'store-address', 'store-name',
     'kit-file', 'checks', 'rules', 'activation-checks', 'error', 'status', 'expires', 'approval-expiry',
-    'outcome', 'outcome-detail', 'blocked', 'dna-summary']) text(id, '');
+    'outcome', 'outcome-detail', 'blocked', 'dna-summary', 'relay-command', 'deploy-command', 'withdraw-command',
+    'doctor-command', 'inspect-command', 'install-command', 'activate-command', 'verify-command']) text(id, '');
 }
 
 function gate(locked) {
@@ -124,7 +126,7 @@ function showProgress() {
     else item.removeAttribute('aria-current');
     item.querySelector('b').textContent = done ? '✓' : String(i + 1);
   });
-  text('step-title', state.active ? '接入完成' : names[state.step - 1]);
+  text('step-title', state.withdrawn ? '已撤回接流' : state.active ? '接入完成' : names[state.step - 1]);
   for (const panel of document.querySelectorAll('[data-step]'))
     panel.hidden = Number(panel.dataset.step) !== state.step;
 }
@@ -144,12 +146,16 @@ function showExpiry() {
     text('renew', verifying ? '重新生成验证记录' : '重新验证域名');
     text('renew-hint', verifying ? '验证记录已过期，请重新生成并更新 DNS。'
       : '域名验证已超过 7 天。重新验证后可恢复到这一步，已有安装包会保留。');
-    document.querySelector('[data-step="' + step + '"]').hidden = true;
-    visible('upload', false);
+    const canWithdraw = step === 6 && state.managed && state.approved;
+    document.querySelector('[data-step="' + step + '"]').hidden = !canWithdraw;
+    visible('server-activation', false);
+    visible('upload', canWithdraw);
+    visible('relay', false);
     file.value = '';
     text('intro', '请先更新店铺域名的所有权证明。');
     text('safety', '无需重新开始');
-    setButton('', '');
+    if (canWithdraw) text('file-label', '仍可导入本站撤回收据 withdrawn.json');
+    setButton(canWithdraw ? 'withdrawn' : '', canWithdraw ? '核验撤回收据' : '');
     return;
   }
   if (verifying) {
@@ -164,10 +170,12 @@ function showExpiry() {
       : Number.isFinite(expires) ? '批准有效期至 ' + date(expires) : '批准有效期为 24 小时。');
     visible('approval-link', !stale);
     visible('activation-instructions', !stale);
-    visible('upload', !stale);
+    visible('upload', !stale || state.managed);
+    visible('relay', !stale);
     if (stale) {
       file.value = '';
-      setButton('', '');
+      if (state.managed) text('file-label', '仍可导入本站撤回收据 withdrawn.json');
+      setButton(state.managed ? 'withdrawn' : '', state.managed ? '核验撤回收据' : '');
       text('safety', '已运行的服务无需重复启用');
     }
     deadlines.push(expires);
@@ -203,10 +211,24 @@ function showActivation(demo) {
   visible('demo-activation', !active && demo && ready);
   visible('server-activation', !active && !demo && ready);
   visible('success', active);
+  visible('manual-actions', !state.managed);
+  visible('deploy-actions', state.managed);
+  visible('withdraw-actions', approved && state.managed);
+  visible('withdraw-result', state.withdrawn);
+  byId('withdraw-actions').open = false;
+  byId('reapprove').dataset.action = state.managed ? 'reapproveIngress' : 'reapprove';
+  byId('reapprove').textContent = state.managed ? '重新批准安装和切流' : '重新批准并生成文件';
   visible('console-hint', active && !demo);
   list('activation-checks', !demo && active ? state.activationChecks : []);
   visible('events', active && demo && Number.isSafeInteger(events?.blocked));
   text('blocked', events?.blocked ?? '');
+  if (state.withdrawn) {
+    list('activation-checks', state.withdrawalChecks);
+    text('intro', '已核对撤回收据，请确认备用入口或维护页面符合预期。');
+    text('safety', '批准后仍须管理员确认');
+    setButton('reapproveIngress', '重新批准安装和切流');
+    return;
+  }
   if (active) {
     const finished = demo && events?.blocked >= 4;
     text('intro', demo ? '已在本机完成六步演练。'
@@ -216,7 +238,8 @@ function showActivation(demo) {
       : '仅保护本机的纸鹤文具店。每次测试都会发起一次无效查询，预期返回 HTTP 400。')
       : '这里显示服务器提交的检查结果。请在服务器上继续监测访问、错误率和订单状态。关闭向导不会停用服务。');
     text('safety', demo ? (finished ? '本次演练未接入真实店铺' : '每轮最多测试 4 次') : '重新开始不会停用服务器防护');
-    setButton(demo && !finished ? 'probe' : '', '再测试一次');
+    if (state.managed) setButton('withdrawn', '核验撤回收据');
+    else setButton(demo && !finished ? 'probe' : '', '再测试一次');
     return;
   }
   if (!ready) {
@@ -227,8 +250,65 @@ function showActivation(demo) {
   text('intro', demo ? '业务规则已确认。准备好后，开启本机演练防护。'
     : '业务规则已批准。请在服务器完成接流验证，再导入启用收据。');
   text('safety', demo ? '仅在本机生效' : '核验收据后才会显示已开启');
-  setButton('activate', demo ? '开启演练防护' : '核验启用收据');
+  setButton('activate', demo ? '开启演练防护' : state.managed ? '核验收据' : '核验启用收据');
 }
+
+function handoff(upload) {
+  const { step, managed, active, id, revision } = state;
+  visible('relay', upload);
+  byId('relay').open = false;
+  const actions = ['doctor', 'inspect', 'install', 'activate', 'verify'];
+  for (const action of actions) text(action + '-command', '');
+  for (const field of ['deploy-command', 'withdraw-command', 'relay-command']) text(field, '');
+  if (!upload) return;
+  const confirmed = ' --confirm-' + id;
+  const run = '/opt/revive/node /root/revive-kit-' + id + '/connect.mjs ';
+  for (const action of actions) text(action + '-command', 'sudo ' + run + action);
+  text('deploy-command', 'sudo ' + run + 'deploy' + confirmed);
+  text('withdraw-command', 'sudo ' + run + 'withdraw' + confirmed);
+  const op = step === 3 ? 'doctor' : active ? 'withdraw' + confirmed : managed ? 'deploy' + confirmed : 'verify';
+  const remote = 'sudo -n ' + run + op + ' --report';
+  const ssh = 'ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes revive-' + id + ' "' + remote + '"';
+  const receiver = 'Revive_Defense/onboarding/center/receive.mjs ' + location.port + ' ' + id + ' ' + revision;
+  const check = receiver + ' --check ' + op.split(' ')[0];
+  text('relay-shell', state.windows ? 'Windows PowerShell' : 'Bash');
+  text('relay-command', state.windows ?
+    '& { $ErrorActionPreference="Stop"; $node="$HOME\\revive-tools\\node-v24.22.1-win-x64\\node.exe"; ' +
+    'if (!(Test-Path -LiteralPath $node -PathType Leaf)) { $node=(Get-Command node.exe -CommandType Application | Select-Object -First 1).Source }; ' +
+    '& $node ' + check + '; if ($LASTEXITCODE -ne 0) { return }; ' + ssh + ' | & $node ' + receiver + ' }' :
+    'node ' + check + ' && ' + ssh + ' | node ' + receiver);
+  byId('relay').querySelector('summary').textContent = active ? '通过 SSH 撤回并自动回传' :
+    step === 3 ? '通过 SSH 预检并自动回传' : managed ? '通过 SSH 安装、切流并自动回传' : '通过 SSH 验证并自动回传';
+}
+
+// Poll only local wizard state. Never issue a store operation or remote retry.
+let refreshing = false;
+setInterval(async () => {
+  const previous = state;
+  if (!state || busy || refreshing || document.hidden || state.mode !== 'server' ||
+      !state.kit || ![3, 6].includes(state.step)) return;
+  refreshing = true;
+  try {
+    const response = await request('state');
+    if (previous !== state || busy) return;
+    if ([401, 403].includes(response.status)) return gate(true);
+    if (!response.ok) return gate(false);
+    const updated = await response.json();
+    if (previous !== state || busy || updated.revision === state.revision) return;
+    if (updated.id === state.id && updated.revision === state.revision + 1 &&
+        (state.step === 3 && updated.step === 4 ||
+        state.step === 6 && (updated.active !== state.active || updated.withdrawn && !state.withdrawn))) {
+      render(updated);
+      text('status', '本站收据已核对，接入进度已更新。');
+    } else {
+      handoff(false);
+      for (const section of ['withdraw-actions', 'activation-instructions', 'upload', 'kit-commands']) visible(section, false);
+      clearTimeout(expiryTimer);
+      message('站点或接入进度已变化，请刷新并核对当前步骤，勿使用之前复制的命令。');
+    }
+  } catch { if (state === previous && !busy) gate(false); }
+  finally { refreshing = false; }
+}, 3000);
 
 function render(data, initial = false) {
   if (!Number.isInteger(data?.step) || data.step < 1 || data.step > 6 ||
@@ -254,9 +334,12 @@ function render(data, initial = false) {
   showProgress();
   file.value = '';
   const upload = !demo && ((step === 3 && !!kit) ||
-    (step === 6 && !state.active && state.approved && !!state.approval));
+    (step === 6 && state.approved && !!state.approval && (!state.active || state.managed)));
+  handoff(upload);
   visible('upload', upload);
-  if (upload) text('file-label', step === 3 ? '选择安装收据 receipt.json' : '选择启用收据 active.json');
+  if (upload) text('file-label', step === 3 ? '选择预检 ready.json 或安装 receipt.json' :
+    state.active ? '如已撤回，可选择 withdrawn.json' :
+      state.managed ? '选择 active.json，已撤回时选择 withdrawn.json' : '选择启用收据 active.json');
   switch (step) {
     case 1:
       if (initial || previous?.step !== 1) {
@@ -280,14 +363,15 @@ function render(data, initial = false) {
       visible('demo-install', demo);
       visible('kit-info', !demo);
       visible('kit', !demo && !!kit);
+      visible('kit-commands', !demo && !!kit);
       text('kit-file', kit?.file || '');
       text('digest', kit?.sha256 || '');
       if (demo) setButton('install', '启动本机代理');
       else if (!kit) setButton('build', '生成安装包');
-      else setButton('install', '核验安装收据');
+      else setButton('install', '核验收据');
       break;
     case 4:
-      text('intro', demo ? '确认本机代理和示例店铺已准备就绪。' : '核对安装收据里记录的环境检查结果。接入中心不会远程登录服务器。');
+      text('intro', demo ? '确认本机代理和示例店铺已准备就绪。' : state.managed ? '这是停店前的只读预检。写入锁和数据完整性将在管理员安装时复查。' : '请核对安装收据中的环境检查结果。');
       list('checks', checks);
       text('check-hint', checks?.some(row => !row.passed) ? '请处理未通过的项目，再重新检查。'
         : '检查通过后，可继续验证店铺的业务规则。');
@@ -304,7 +388,10 @@ function render(data, initial = false) {
         text('approve-note', okay ? (demo ? '确认后进入最后一步，防护不会自动开启。'
           : '店主批准后会生成有效期为 24 小时的批准文件。管理员执行启用命令后，服务会开机自启。接入真实流量前请另行验证店铺。')
           : '仍有规则待处理，全部通过后才能批准。');
-        if (okay) setButton('approve', '确认并批准');
+        if (okay && state.managed) {
+          text('approve-note', '批准后 24 小时内，管理员可在维护窗口安装和启动双服务，并切换本站 Revive 流量。请先核对域名、备份和维护安排。');
+          setButton('approveIngress', '批准安装和切流');
+        } else if (okay) setButton('approve', '确认并批准');
         else setButton('observe', '重新验证规则');
       } else setButton('observe', '建立 SiteDNA');
       text('safety', '不读取真实订单');
@@ -394,7 +481,7 @@ async function perform(action) {
     fields = byId('demo').checked ? { mode: 'demo', name: '纸鹤文具店', origin: '' } : serverInput();
     if (!fields) return;
   }
-  const needsFile = !demo && ['install', 'activate'].includes(action);
+  const needsFile = !demo && ['install', 'activate', 'withdrawn'].includes(action);
   const receipt = needsFile && file.files[0];
   if (needsFile && (!receipt || !receipt.size || receipt.size > 32768 || !/\.json$/i.test(receipt.name)))
     return message('请选择本次生成的 JSON 收据文件，大小不超过 32 KB。');
@@ -412,7 +499,7 @@ async function perform(action) {
       message(error);
     } else if (action === 'probe') {
       text('status', '本机测试已完成，计数已更新。');
-    } else if (action === 'reapprove') {
+    } else if (['reapprove', 'reapproveIngress'].includes(action)) {
       text('status', '已重新批准。请下载最新版 approval.json，再生成对应的启用收据。');
     }
   } catch {

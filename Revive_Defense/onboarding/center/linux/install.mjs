@@ -227,7 +227,7 @@ function state(host, ctx, offline) {
   }
 }
 
-function prepare(host, ctx, files) {
+function prepare(host, ctx, files, managed) {
   if (!host.stat(base)) host.mkdir(base, 0o755);
   directory(host, base, true);
   const { root } = ctx;
@@ -239,7 +239,7 @@ function prepare(host, ctx, files) {
   const link = key(), front = key();
   check(front !== link);
   const credentials = root + '/credentials/';
-  host.write(credentials + 'approval-state', JSON.stringify({ generation: 0, open: false }), 0o600);
+  host.write(credentials + 'approval-state', JSON.stringify({ generation: 0, open: managed }), 0o600);
   host.write(credentials + 'site', JSON.stringify(ctx.site), 0o600);
   host.write(credentials + 'link', link, 0o600);
   host.write(credentials + 'front', front, 0o600);
@@ -417,10 +417,16 @@ export function workflow(host) {
         host.replace(ctx.root + '/credentials/approval-state', JSON.stringify({ generation, open }));
         ctx.approval = { generation, open };
       };
+      if (!exists && options.generation !== undefined && options.generation !== 0)
+        return { ok: false, revoked: true, checks };
       if (exists && (action === 'activate' || options.active || options.generation !== undefined)) {
         const { generation, open } = ctx.approval;
         if (options.generation !== undefined ? options.generation !== generation : open || generation !== 0)
           return { ok: false, revoked: true, checks };
+        // Persist acceptance before deployment can be interrupted between
+        // install and activate. A subsequent withdrawal closes this generation.
+        if (!open && options.generation !== undefined && ['install', 'activate'].includes(action))
+          saveGeneration(generation, true);
       }
       if (action === 'rollback') {
         check(exists);
@@ -455,7 +461,7 @@ export function workflow(host) {
         '两个库通过离线检查，店主已初始化。');
       title = '安装目录、凭据和服务模板';
       if (action === 'install' && !exists) {
-        prepare(host, ctx, files);
+        prepare(host, ctx, files, options.generation !== undefined);
         installed(host, ctx, files);
       }
       if (exists || action === 'install') {
@@ -464,8 +470,6 @@ export function workflow(host) {
       }
       if (active || action === 'activate') {
         title = '独立服务与私有连接';
-        if (action === 'activate' && options.generation !== undefined && !ctx.approval.open)
-          saveGeneration(ctx.approval.generation, true);
         if (!active) await enable(host, ctx, front);
         else await host.probe(ctx, front);
         running(host, ctx);

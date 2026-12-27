@@ -86,8 +86,8 @@ export async function operate(action,b,ops,{approval,record=write,probe=verifyIn
     await ops.pauseIngress(site);
     const result=await ops.rollback({...args,managed:true});
     const checks=pass(result);
-    console.error('已验证维护入口，已解除本站双服务。请按原交接记录恢复旧服务。');
     if(!Number.isSafeInteger(result.revokedGeneration))throw Error('Missing withdrawal generation');
+    console.error('已验证维护入口，已解除本站双服务。撤回轮次为 '+result.revokedGeneration+'，请与本机收据核对。');
     record('withdrawn',receipt(b,'withdrawn',checks,null,Date.now(),result.revokedGeneration));
     return;
   }

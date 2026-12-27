@@ -14,7 +14,11 @@ const site={id:'rv-abcdef012345',origin:'https://shop.revive.example.edu'};
 const {privateKey,binding}=newBinding(site);
 const dna=await observe(site);
 if(!dna.ok||dna.checks!==21)throw Error('Business rehearsal failed');
-const approval=approve(binding,privateKey,dna,Date.now(),managedScope);
 writeFileSync(join(dir,'kit.tgz'),buildKit(binding),{mode:0o600,flag:'wx'});
-writeFileSync(join(dir,'approval.json'),JSON.stringify(approval),{mode:0o600,flag:'wx'});
+// Generate both synthetic approvals here so the signing key never leaves this
+// process. The runner supplies generation 1 only after verifying withdrawal 0.
+for(const [generation,name] of ['approval.json','approval-1.json'].entries()){
+  const approval=approve(binding,privateKey,dna,Date.now(),managedScope,generation);
+  writeFileSync(join(dir,name),JSON.stringify(approval),{mode:0o600,flag:'wx'});
+}
 console.log('Isolated package prepared with temporary keys and five checked rules.');

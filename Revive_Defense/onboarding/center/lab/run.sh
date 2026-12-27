@@ -11,7 +11,9 @@ readonly lab="$workspace/Revive_Defense/onboarding/center/lab"
 readonly temp=/home/runner/work/_temp
 readonly id=rv-abcdef012345 host=shop.revive.example.edu
 readonly private=/root/revive-ci node=/opt/revive/node
-readonly kit="$private/kit" shop="/opt/revive-shops/$id" site="/opt/revive-sites/$id"
+readonly first_kit="$private/kit" next_kit="$private/kit-1"
+readonly shop="/opt/revive-shops/$id" site="/opt/revive-sites/$id"
+kit=$first_kit
 readonly store="revive-$id-store.service" agent="revive-$id-agent.service"
 readonly main=/etc/nginx/nginx.conf route="/etc/nginx/revive-sites/$id.conf"
 
@@ -115,7 +117,7 @@ grep -qx 'VERSION_ID="24.04"' /usr/lib/os-release
 [[ $(cat /proc/1/comm) == systemd && $("$2" --version) == v24.* ]]
 runner_uid=$(id -u runner)
 [[ $(stat -c '%u:%a' "$1") == "$runner_uid:700" ]]
-for file in "$1/kit.tgz" "$1/approval.json"; do
+for file in "$1/kit.tgz" "$1/approval.json" "$1/approval-1.json"; do
   [[ -f $file && ! -L $file && $(stat -c '%u:%a:%h' "$file") == "$runner_uid:600:1" ]]
 done
 
@@ -163,7 +165,12 @@ with tarfile.open(sys.argv[1], 'r:gz') as archive:
     archive.extractall(sys.argv[2], filter='data')
 PY
 absent "$kit/approval.json"
+# Keep a clean copy of the same binding. Neither copy can inherit the other
+# copy's approval, CLI reports or receipt suffixes.
+absent "$next_kit"
+cp -aT -- "$kit" "$next_kit"
 install -m 0600 "$1/approval.json" "$kit/approval.json"
+install -m 0600 "$1/approval-1.json" "$private/approval-1.json"
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=$host" \
   -addext "subjectAltName=DNS:$host" -keyout "$private/tls.key" -out "$private/tls.crt"
 (
@@ -221,7 +228,7 @@ report() (
   set -C
   local kind=$1
   shift
-  connect "$@" --report | cat >"$private/$kind.frame"
+  connect "$@" --report | cat >"$kit/$kind.frame"
 )
 running() {
   local unit
@@ -304,7 +311,11 @@ withdrawn() {
   absent "/run/revive-$id-origin"
   absent "/run/revive-$id-entry"
   absent "/run/$id-control"
-  absent "$kit/active-2.json"
+  if [[ $kit == "$first_kit" ]]; then
+    absent "$kit/active-2.json"
+  else
+    absent "$kit/active-1.json"
+  fi
   [[ -s $kit/withdrawn.json ]]
   "$node" "$lab/check.mjs" "$kit" 3>&-
   nginx -t
@@ -315,7 +326,11 @@ withdrawn() {
   client final
 }
 reject_replay() {
-  local output="$private/replay-$1.out" error="$private/replay-$1.err"
+  local phase=$1
+  shift
+  local output="$kit/replay-$phase-$1.out" error="$kit/replay-$phase-$1.err"
+  absent "$output"
+  absent "$error"
   if connect "$@" >"$output" 2>"$error"; then
     exit 1
   else
@@ -326,17 +341,53 @@ reject_replay() {
   withdrawn
 }
 
+save_evidence() {
+  absent "$kit/evidence.sha256"
+  sha256sum "$kit"/{binding,approval,ready,active,withdrawn}.json \
+    "$kit"/{ready,active,withdrawn}.frame >"$kit/evidence.sha256"
+}
+
 stage 'withdrawal, maintenance route and retained data'
 report withdrawn withdraw "--confirm-$id"
 stage 'verify withdrawn units, private receipts and offline data'
 withdrawn
+save_evidence
+sha256sum "$kit/active-1.json" >>"$kit/evidence.sha256"
 
 # Retain the cleanup guard until both refusal checks have verified that no
 # service was started. Use the original still-signed, unexpired approval.
 stage 'withdrawn approval cannot deploy'
 cmp -s "$1/approval.json" "$kit/approval.json"
-reject_replay deploy "--confirm-$id" --report
+reject_replay first deploy "--confirm-$id" --report
 stage 'withdrawn approval cannot activate'
 cmp -s "$1/approval.json" "$kit/approval.json"
-reject_replay activate
+reject_replay first activate
+
+stage 'new approval for the same installed site'
+sha256sum --check --status "$first_kit/evidence.sha256"
+kit=$next_kit
+install -m 0600 "$private/approval-1.json" "$kit/approval.json"
+report ready doctor
+report active deploy "--confirm-$id"
+running
+"$node" "$lab/check.mjs" "$kit" 3>&-
+sha256sum --check --status "$private/retained.sha256"
+stage 'original sessions and shop data after reactivation'
+client recover
+
+stage 'withdraw the second generation and verify both sets of receipts'
+report withdrawn withdraw "--confirm-$id"
+withdrawn
+save_evidence
+for kit in "$first_kit" "$next_kit"; do
+  if [[ $kit == "$first_kit" ]]; then
+    stage 'first approval remains revoked after reactivation and withdrawal'
+  else
+    stage 'second approval revoked after its own withdrawal'
+  fi
+  sha256sum --check --status "$kit/evidence.sha256"
+  reject_replay second deploy "--confirm-$id" --report
+  reject_replay second activate
+done
+sha256sum --check --status "$first_kit/evidence.sha256" "$next_kit/evidence.sha256"
 deploying=0

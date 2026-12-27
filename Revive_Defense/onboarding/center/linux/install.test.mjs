@@ -252,6 +252,36 @@ test('撤回后旧批准和手工启动均失效，重复撤回不推进轮次',
   assert.equal(active.size, 0);
 });
 
+test('两次都在安装和启动之间中断，撤回只签发当轮收据', async t => {
+  const { install, activate, rollback, active } = lab(t);
+  const stop = () => rollback({ ...kit, managed: true });
+  assert.equal((await install({ ...kit, generation: 1 })).revoked, true);
+  for (const generation of [0, 1]) {
+    passed(await install({ ...kit, generation }));
+    assert.equal((await stop()).revokedGeneration, generation);
+    assert.equal((await stop()).revokedGeneration, generation);
+    assert.equal((await activate({ ...approve, generation })).revoked, true);
+    assert.equal(active.size, 0);
+  }
+});
+
+test('单元删除后重载中断，拒绝误报成功，核对并重载后可补回当次收据', async t => {
+  const { install, activate, rollback, host, active } = lab(t);
+  const stop = () => rollback({ ...kit, managed: true });
+  passed(await install({ ...kit, generation: 0 }));
+  passed(await activate({ ...approve, generation: 0 }));
+  const unit = host.unit;
+  host.reload = () => {
+    host.unit = name => ({ ...unit(name), LoadState: 'loaded', NeedDaemonReload: 'yes', FragmentPath: parent + name });
+    throw Error('reload interrupted');
+  };
+  denied(await stop());
+  assert.equal(active.size, 0);
+  denied(await stop());
+  host.unit = unit;
+  assert.equal((await stop()).revokedGeneration, 0);
+});
+
 test('版本、目录、账号、数据库或权限不符合要求时不准备服务', async t => {
   const { install, host, meta, path, put } = lab(t);
   for (const id of ['../other', 'rv-123', 'rv-0123456789abc'])
