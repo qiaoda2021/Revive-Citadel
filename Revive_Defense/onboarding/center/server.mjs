@@ -1,0 +1,128 @@
+import {createServer} from 'node:http';
+import {once} from 'node:events';
+import {spawn} from 'node:child_process';
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {random} from './proof.mjs';
+import {center,InputError} from './state.mjs';
+import {openVault} from './vault.mjs';
+
+const assets=new Map(['index.html','app.css','app.js'].map((name,i)=>[
+  i===0?'/':'/'+name,{bytes:readFileSync(new URL('./web/'+name,import.meta.url)),
+    mime:['text/html','text/css','text/javascript'][i]+'; charset=utf-8'}
+]));
+const headers={
+  'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
+  'Cross-Origin-Resource-Policy':'same-origin','Cross-Origin-Opener-Policy':'same-origin',
+  'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+  'Permissions-Policy':'camera=(), microphone=(), geolocation=()'
+};
+const lifetime=8*3600000;
+async function json(req){
+  const length=Number(req.headers['content-length']);
+  if(!Number.isSafeInteger(length)||length<=0||length>49152||req.headers['transfer-encoding']||
+    req.headers['content-encoding']||!/^application\/json(?:; ?charset=utf-8)?$/i.test(req.headers['content-type']||''))
+    throw new InputError('需要小于 48 KB 的 JSON 请求。');
+  const parts=[];
+  for await(const chunk of req)parts.push(chunk);
+  try{return JSON.parse(Buffer.concat(parts).toString())}
+  catch{throw new InputError('文件格式无效。')}
+}
+
+export async function startCenter(options={}){
+  const flow=center(options);
+  let ticket=random(),session,origin,token;
+  const expires=Date.now()+300000;
+  let until=0;
+  const pending=new Set();
+  const state=()=>({...flow.read(),token});
+  async function serve(req,res){
+    const respond=(status,data)=>res.writeHead(status,{...headers,'Content-Type':'application/json; charset=utf-8'})
+      .end(JSON.stringify(data));
+    const denied=()=>respond(403,{error:'请使用启动器打开接入中心。'});
+    if(req.socket.remoteAddress!=='127.0.0.1'||req.headersDistinct.host?.length!==1||
+       'http://'+req.headers.host!==origin||
+       (req.headers.origin!==undefined&&req.headers.origin!==origin))return denied();
+    const path=req.url;
+    const post=req.method==='POST';
+    if(req.method==='GET'&&assets.has(path)){
+      const {bytes,mime}=assets.get(path);
+      return res.writeHead(200,{...headers,'Content-Type':mime}).end(bytes);
+    }
+    if(!['/api/state','/api/action','/api/unlock','/api/kit','/api/guide','/api/approval'].includes(path))
+      return respond(404,{});
+    if((post&&req.headers.origin!==origin)||(!post&&req.method!=='GET')||
+       (req.headers['sec-fetch-site']&&req.headers['sec-fetch-site']!=='same-origin'))return denied();
+    try{
+      if(post&&path==='/api/unlock'){
+        const body=await json(req);
+        if(!ticket||Date.now()>=expires||body?.ticket!==ticket)return denied();
+        ticket=null;
+        session=random();token=random();until=Date.now()+lifetime;
+        return respond(200,{session});
+      }
+      if(!session||Date.now()>=until||req.headers['x-revive-session']!==session)
+        return respond(401,{error:'请从启动器重新进入。'});
+      if(!post&&path==='/api/state')return respond(200,state());
+      if(!post&&(path==='/api/kit'||path==='/api/guide'||path==='/api/approval')){
+        const current=flow.read();
+        if(req.headers['x-revive-site']!==current.id||req.headers['x-revive-revision']!==String(current.revision))
+          return respond(409,{error:'站点或进度已变化，请刷新核对后再下载。'});
+        const file=flow.file(path.slice(5));
+        if(!file)return respond(404,{});
+        return res.writeHead(200,{...headers,'Content-Type':'application/octet-stream',
+          'Content-Disposition':'attachment; filename="'+file.name+'"'}).end(file.bytes);
+      }
+      if(!post||path!=='/api/action'||req.headers['x-revive-token']!==token)return denied();
+      const data=await json(req);
+      await flow.apply(data);
+      return respond(200,{state:state()});
+    }catch(error){
+      if(path==='/api/unlock')return respond(400,{error:'请使用本次启动器提供的完整链接。'});
+      const rejected=error instanceof InputError;
+      return respond(rejected?409:500,{error:rejected?error.message:
+        '操作未完成。请检查本机环境、文件权限与版本，再刷新核对进度。',state:state()});
+    }
+  }
+  const server=createServer({maxHeaderSize:8192,requestTimeout:15000,headersTimeout:10000},(req,res)=>{
+    const task=serve(req,res).catch(()=>res.destroy()).finally(()=>pending.delete(task));
+    pending.add(task);
+  });
+  server.on('checkContinue',(_,res)=>res.writeHead(417,headers).end());
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  origin='http://127.0.0.1:'+server.address().port;
+  let closing;
+  return {url:origin+'/#'+ticket,origin,close(){
+    return closing??=(async()=>{
+      const stopped=new Promise(resolve=>server.close(resolve));
+      server.closeAllConnections();
+      await stopped;
+      await Promise.allSettled(pending);
+      await flow.close();
+    })();
+  }};
+}
+
+async function main(){
+  process.umask(0o077);
+  if(process.versions.node.split('.')[0]!=='24')throw Error('Node 24 required');
+  const app=await startCenter({storage:openVault()});
+  console.log('Revive 店铺接入中心已在本机启动。请保留窗口，按 Ctrl+C 退出。');
+  console.log('此链接仅供本人使用，五分钟内可打开一次。请勿分享或截图。');
+  console.log(app.url);
+  if(process.platform==='win32'&&process.argv[2]==='--open'){
+    const child=spawn(join(process.env.SystemRoot,'explorer.exe'),[app.url],
+      {windowsHide:true,stdio:'ignore',detached:true});
+    child.on('error',()=>console.log('请在本机浏览器打开上方链接。'));
+    child.unref();
+  }
+  const stop=()=>app.close().catch(()=>{process.exitCode=1});
+  process.once('SIGINT',stop);
+  process.once('SIGTERM',stop);
+  setTimeout(stop,lifetime+300000).unref();
+}
+if(import.meta.main)main().catch(()=>{
+  console.error('接入中心无法启动。请使用普通用户、Node 24，并关闭已打开的接入中心窗口。');
+  process.exitCode=1;
+});
