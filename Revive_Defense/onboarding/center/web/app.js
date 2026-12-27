@@ -1,0 +1,466 @@
+'use strict';
+
+const byId = id => document.getElementById(id);
+const visible = (id, show) => { byId(id).hidden = !show; };
+const text = (id, value) => { byId(id).textContent = value; };
+const steps = [...document.querySelectorAll('#steps li')];
+const names = steps.map(step => step.querySelector('span').textContent);
+const next = byId('next');
+const file = byId('receipt');
+const resetDialog = byId('reset-dialog');
+const sessionKey = 'revive.center.session';
+const pendingLabels = {
+  add: '正在添加店铺', verify: '正在验证所有权', renew: '正在生成新记录',
+  build: '正在生成安装包', install: '正在连接代理', check: '正在核对环境',
+  observe: '正在验证业务规则', approve: '正在记录批准', activate: '正在核验防护状态',
+  reapprove: '正在生成新批准文件', probe: '正在测试拦截', reset: '正在重置接入进度'
+};
+let state, busy = false, expiryTimer;
+
+function message(value = '') {
+  text('error', value);
+  visible('error', !!value);
+  if (value) byId('error').scrollIntoView({ block: 'nearest' });
+}
+
+function clearShop() {
+  file.value = '';
+  byId('add-form').reset();
+  for (const id of ['challenge-host', 'challenge-value', 'digest', 'site-id', 'store-address', 'store-name',
+    'kit-file', 'checks', 'rules', 'activation-checks', 'error', 'status', 'expires', 'approval-expiry',
+    'outcome', 'outcome-detail', 'blocked', 'dna-summary']) text(id, '');
+}
+
+function gate(locked) {
+  state = null;
+  clearTimeout(expiryTimer);
+  resetDialog.close();
+  file.value = '';
+  if (locked) {
+    sessionStorage.removeItem(sessionKey);
+    clearShop();
+  }
+  visible('wizard', false);
+  visible('reset', false);
+  visible('gate', true);
+  text('gate-title', locked ? '请从启动器打开接入中心' : '暂时无法读取接入进度');
+  text('gate-hint', locked ? '请重新运行本机启动器，并在接入期间保留启动器窗口。'
+    : '请确认本机启动器仍在运行，再重新读取。');
+  visible('retry', !locked);
+}
+
+async function request(path, payload, token) {
+  const headers = {};
+  if (path !== 'unlock') {
+    const session = sessionStorage.getItem(sessionKey);
+    if (session) headers['X-Revive-Session'] = session;
+  }
+  if (['kit', 'approval', 'guide'].includes(path)) {
+    headers['X-Revive-Site'] = state.id;
+    headers['X-Revive-Revision'] = String(state.revision);
+  }
+  if (payload) headers['Content-Type'] = 'application/json';
+  if (token) headers['X-Revive-Token'] = token;
+  return fetch('/api/' + path, {
+    method: payload ? 'POST' : 'GET', credentials: 'omit', mode: 'same-origin',
+    headers, body: payload ? JSON.stringify(payload) : undefined,
+    redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(90000)
+  });
+}
+
+async function start() {
+  // A one-use ticket is only read from the fragment. Clear it before any API call.
+  const hash = location.hash;
+  if (hash) history.replaceState(null, '', '/');
+  byId('retry').disabled = true;
+  try {
+    if (/^#[A-Za-z0-9_-]{43}$/.test(hash)) {
+      sessionStorage.removeItem(sessionKey);
+      const unlock = await request('unlock', { ticket: hash.slice(1) });
+      if (!unlock.ok) return gate(unlock.status === 401 || unlock.status === 403);
+      const { session } = await unlock.json();
+      if (typeof session !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(session)) return gate(true);
+      sessionStorage.setItem(sessionKey, session);
+    }
+    const response = await request('state');
+    if (!response.ok) return gate(response.status === 401 || response.status === 403);
+    render(await response.json(), true);
+  } catch {
+    gate(false);
+  } finally {
+    byId('retry').disabled = false;
+  }
+}
+
+function setButton(action, label, disabled = false) {
+  next.hidden = !action;
+  next.dataset.action = action;
+  next.textContent = label;
+  next.disabled = disabled;
+}
+
+function modeLabel(demo) {
+  text('mode-label', demo ? '本机演练' : '自有服务器');
+  byId('mode-label').classList.toggle('live', !demo);
+}
+
+function selectMode() {
+  const demo = byId('demo').checked;
+  modeLabel(demo);
+  visible('demo-store', demo);
+  visible('server-fields', !demo);
+  for (const field of ['name', 'origin']) byId(field).disabled = demo;
+  text('safety', demo ? '演练不会影响真实店铺' : '下一步验证域名所有权');
+  setButton('add', demo ? '添加演练店铺' : '添加店铺');
+  message();
+}
+
+function showProgress() {
+  text('counter', state.active ? '已完成' : state.step + ' / 6');
+  steps.forEach((item, i) => {
+    const done = state.active || i + 1 < state.step;
+    item.classList.toggle('done', done);
+    if (!done && state.step === i + 1) item.setAttribute('aria-current', 'step');
+    else item.removeAttribute('aria-current');
+    item.querySelector('b').textContent = done ? '✓' : String(i + 1);
+  });
+  text('step-title', state.active ? '接入完成' : names[state.step - 1]);
+  for (const panel of document.querySelectorAll('[data-step]'))
+    panel.hidden = Number(panel.dataset.step) !== state.step;
+}
+
+const date = value => new Date(value).toLocaleString('zh-CN', { hour12: false });
+function showExpiry() {
+  clearTimeout(expiryTimer);
+  visible('renewal', false);
+  if (!state || state.mode !== 'server' || state.active || state.step < 2) return;
+  const { step, challenge, verifiedUntil, approval } = state;
+  const now = Date.now();
+  const verifying = step === 2;
+  const dnsExpiry = verifying ? challenge?.expires : verifiedUntil;
+  const expired = Number.isFinite(dnsExpiry) && dnsExpiry <= now;
+  if (expired) {
+    visible('renewal', true);
+    text('renew', verifying ? '重新生成验证记录' : '重新验证域名');
+    text('renew-hint', verifying ? '验证记录已过期，请重新生成并更新 DNS。'
+      : '域名验证已超过 7 天。重新验证后可恢复到这一步，已有安装包会保留。');
+    document.querySelector('[data-step="' + step + '"]').hidden = true;
+    visible('upload', false);
+    file.value = '';
+    text('intro', '请先更新店铺域名的所有权证明。');
+    text('safety', '无需重新开始');
+    setButton('', '');
+    return;
+  }
+  if (verifying) {
+    text('expires', Number.isFinite(dnsExpiry) ? '有效期至 ' + date(dnsExpiry) : '');
+    setButton('verify', '验证 DNS 记录');
+  }
+  const deadlines = [dnsExpiry];
+  if (step === 6 && state.approved && approval) {
+    const expires = approval.expires;
+    const stale = Number.isFinite(expires) && expires <= now;
+    text('approval-expiry', stale ? '批准文件已过期。请重新批准，下载新文件并按说明再次验证。'
+      : Number.isFinite(expires) ? '批准有效期至 ' + date(expires) : '批准有效期为 24 小时。');
+    visible('approval-link', !stale);
+    visible('activation-instructions', !stale);
+    visible('upload', !stale);
+    if (stale) {
+      file.value = '';
+      setButton('', '');
+      text('safety', '已运行的服务无需重复启用');
+    }
+    deadlines.push(expires);
+  }
+  const soonest = Math.min(...deadlines.filter(t => Number.isFinite(t) && t > now));
+  if (Number.isFinite(soonest)) expiryTimer = setTimeout(showExpiry, Math.min(soonest - now + 50, 3600000));
+}
+
+function list(id, items) {
+  const rows = (items || []).map(({ title, detail, scope, passed }) => {
+    const row = document.createElement('div');
+    row.className = passed ? 'result pass' : 'result fail';
+    const heading = document.createElement('strong');
+    heading.textContent = title;
+    const status = document.createElement('span');
+    status.textContent = passed ? '已通过' : '待处理';
+    const description = document.createElement('p');
+    description.textContent = detail;
+    row.append(heading, status, description);
+    if (scope) {
+      const note = document.createElement('small');
+      note.textContent = scope;
+      row.append(note);
+    }
+    return row;
+  });
+  byId(id).replaceChildren(...rows);
+}
+
+function showActivation(demo) {
+  const { active, approved, events } = state;
+  const ready = approved && (demo || !!state.approval);
+  visible('demo-activation', !active && demo && ready);
+  visible('server-activation', !active && !demo && ready);
+  visible('success', active);
+  visible('console-hint', active && !demo);
+  list('activation-checks', !demo && active ? state.activationChecks : []);
+  visible('events', active && demo && Number.isSafeInteger(events?.blocked));
+  text('blocked', events?.blocked ?? '');
+  if (active) {
+    const finished = demo && events?.blocked >= 4;
+    text('intro', demo ? '已在本机完成六步演练。'
+      : '本次启用收据已通过核验。' + (state.checkedAt ? '核验时间为 ' + date(state.checkedAt) + '。' : ''));
+    text('outcome', demo ? '演练防护已开启' : '服务器启用收据已通过核验');
+    text('outcome-detail', demo ? (finished ? '本轮 4 次演练已完成。点击右上角“重新开始”可再次体验。'
+      : '仅保护本机的纸鹤文具店。每次测试都会发起一次无效查询，预期返回 HTTP 400。')
+      : '这里显示服务器提交的检查结果。请在服务器上继续监测访问、错误率和订单状态。关闭向导不会停用服务。');
+    text('safety', demo ? (finished ? '本次演练未接入真实店铺' : '每轮最多测试 4 次') : '重新开始不会停用服务器防护');
+    setButton(demo && !finished ? 'probe' : '', '再测试一次');
+    return;
+  }
+  if (!ready) {
+    text('intro', '未找到有效的批准记录，请先核对接入进度。');
+    setButton('', '');
+    return;
+  }
+  text('intro', demo ? '业务规则已确认。准备好后，开启本机演练防护。'
+    : '业务规则已批准。请在服务器完成接流验证，再导入启用收据。');
+  text('safety', demo ? '仅在本机生效' : '核验收据后才会显示已开启');
+  setButton('activate', demo ? '开启演练防护' : '核验启用收据');
+}
+
+function render(data, initial = false) {
+  if (!Number.isInteger(data?.step) || data.step < 1 || data.step > 6 ||
+      !['demo', 'server'].includes(data.mode) || !Number.isSafeInteger(data.revision) || !data.token)
+    throw Error('Invalid state');
+  const previous = state;
+  state = data;
+  clearTimeout(expiryTimer);
+  const { step, mode, challenge, kit, checks, dna } = state;
+  const demo = mode === 'demo';
+  visible('gate', false);
+  visible('wizard', true);
+  visible('reset', true);
+  visible('current-store', step !== 1);
+  visible('site-id-line', step > 1 && !demo);
+  text('site-id', demo ? '' : state.id);
+  text('store-name', state.name || (demo ? '纸鹤文具店' : ''));
+  text('store-address', demo ? '本机临时店铺' : state.origin);
+  text('status', '');
+  text('safety', demo ? '仅在本机演练' : '');
+  message();
+  modeLabel(demo);
+  showProgress();
+  file.value = '';
+  const upload = !demo && ((step === 3 && !!kit) ||
+    (step === 6 && !state.active && state.approved && !!state.approval));
+  visible('upload', upload);
+  if (upload) text('file-label', step === 3 ? '选择安装收据 receipt.json' : '选择启用收据 active.json');
+  switch (step) {
+    case 1:
+      if (initial || previous?.step !== 1) {
+        clearShop();
+        byId(mode).checked = true;
+      }
+      text('intro', '第一次使用？先用示例店铺走一遍接入流程。');
+      selectMode();
+      break;
+    case 2:
+      text('intro', demo ? '先确认你接入的是这家演练店铺。' : '用一条 DNS 记录证明你能管理这个域名。无需更改网站指向。');
+      visible('demo-proof', demo);
+      visible('dns', !demo);
+      text('challenge-host', challenge?.host || '');
+      text('challenge-value', challenge?.value || '');
+      if (demo) setButton('verify', '验证本机店铺');
+      break;
+    case 3:
+      text('intro', demo ? '把真实的防护代理放在演练店铺前，检查它收到的访问请求。'
+        : '为已验证的店铺准备专属安装包。生成安装包不会自动登录服务器。');
+      visible('demo-install', demo);
+      visible('kit-info', !demo);
+      visible('kit', !demo && !!kit);
+      text('kit-file', kit?.file || '');
+      text('digest', kit?.sha256 || '');
+      if (demo) setButton('install', '启动本机代理');
+      else if (!kit) setButton('build', '生成安装包');
+      else setButton('install', '核验安装收据');
+      break;
+    case 4:
+      text('intro', demo ? '确认本机代理和示例店铺已准备就绪。' : '核对安装收据里记录的环境检查结果。接入中心不会远程登录服务器。');
+      list('checks', checks);
+      text('check-hint', checks?.some(row => !row.passed) ? '请处理未通过的项目，再重新检查。'
+        : '检查通过后，可继续验证店铺的业务规则。');
+      setButton('check', checks?.some(row => !row.passed) ? '重新检测' : demo ? '检测环境' : '确认检查结果');
+      break;
+    case 5:
+      text('intro', '在隔离环境中用虚构数据验证订单、调价、库存、管理权限和收藏规则。');
+      visible('dna-intro', !dna);
+      visible('dna-result', !!dna);
+      list('rules', dna?.rules);
+      if (dna) {
+        const okay = dna.ok && dna.rules.length > 0 && dna.rules.every(row => row.passed);
+        text('dna-summary', '隔离验证 · ' + dna.rules.length + ' 条规则，' + dna.checks + ' 项检查');
+        text('approve-note', okay ? (demo ? '确认后进入最后一步，防护不会自动开启。'
+          : '店主批准后会生成有效期为 24 小时的批准文件。管理员执行启用命令后，服务会开机自启。接入真实流量前请另行验证店铺。')
+          : '仍有规则待处理，全部通过后才能批准。');
+        if (okay) setButton('approve', '确认并批准');
+        else setButton('observe', '重新验证规则');
+      } else setButton('observe', '建立 SiteDNA');
+      text('safety', '不读取真实订单');
+      break;
+    case 6:
+      showActivation(demo);
+      break;
+  }
+  showExpiry();
+  if (!initial) {
+    byId('step-title').focus({ preventScroll: true });
+    if (previous?.step !== step || !previous?.active) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+  }
+}
+
+function serverInput() {
+  const name = byId('name').value.trim();
+  const host = byId('origin').value.trim().toLowerCase().replace(/^https:\/\//, '').replace(/\/$/, '');
+  if (!name) {
+    byId('name').focus();
+    return message('请先填写店铺名称。');
+  }
+  if (host.length > 243 || !/\.[a-z]{2,63}$/.test(host) ||
+      !host.split('.').every(s => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(s)) ||
+      /(^|\.)(test|example|invalid|localhost|onion|local|internal|lan|home\.arpa|example\.(com|net|org))$/.test(host)) {
+    byId('origin').focus();
+    return message('请输入由你管理的 HTTPS 域名。不能使用 IP 地址、保留域名、端口或页面路径。');
+  }
+  return { mode: 'server', name, origin: 'https://' + host };
+}
+
+function setBusy(value, label = '') {
+  busy = value;
+  byId('panel').inert = value;
+  byId('reset').disabled = value;
+  if (value) {
+    message();
+    text('status', label + '…');
+    byId('wizard').setAttribute('aria-busy', 'true');
+  } else {
+    byId('wizard').removeAttribute('aria-busy');
+    text('status', '');
+  }
+}
+
+async function download(type) {
+  if (busy || !state || !['kit', 'approval', 'guide'].includes(type)) return;
+  const name = type === 'kit' ? state.kit?.file :
+    type === 'guide' ? 'revive-' + state.id + '.md' : 'approval.json';
+  if (!name) return;
+  setBusy(true, '正在准备下载');
+  try {
+    const response = await request(type);
+    if (response.status === 401 || response.status === 403) return gate(true);
+    if (response.status === 409) return message('接入进度已变化，请刷新，核对当前店铺后再下载。');
+    if (!response.ok || !/^application\/octet-stream(?:;|$)/i.test(response.headers.get('content-type')))
+      throw Error('Download unavailable');
+    const blob = await response.blob();
+    if (!blob.size) throw Error('Empty download');
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    try {
+      link.href = url;
+      link.download = name;
+      document.body.append(link);
+      link.click();
+    } finally {
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    setBusy(false);
+    text('status', '已发起下载，请在浏览器中确认文件已保存。');
+  } catch {
+    message('无法下载文件。请刷新核对进度，并确认启动器窗口仍在运行。');
+  } finally {
+    if (busy) setBusy(false);
+  }
+}
+
+async function perform(action) {
+  if (!state || busy || !Object.hasOwn(pendingLabels, action)) return;
+  let fields = {};
+  const demo = state.mode === 'demo';
+  if (action === 'add') {
+    fields = byId('demo').checked ? { mode: 'demo', name: '纸鹤文具店', origin: '' } : serverInput();
+    if (!fields) return;
+  }
+  const needsFile = !demo && ['install', 'activate'].includes(action);
+  const receipt = needsFile && file.files[0];
+  if (needsFile && (!receipt || !receipt.size || receipt.size > 32768 || !/\.json$/i.test(receipt.name)))
+    return message('请选择本次生成的 JSON 收据文件，大小不超过 32 KB。');
+  setBusy(true, pendingLabels[action]);
+  try {
+    if (receipt) fields.receipt = await receipt.text();
+    const response = await request('action', { action, revision: state.revision, ...fields }, state.token);
+    if (response.status === 401 || response.status === 403) return gate(true);
+    const result = await response.json();
+    setBusy(false);
+    if (result.state) render(result.state, action === 'reset' && response.ok);
+    if (!response.ok || !result.state) {
+      const error = typeof result.error === 'string' && result.error.length <= 240
+        ? result.error : '操作未完成，请刷新后确认当前进度。';
+      message(error);
+    } else if (action === 'probe') {
+      text('status', '本机测试已完成，计数已更新。');
+    } else if (action === 'reapprove') {
+      text('status', '已重新批准。请下载最新版 approval.json，再生成对应的启用收据。');
+    }
+  } catch {
+    message('未能确认操作结果。请保留启动器窗口，刷新查看进度，避免重复操作。');
+  } finally {
+    if (busy) setBusy(false);
+  }
+}
+
+async function copyValue(id) {
+  const value = byId(id).textContent;
+  if (!value || busy) return;
+  try {
+    await navigator.clipboard.writeText(value);
+    text('status', '已复制到剪贴板。');
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents(byId(id));
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    text('status', '请手动复制已选中的内容。');
+  }
+}
+
+byId('add-form').addEventListener('change', event => {
+  if (event.target.name === 'mode') selectMode();
+});
+byId('add-form').addEventListener('submit', event => {
+  event.preventDefault();
+  perform('add');
+});
+byId('panel').addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (button?.dataset.copy) copyValue(button.dataset.copy);
+  else if (button?.dataset.download) download(button.dataset.download);
+  else if (button?.dataset.action) perform(button.dataset.action);
+});
+byId('reset').addEventListener('click', () => {
+  text('reset-warning', state.mode === 'demo'
+    ? '将清除本机接入进度和本次演练记录。'
+    : '本机的进度、安装包副本和签名私钥将清除，之后无法为当前站点重新批准。请先确认管理员已保留原安装包。此操作不会停用服务，也不会撤回已下载的批准文件。');
+  resetDialog.showModal();
+});
+byId('cancel-reset').addEventListener('click', () => resetDialog.close());
+byId('confirm-reset').addEventListener('click', () => {
+  resetDialog.close();
+  perform('reset');
+});
+byId('retry').addEventListener('click', start);
+start();

@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="referrer" content="no-referrer">
+  <title>店铺接入中心 · Revive</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="wrap top">
+      <div class="brand">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12l3 3 5-6"/></svg>
+        Revive
+      </div>
+      <span class="product">店铺接入中心</span>
+      <button id="reset" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 3 8M3 4v7h7"/></svg>重新开始
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="gate" role="status">
+      <h1 id="gate-title">正在读取接入进度…</h1>
+      <p id="gate-hint">请保留启动器窗口。</p>
+      <button id="retry" class="primary" hidden>重新读取</button>
+    </section>
+
+    <div id="wizard" hidden>
+      <aside aria-label="接入进度">
+        <div class="progress-head"><h2>接入进度</h2><span id="counter"></span></div>
+        <ol id="steps">
+          <li><b>1</b><span>添加店铺</span></li>
+          <li><b>2</b><span>验证所有权</span></li>
+          <li><b>3</b><span>安装代理</span></li>
+          <li><b>4</b><span>检测环境</span></li>
+          <li><b>5</b><span>建立 SiteDNA</span></li>
+          <li><b>6</b><span>开启防护</span></li>
+        </ol>
+        <svg class="waves" viewBox="0 0 270 122" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="flow"><stop stop-color="#2493a9"/><stop offset="1" stop-color="#56e4bd"/></linearGradient>
+            <path id="wave" d="M-10 59C42 36 64 53 100 77S161 106 204 60 258 7 286 22"/>
+          </defs>
+          <g stroke="url(#flow)" stroke-width="1.2" stroke-dasharray="1 5">
+            <use href="#wave" opacity=".32"/><use href="#wave" y="5" opacity=".42"/>
+            <use href="#wave" y="10" opacity=".56"/><use href="#wave" y="15" opacity=".78"/>
+            <use href="#wave" y="20" opacity=".92"/><use href="#wave" y="25"/>
+            <use href="#wave" y="30" opacity=".9"/><use href="#wave" y="35" opacity=".75"/>
+            <use href="#wave" y="40" opacity=".55"/><use href="#wave" y="45" opacity=".4"/>
+            <use href="#wave" y="50" opacity=".3"/><use href="#wave" y="55" opacity=".2"/>
+          </g>
+          <path d="M-5 104C74 14 98 71 162 78S246 59 281 36" stroke="#7cdad6" stroke-width="1" opacity=".38"/>
+          <g fill="#95f4db" stroke="none"><circle cx="44" cy="64" r="3"/><circle cx="189" cy="79" r="3"/></g>
+        </svg>
+      </aside>
+
+      <article id="panel" aria-labelledby="step-title">
+        <div class="heading">
+          <h1 id="step-title" tabindex="-1"></h1>
+          <span id="mode-label"></span>
+        </div>
+        <p id="intro"></p>
+        <div id="current-store" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11v9h16v-9M3 9l2-5h14l2 5a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0ZM9 20v-5h6v5"/></svg>
+          <strong id="store-name"></strong><span id="store-address"></span>
+          <div id="site-id-line" hidden>站点编号 <code id="site-id"></code><button data-copy="site-id">复制编号</button></div>
+        </div>
+        <div id="renewal" hidden>
+          <p id="renew-hint" class="notice"></p>
+          <button data-action="renew" id="renew">重新验证域名</button>
+        </div>
+
+        <form id="add-form" data-step="1" autocomplete="off" novalidate hidden>
+          <fieldset>
+            <legend>选择接入方式</legend>
+            <div class="modes">
+              <label class="mode">
+                <input id="demo" type="radio" name="mode" value="demo" checked>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4M8.5 10l2.2 2.2 4.6-4.6"/></svg>
+                <strong>本机演练</strong><small>体验全流程，无需服务器</small>
+              </label>
+              <label class="mode">
+                <input id="server" type="radio" name="mode" value="server">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.1m-.1 11h.1M11 6.5h6m-6 11h6"/></svg>
+                <strong>自有 Linux 服务器</strong><small>在已适配的店铺上安装代理</small>
+              </label>
+            </div>
+          </fieldset>
+
+          <div id="demo-store">
+            <svg class="crane" viewBox="0 0 185 144" aria-hidden="true">
+              <defs>
+                <linearGradient id="wing" x2=".95" y2="1"><stop stop-color="#39ceb2"/><stop offset="1" stop-color="#008178"/></linearGradient>
+                <linearGradient id="tail" x2=".9" y2="1"><stop stop-color="#377699"/><stop offset="1" stop-color="#163c5d"/></linearGradient>
+              </defs>
+              <circle cx="91" cy="72" r="61" fill="#d5efe9"/>
+              <circle cx="144" cy="38" r="13" fill="#ffcc75"/>
+              <path d="M11 94Q24 78 39 108T74 112M130 17l5-2 4-5M13 54l5-3 6 2" fill="none" stroke="#81c8b8" stroke-dasharray="2 5" stroke-width="2"/>
+              <ellipse cx="91" cy="124" rx="47" ry="4" fill="#a9dcd1" opacity=".56"/>
+              <path d="M91 82 66 18l43 61-14 24z" fill="url(#tail)"/>
+              <path d="m91 82 44-32 17 4-14 6-35 33z" fill="#46b7a6"/>
+              <path d="m135 50 17 4 12 16-26-10z" fill="#17506a"/>
+              <path d="m106 80 32-20-35 33-17 17z" fill="#107574"/>
+              <path d="m84 87-64-18 47 30 19 11z" fill="#25688a"/>
+              <path d="m84 87-64-18 47 22z" fill="#60c5c0"/>
+              <path d="M86 110 48 37l58 43z" fill="url(#wing)"/>
+              <path d="M86 110 48 37l41 50z" fill="#75dfc7"/>
+              <path d="m86 110 3-23 17-7z" fill="#168e85"/>
+              <path d="m28 25 2 6 6 2-6 2-2 6-2-6-6-2 6-2zm120 64 2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#42bfa6"/>
+            </svg>
+            <div><h2>纸鹤文具店</h2><p>用虚构的账号和订单，看看代理如何保护顾客。整个演练在本机完成，不连接外网。</p></div>
+          </div>
+
+          <div id="server-fields" hidden>
+            <p class="notice">仅支持本版本配套的 Revive 动态店铺。请先确认你能管理独立的 HTTPS 域名，并由管理员准备 Ubuntu 24.04、Node 24、Nginx、独立服务账号和分开的业务库与防护库。</p>
+            <label for="name">店铺名称</label>
+            <input type="text" id="name" name="name" placeholder="输入方便辨认的名称" maxlength="48" spellcheck="false" required>
+            <label for="origin">店铺域名</label>
+            <input type="text" inputmode="url" id="origin" name="origin" placeholder="输入店铺的 HTTPS 域名" spellcheck="false" maxlength="260" required>
+            <p class="hint">可以省略 https://。请勿填写 IP 地址、具体页面或账号信息。</p>
+          </div>
+          <p class="availability">Docker、云代理和平台授权暂未开放。</p>
+        </form>
+
+        <section data-step="2" hidden>
+          <div id="demo-proof" class="notice">
+            <h2>验证演练店铺</h2>
+            <p>接入中心会在本机核对纸鹤文具店的身份。无需修改域名记录，验证结果只适用于本次演练。</p>
+          </div>
+          <div id="dns" hidden>
+            <h2>在域名管理页面添加 TXT 记录</h2>
+            <p>新建一条记录，类型选择 TXT。请保留现有记录。</p>
+            <div class="copy-block"><strong>主机记录</strong><div><code id="challenge-host"></code><button data-copy="challenge-host">复制主机</button></div></div>
+            <p class="hint">如果服务商自动补全域名，只填它前面的部分。最终名称应与上面完全一致。</p>
+            <div class="copy-block"><strong>记录值</strong><div><code id="challenge-value"></code><button data-copy="challenge-value">复制记录值</button></div></div>
+            <div class="expiry"><span id="expires"></span></div>
+            <p>保存后等记录生效，再点击验证。只有这一步会查询外部 DNS。</p>
+          </div>
+        </section>
+
+        <section data-step="3" hidden>
+          <div id="demo-install" class="notice">
+            <h2>启动临时代理</h2>
+            <p>代理只接收这台电脑上的演练请求，不会接管线上店铺，也不会安装系统服务。</p>
+          </div>
+          <div id="kit-info" hidden>
+            <p class="notice">请由管理员操作。安装前先备份配置，安排维护时间和回退方案。安装包和收据仅限本店使用，请勿公开分享。</p>
+            <dl class="requirements">
+              <dt>服务器</dt><dd>Ubuntu 24.04、Node 24、Nginx 和已适配的同版本店铺。</dd>
+              <dt>安装准备</dt><dd>准备两个独立 Linux 服务账号、分离的业务库与防护库，以及店铺已有的密钥。</dd>
+            </dl>
+            <button class="download" id="guide-link" data-download="guide">下载本店管理员清单</button>
+            <p class="hint">清单包含本站账号名、目录、检查和回退步骤。生成安装包后重新下载可获得校验值。</p>
+            <p class="hint">域名验证有效期为 7 天。过期后可重新验证并保留进度。</p>
+            <div id="kit" hidden>
+              <h2>1　传到服务器，在 root 私有目录核对摘要</h2>
+              <button class="download" id="kit-link" data-download="kit">下载安装包</button>
+              <span class="hint" id="kit-file"></span>
+              <div class="copy-block"><strong>安装包校验值 · SHA-256</strong><div><code id="digest"></code><button data-copy="digest">复制摘要</button></div></div>
+              <h2>2　确认摘要一致后解压，进入安装目录</h2>
+              <p>按包内 linux/README.md 和上方站点编号准备环境。请先暂停这家店的相关路由，排空写入，停止旧写入服务，确认两个库已正常关闭。</p>
+              <p class="hint">在仅允许 root 访问的安装目录中运行检查。只有检查通过后才能继续安装。</p>
+              <div class="copy-block"><div><code id="inspect-command">sudo /opt/revive/node connect.mjs inspect</code><button data-copy="inspect-command">复制检查命令</button></div></div>
+              <div class="copy-block"><div><code id="install-command">sudo /opt/revive/node connect.mjs install</code><button data-copy="install-command">复制命令</button></div></div>
+              <h2>3　取回服务器生成的收据</h2>
+              <p>安装收据有效期为 24 小时。请以命令输出的最新文件名为准。</p>
+            </div>
+          </div>
+        </section>
+
+        <section data-step="4" hidden>
+          <div id="checks"></div>
+          <p id="check-hint" class="notice"></p>
+        </section>
+
+        <section data-step="5" hidden>
+          <div class="notice" id="dna-intro"><h2>SiteDNA 是店铺的业务规则清单</h2><p>用它记录哪些业务行为需要保持不变。请核对每条规则的适用范围和检查结果，再决定是否批准。</p></div>
+          <div id="dna-result" hidden>
+            <h2 id="dna-summary"></h2>
+            <div id="rules"></div>
+            <p id="approve-note" class="hint"></p>
+          </div>
+        </section>
+
+        <section data-step="6" hidden>
+          <div id="demo-activation" class="notice">
+            <h2>亲自验证一次拦截</h2>
+            <p>开启后会向本机代理发送一次不支持的时段查询，预期返回 HTTP 400。不会创建订单，也不会影响真实顾客。</p>
+          </div>
+          <div id="server-activation" hidden>
+            <p class="notice">下列操作会影响真实店铺。请由管理员在维护窗口内执行，先准备好恢复原受保护入口的步骤。关闭向导不会停用服务。</p>
+            <h2>1　下载这家店的批准文件</h2>
+            <p>将 approval.json 放在这家店的 root 私有安装目录，与 connect.mjs 放在一起。</p>
+            <p id="approval-expiry" class="expiry"></p>
+            <div class="approval-actions">
+              <button class="download" id="approval-link" data-download="approval">下载 approval.json</button>
+              <button id="reapprove" data-action="reapprove">重新批准并生成文件</button>
+            </div>
+            <p class="hint">重新批准后，请使用新的批准文件重新验证，旧启用收据将不再匹配。</p>
+            <div id="activation-instructions">
+              <h2>2　启动系统服务，手动切换店铺流量</h2>
+              <p>确认旧写入服务已停止。管理员执行以下命令后，系统会注册、启动服务并设为开机自启。已有服务正在运行时，请先核对状态，勿重复启用。</p>
+              <div class="copy-block"><div><code id="activate-command">sudo /opt/revive/node connect.mjs activate</code><button data-copy="activate-command">复制启用命令</button></div></div>
+              <p>管理员还需按 linux/README.md 手动调整 Nginx，仅切换已授权的店铺路由。检查配置并平滑重载，确认顾客访问正常后再验证。</p>
+              <h2>3　验证入口并取回启用收据</h2>
+              <div class="copy-block"><div><code id="verify-command">sudo /opt/revive/node connect.mjs verify</code><button data-copy="verify-command">复制验证命令</button></div></div>
+              <p>请在批准文件和收据都有效时导入命令输出的最新收据。两者有效期均为 24 小时。</p>
+            </div>
+          </div>
+          <div id="success" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12l3 3 5-6"/></svg>
+            <h2 id="outcome"></h2><p id="outcome-detail"></p>
+            <div id="events" hidden>本机代理累计拦截 <strong id="blocked"></strong> 次</div>
+          </div>
+          <p id="console-hint" class="notice" hidden>请在本店域名下打开 /revive，以店主身份登录。随后访问 /revive/security/ 查看最近的拦截记录。</p>
+          <div id="activation-checks"></div>
+        </section>
+
+        <div id="upload" hidden>
+          <label for="receipt" id="file-label"></label>
+          <input type="file" id="receipt" accept=".json,application/json">
+          <p class="hint">只选择这次操作生成的收据，请勿上传私钥、数据库或其他文件。</p>
+        </div>
+        <p id="error" role="alert" hidden></p>
+        <p id="status" role="status"></p>
+        <div class="action-row">
+          <span id="safety"></span>
+          <button id="next" class="primary" type="button"></button>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <dialog id="reset-dialog" aria-labelledby="reset-title">
+    <h2 id="reset-title">重新开始接入？</h2>
+    <p id="reset-warning"></p>
+    <div class="dialog-actions">
+      <button id="cancel-reset">取消</button>
+      <button id="confirm-reset">确认重新开始</button>
+    </div>
+  </dialog>
+</body>
+</html>

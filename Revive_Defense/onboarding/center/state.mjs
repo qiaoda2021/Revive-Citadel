@@ -1,0 +1,160 @@
+import {randomBytes} from 'node:crypto';
+import {Resolver} from 'node:dns/promises';
+import {site as sample} from '../stationery.mjs';
+import {observe} from './dna/index.mjs';
+import {confirmFixture,demoStore} from './demo.mjs';
+import {canonical,random,newBinding,readReceipt,approve,digest,release} from './proof.mjs';
+import {buildKit,guide} from './kit.mjs';
+
+export class InputError extends Error {}
+const requireInput=(ok,reason='当前步骤不支持此操作，请刷新确认进度。')=>{
+  if(!ok)throw new InputError(reason);
+};
+const initial=()=>({step:1,revision:0,mode:'demo',name:'',origin:'',id:'',
+  verified:false,active:false,approved:false});
+const day=86400000;
+function challenge(origin,now){
+  return {host:'_revive.'+new URL(origin).hostname,value:'revive-site-verification='+random(),expires:now+day};
+}
+async function resolveTXT(host){
+  // Absolute TXT lookup only, never turn a submitted domain into a URL fetch.
+  const resolver=new Resolver({timeout:3000,tries:2});
+  return resolver.resolveTxt(host+'.');
+}
+
+export function center({lookup=resolveTXT,now=Date.now,storage,build=buildKit,learn=observe}={}){
+  const saved=storage?.load();
+  let current=saved?.current??initial(), privateData=saved?.privateData??{};
+  let lab,busy=false;
+  if(saved&&(current.mode!=='server'||privateData.release!==release))throw Error('本机档案版本不匹配。');
+  function read(){
+    return structuredClone(current);
+  }
+  function file(type){
+    if(current.mode!=='server'||!current.verified||now()>=current.verifiedUntil)return;
+    if(type==='guide')return {name:'revive-'+current.id+'.md',bytes:guide(current,current.kit)};
+    if(type==='kit'&&current.kit&&privateData.kit){
+      const bytes=Buffer.from(privateData.kit,'base64');
+      if(digest(bytes)===current.kit.sha256)return {name:current.kit.file,bytes};
+    }
+    if(type==='approval'&&privateData.approval&&current.approved&&now()<current.approval.expires)
+      return {name:'approval.json',bytes:Buffer.from(JSON.stringify(privateData.approval))};
+  }
+  async function apply(input){
+    requireInput(!busy,'上一步仍在执行，请稍后重试。');
+    requireInput(input&&typeof input==='object'&&!Array.isArray(input)&&input.revision===current.revision,
+      '接入进度已变化，请核对当前步骤。');
+    const {action}=input;
+    requireInput(typeof action==='string');
+    const server=current.mode==='server';
+    const fields=action==='add'?['mode','name','origin']:
+      server&&['install','activate'].includes(action)?['receipt']:[];
+    requireInput(Object.keys(input).every(k=>['action','revision',...fields].includes(k)));
+    busy=true;
+    let next=structuredClone(current), secrets={...privateData};
+    const {step,id,origin}=current;
+    const site={id,origin};
+    const proofFresh=()=>requireInput(now()<current.verifiedUntil,'域名验证已超过七天。请重新验证域名，保留当前站点和安装包。');
+    const importReceipt=kind=>{
+      try{return readReceipt(secrets.binding,input.receipt,kind,secrets.approval,now())}
+      catch{throw new InputError('收据不匹配或超过 24 小时，请从对应服务器重新导出本次收据。')}
+    };
+    try{
+      if(action==='reset'){
+        next=initial();
+        secrets={};
+      }else if(step===1&&action==='add'){
+        requireInput(['server','demo'].includes(input.mode));
+        if(input.mode==='demo'){
+          Object.assign(next,{name:'纸鹤文具店',...sample});
+        }else{
+          requireInput(typeof input.name==='string'&&/^[\p{L}\p{N} _.·&()（）-]{1,48}$/u.test(input.name.trim()),
+            '店铺名称请使用 1 至 48 个文字、数字或常用标点。');
+          try{next.origin=canonical(input.origin)}
+          catch{throw new InputError('请填写你管理的 HTTPS 域名，不要填写 IP、端口、路径或保留域名。')}
+          Object.assign(next,{mode:'server',name:input.name.trim(),id:'rv-'+randomBytes(6).toString('hex'),
+            challenge:challenge(next.origin,now())});
+          secrets={release};
+        }
+        next.step=2;
+      }else if(server&&action==='renew'&&!next.active){
+        if(step!==2){
+          requireInput(now()>=current.verifiedUntil);
+          secrets.resume=step;
+          next.step=2;
+          next.verified=false;
+          delete next.verifiedUntil;
+        }
+        next.challenge=challenge(origin,now());
+      }else if(step===2&&action==='verify'){
+        if(server){
+          const proof=current.challenge;
+          requireInput(now()<proof.expires,'验证记录已过期，请重新生成。');
+          let found=false;
+          try{
+            const records=await lookup(proof.host);
+            found=records.some(row=>Array.isArray(row)&&row.join('')===proof.value);
+          }catch{}
+          requireInput(found&&now()<proof.expires,'还未查到匹配的 TXT 记录。请核对主机名和完整记录值，等待 DNS 生效后重试。');
+          next.verifiedUntil=now()+7*day;
+          delete next.challenge;
+        }else requireInput(confirmFixture(),'演练店铺的身份或接口不匹配。');
+        next.verified=true;
+        next.step=secrets.resume??3;
+        delete secrets.resume;
+      }else if(step===3&&action==='build'&&server&&!next.kit){
+        proofFresh();
+        Object.assign(secrets,newBinding(site,now()));
+        const bytes=build(secrets.binding);
+        secrets.kit=bytes.toString('base64');
+        next.kit={file:'revive-'+id+'.tgz',sha256:digest(bytes)};
+      }else if(step===3&&action==='install'){
+        if(server){
+          requireInput(next.kit);
+          proofFresh();
+          next.checks=importReceipt('install');
+        }else{
+          lab??=await demoStore();
+          next.checks=await lab.check();
+        }
+        next.step=4;
+      }else if(step===4&&action==='check'){
+        if(server)proofFresh();
+        else next.checks=await lab.check();
+        if(next.checks?.length&&next.checks.every(c=>c.passed))next.step=5;
+      }else if(step===5&&action==='observe'){
+        next.dna=await learn(site);
+      }else if((step===5&&action==='approve')||
+               (step===6&&server&&!current.active&&action==='reapprove')){
+        requireInput(next.dna?.ok===true&&Array.isArray(next.dna.rules)&&next.dna.rules.length>0&&next.dna.rules.every(r=>r.passed===true),
+          '请先完成并通过全部隔离验证。');
+        if(server){
+          proofFresh();
+          secrets.approval=approve(secrets.binding,secrets.privateKey,next.dna,now());
+          next.approval={expires:secrets.approval.body.expires};
+        }
+        next.approved=true;
+        next.step=6;
+      }else if(step===6&&next.approved&&action==='activate'&&!next.active){
+        if(server){
+          proofFresh();
+          next.activationChecks=importReceipt('active');
+          next.checkedAt=now();
+        }else next.events=await lab.probe();
+        next.active=true;
+      }else if(step===6&&!server&&next.active&&action==='probe'){
+        requireInput(next.events.blocked<4,'本轮拦截演示已完成，重新开始可再次体验。');
+        next.events=await lab.probe();
+      }else throw new InputError('请按当前接入步骤操作。');
+      next.revision=current.revision+1;
+      if(server||next.mode==='server'){
+        storage?.save(next.mode==='server'?{current:next,privateData:secrets}:null);
+      }
+      if(action==='reset'&&lab){await lab.close();lab=undefined}
+      current=next;
+      privateData=secrets;
+      return read();
+    }finally{busy=false}
+  }
+  return {read,file,apply,async close(){await lab?.close();storage?.close()}};
+}
