@@ -18,6 +18,7 @@ function toast(text){
   clearTimeout(timeout);timeout=setTimeout(()=>el.hidden=true,4000);
 }
 const iconPaths={
+  back:'M20 12H4m6-6-6 6 6 6',
   home:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   risks:'M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM12 7v5m0 4h.01',
   traffic:'M2 12h4l3-9 5 18 4-12 2 3h2',
@@ -35,6 +36,11 @@ const iconPaths={
   done:'M4 12l5 5L20 6',exit:'M10 4H4v16h6M9 12h12m-5-5 5 5-5 5'
 };
 const icon=name=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+iconPaths[name]+'"/></svg>';
+function backToSite(){
+  // The standalone offline store redirects / back to /revive.
+  if(session?.online===false||(!session&&location.protocol!=='https:'))return '';
+  return '<a class="site-link" href="/?lang=zh">'+icon('back')+'返回官网</a>';
+}
 const brand='<div class="brand"><span>'+icon('risks')+'</span>Revive</div>';
 const button=(a,t,v='',cls='')=>'<button type="button" class="'+cls+'" data-a="'+a+'" data-v="'+esc(v)+'">'+t+'</button>';
 const link=(p,t,cls='')=>'<a class="'+cls+'" href="#'+p+'">'+t+'</a>';
@@ -57,7 +63,7 @@ function login(register=false){
   const first=session.setup&&(!session.online||target()==='setup');
   const mode=first?'setup':register?'register':'login';
   const title=first?'设置店主账号':register?'注册顾客账号':'登录 Revive';
-  return '<div class="welcome"><div class="intro">'+brand+helix()+'<div><small>REVIVE  /  '+(session.online?'ONLINE':'LOCAL')+'</small><h1>守好每一笔订单</h1><p>管理商品、处理退货，在副本中验证每一条新规则。</p></div></div>'+
+  return '<div class="welcome"><div class="intro"><div class="intro-top">'+brand+backToSite()+'</div>'+helix()+'<div><small>REVIVE  /  '+(session.online?'ONLINE':'LOCAL')+'</small><h1>守好每一笔订单</h1><p>管理商品、处理退货，在副本中验证每一条新规则。</p></div></div>'+
     '<main><form id="'+mode+'" class="auth"><small>'+(session.online?'Revive 商城':'本机商城 · SQLite')+'</small><h1>'+title+'</h1>'+
     (first?'<p>'+(session.online?'请使用服务器生成的一次性初始化码。':'首次使用，请从 Revive 启动窗口复制一次性初始化码。')+'只有店主能管理商城和批准规则。</p><label>初始化码<input required name="key" autocomplete="off" type="password"></label>':'')+
     '<label>用户名<input name="name" required minlength="2" maxlength="32" autocomplete="username"></label>'+
@@ -340,7 +346,7 @@ async function render(quiet=false,nextHours=hours){
   if(quiet&&p==='traffic'&&$('#business')){$('#business').innerHTML=businessTraffic();return}
   const content=pages[p]();
   if(quiet&&$('main')&&$('.shell')){$('main').innerHTML=content;return}
-  app.innerHTML='<div class="shell"><aside>'+nav()+'</aside><div class="body"><div class="bar"><div>'+button('nav',icon('menu')+'<span class="sr">菜单</span>','','menu plain')+'<b>Revive 商城</b>'+tag(s.online?'在线服务':'本机服务','active')+'</div><div><small>'+ (admin?'店主':'顾客')+' · '+esc(s.user.name)+'</small>'+button('refresh','刷新','','text')+button('logout',icon('exit')+'退出','','plain')+'</div></div><main>'+content+'</main></div></div>';
+  app.innerHTML='<div class="shell"><aside>'+nav()+'</aside><div class="body"><div class="bar"><div>'+button('nav',icon('menu')+'<span class="sr">菜单</span>','','menu plain')+backToSite()+'<b>Revive 商城</b>'+tag(s.online?'在线服务':'本机服务','active')+'</div><div><small>'+ (admin?'店主':'顾客')+' · '+esc(s.user.name)+'</small>'+button('refresh','刷新','','text')+button('logout',icon('exit')+'退出','','plain')+'</div></div><main>'+content+'</main></div></div>';
   document.title=names[p]+' · Revive';
   if(p==='traffic')refreshFeed();
   if(p==='settings'){
@@ -361,7 +367,7 @@ function error(e){
   const msg=e.status?e.message:'无法完成请求，请检查网络连接并刷新页面。';
   const area=dialog.open?$('#drawer .error'):$('#app .error');
   if(area){area.textContent=msg;area.scrollIntoView({block:'nearest'})}
-  else if(!$('.shell'))app.innerHTML='<main><h2>连接失败</h2><p>'+esc(msg)+'</p>'+button('refresh','重新连接')+'</main>';
+  else if(!$('.shell'))app.innerHTML='<main>'+backToSite()+'<h2>连接失败</h2><p>'+esc(msg)+'</p>'+button('refresh','重新连接')+'</main>';
   else toast(msg);
   if(!e.status)console.error(e);
 }
