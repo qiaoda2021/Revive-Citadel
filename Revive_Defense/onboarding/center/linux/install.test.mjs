@@ -79,6 +79,10 @@ function lab(t) {
       writeFileSync(path(name), bytes, { flag: 'wx' });
       meta.set(name, { mode });
     },
+    replace(name, bytes) {
+      assert.equal(name, root + '/credentials/approval-state');
+      writeFileSync(path(name), bytes);
+    },
     link(target, name) {
       host.write(name, target, 0o777);
       links.set(name, target);
@@ -224,6 +228,28 @@ test('只有明确持久化才启动，验证探测两项活动单元，回退�
   for (const name of [agent, store]) assert.equal(host.stat(parent + name), undefined);
   for (const name of [db, history, privateKey, root + '/credentials/link', root + '/nginx.conf']) assert.ok(host.stat(name));
   passed(await install(kit));
+});
+
+test('撤回后旧批准和手工启动均失效，重复撤回不推进轮次', async t => {
+  const { install, activate, inspect, rollback, active, host } = lab(t);
+  const managed = { ...approve, generation: 0 };
+  passed(await install(kit));
+  passed(await activate(managed));
+  passed(await activate(managed));
+  denied(await rollback(kit));
+  const stop = () => rollback({ ...kit, managed: true });
+  assert.equal((await stop()).revokedGeneration, 0);
+  assert.equal((await stop()).revokedGeneration, 0);
+  assert.equal((await activate(managed)).revoked, true);
+  assert.equal((await activate(approve)).revoked, true);
+  assert.equal((await inspect({ ...managed, active: true })).revoked, true);
+  assert.equal(active.size, 0);
+  const next = { ...approve, generation: 1 };
+  passed(await activate(next));
+  assert.ok(host.stat(root + '/credentials/approval-state'));
+  assert.equal((await stop()).revokedGeneration, 1);
+  assert.equal((await activate(next)).revoked, true);
+  assert.equal(active.size, 0);
 });
 
 test('版本、目录、账号、数据库或权限不符合要求时不准备服务', async t => {

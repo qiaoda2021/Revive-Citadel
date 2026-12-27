@@ -44,7 +44,11 @@ function validateChecks(list){
     return {title:item.title,detail:item.detail,passed:true};
   });
 }
-export function receipt(b,kind,checks,approval=null,at=Date.now()){
+function validGeneration(value){
+  required(Number.isSafeInteger(value)&&value>=0&&value<Number.MAX_SAFE_INTEGER);
+  return value;
+}
+export function receipt(b,kind,checks,approval=null,at=Date.now(),generation=approval?.body?.generation??0){
   required(['install','ready','active','withdrawn'].includes(kind));
   required(Number.isSafeInteger(at)&&at>=b.created-300000);
   if(kind==='active'){
@@ -52,7 +56,8 @@ export function receipt(b,kind,checks,approval=null,at=Date.now()){
     required(at>=approval.body.at);
   }
   const body={...context(b),kind,at,checks:validateChecks(checks),
-    approval:kind==='active'?digest(bytes(approval)):null};
+    approval:kind==='active'?digest(bytes(approval)):null,
+    ...(kind==='withdrawn'?{generation:validGeneration(generation)}:{})};
   return {body,mac:createHmac('sha256',b.receiptKey).update(bytes(body)).digest('hex')};
 }
 export function readReceipt(b,text,kind,approval=null,now=Date.now()){
@@ -61,16 +66,19 @@ export function readReceipt(b,text,kind,approval=null,now=Date.now()){
   required(Number.isSafeInteger(body?.at)&&body.at>=b.created-300000&&
     body.at<=now+300000&&now-body.at<day&&/^[0-9a-f]{64}$/.test(mac));
   if(kind==='active')verifyApproval(b,approval,now);
+  if(kind==='withdrawn')required(approval?.body?.scope===managedScope&&
+    body.generation===validGeneration(approval.body.generation));
   const expected=receipt(b,kind,body.checks,approval,body.at);
   required(bytes(expected.body).equals(bytes(body))&&timingSafeEqual(Buffer.from(mac),Buffer.from(expected.mac)));
   return expected.body.checks;
 }
 export const managedScope='install-and-switch-ingress';
 const manualScope='start-private-services';
-export function approve(b,privateKey,dna,now=Date.now(),scope=manualScope){
+export function approve(b,privateKey,dna,now=Date.now(),scope=manualScope,generation=0){
   required([manualScope,managedScope].includes(scope));
   required(dna?.ok===true&&Array.isArray(dna.rules)&&dna.rules.length>0&&dna.rules.every(rule=>rule.passed===true));
-  const body={...context(b),scope,dna:digest(bytes(dna)),at:now,expires:now+day};
+  const body={...context(b),scope,...(scope===managedScope?{generation:validGeneration(generation)}:{}),
+    dna:digest(bytes(dna)),at:now,expires:now+day};
   return {body,signature:sign(null,bytes(body),privateKey).toString('base64url')};
 }
 export function verifyApproval(b,approval,now=Date.now(),requiredScope){
@@ -79,7 +87,8 @@ export function verifyApproval(b,approval,now=Date.now(),requiredScope){
     Buffer.from(signature,'base64url').toString('base64url')===signature);
   const scope=body.scope;
   required([manualScope,managedScope].includes(scope)&&(!requiredScope||scope===requiredScope));
-  const expected={...context(b),scope,dna:body.dna,at:body.at,expires:body.at+day};
+  const expected={...context(b),scope,...(scope===managedScope?{generation:validGeneration(body.generation)}:{}),
+    dna:body.dna,at:body.at,expires:body.at+day};
   required(Number.isSafeInteger(body.at)&&body.at>=b.created&&body.at<=now+300000&&now<body.expires&&
     /^[0-9a-f]{64}$/.test(body.dna)&&bytes(expected).equals(bytes(body))&&
     verify(null,bytes(body),b.publicKey,Buffer.from(signature,'base64url')));

@@ -2,6 +2,7 @@
 // Browser coverage stays in onboarding/center/ui.test.cjs (Edge + Playwright).
 import './onboarding/onboarding.test.mjs';
 import './onboarding/center/center.test.mjs';
+import './onboarding/center/guided.test.mjs';
 import './onboarding/center/ingress.test.mjs';
 import './onboarding/center/proof.test.mjs';
 import './onboarding/center/dna/dna.test.mjs';

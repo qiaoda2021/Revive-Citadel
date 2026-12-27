@@ -239,6 +239,7 @@ function prepare(host, ctx, files) {
   const link = key(), front = key();
   check(front !== link);
   const credentials = root + '/credentials/';
+  host.write(credentials + 'approval-state', JSON.stringify({ generation: 0, open: false }), 0o600);
   host.write(credentials + 'site', JSON.stringify(ctx.site), 0o600);
   host.write(credentials + 'link', link, 0o600);
   host.write(credentials + 'front', front, 0o600);
@@ -257,6 +258,9 @@ function installed(host, ctx, files) {
   directory(host, root + '/credentials');
   check((host.stat(root + '/credentials').mode & 0o7777) === 0o700);
   const secret = name => trusted(host, root + '/credentials/' + name, 0o600).toString();
+  const { generation, open } = JSON.parse(secret('approval-state'));
+  check(Number.isSafeInteger(generation) && generation >= 0 && typeof open === 'boolean');
+  ctx.approval = { generation, open };
   const link = secret('link'), front = secret('front');
   check([link, front].every(key => /^[\w-]{43}$/.test(key)) && link !== front &&
     secret('site') === JSON.stringify(ctx.site) && secret('proxy.conf') === proxyHeader(front));
@@ -406,13 +410,30 @@ export function workflow(host) {
         if (registered.includes(item)) owned(host, item);
         else absent(host, item);
       }
+      // This state lives with the installed service, not the unpacked CLI.
+      // Close the current generation before shutdown, including interrupted retries.
+      const saveGeneration = (generation, open) => {
+        check(Number.isSafeInteger(generation) && generation >= 0);
+        host.replace(ctx.root + '/credentials/approval-state', JSON.stringify({ generation, open }));
+        ctx.approval = { generation, open };
+      };
+      if (exists && (action === 'activate' || options.active || options.generation !== undefined)) {
+        const { generation, open } = ctx.approval;
+        if (options.generation !== undefined ? options.generation !== generation : open || generation !== 0)
+          return { ok: false, revoked: true, checks };
+      }
       if (action === 'rollback') {
         check(exists);
+        const { generation, open } = ctx.approval;
+        if (options.managed) {
+          check(open || generation > 0);
+          if (open) saveGeneration(generation + 1, false);
+        } else check(!open && generation === 0);
         withdraw(host, ctx, registered);
         for (const item of items) absent(host, item);
         check(!host.stat(ctx.control));
         pass('本站单元已解除，保留站点配置、凭据和两个数据库。');
-        return { ok: true, checks };
+        return { ok: true, checks, revokedGeneration: options.managed ? ctx.approval.generation - 1 : undefined };
       }
       check(action !== 'activate' || (exists && options.persist === true));
       const active = registered.length === 2;
@@ -443,6 +464,8 @@ export function workflow(host) {
       }
       if (active || action === 'activate') {
         title = '独立服务与私有连接';
+        if (action === 'activate' && options.generation !== undefined && !ctx.approval.open)
+          saveGeneration(ctx.approval.generation, true);
         if (!active) await enable(host, ctx, front);
         else await host.probe(ctx, front);
         running(host, ctx);

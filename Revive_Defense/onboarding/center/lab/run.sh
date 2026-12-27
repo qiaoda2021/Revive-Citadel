@@ -207,12 +207,21 @@ systemctl start nginx.service
 [[ $(ss -H -ltn 'sport = :443' | awk '{print $4}') == 127.0.0.1:443 ]]
 
 client() {
-  "$node" "$lab/client.mjs" "$1" 2>&3
+  printf 'Revive lab · client %s\n' "$1" >&3
+  "$node" "$lab/client.mjs" "$1" 3>&-
 }
 connect() (
-  cd "$kit"
+  cd "$kit" || exit 2
   printf 'Revive lab · CLI %s\n' "$1" >&3
-  NODE_EXTRA_CA_CERTS="$private/tls.crt" "$node" connect.mjs "$@" 2>&3
+  NODE_EXTRA_CA_CERTS="$private/tls.crt" "$node" connect.mjs "$@" 3>&-
+)
+report() (
+  # Exercise piped stdout, keeping the full frame in a new root-only file.
+  # pipefail propagates a CLI failure even if the reader reached EOF cleanly.
+  set -C
+  local kind=$1
+  shift
+  connect "$@" --report | cat >"$private/$kind.frame"
 )
 running() {
   local unit
@@ -238,7 +247,7 @@ client seed
 client paused
 
 stage 'read-only checks'
-connect doctor
+report ready doctor
 connect inspect
 absent "$site"
 unregistered "$agent"
@@ -247,9 +256,9 @@ cmp -s "$route" "$private/maintenance.conf"
 
 stage 'approved deployment and receipt'
 deploying=1
-connect deploy "--confirm-$id"
+report active deploy "--confirm-$id"
 running
-"$node" "$lab/check.mjs" "$kit"
+"$node" "$lab/check.mjs" "$kit" 3>&-
 store_pid=$(unit_value "$store" MainPID)
 agent_pid=$(unit_value "$agent" MainPID)
 sha256sum "$site"/credentials/{site,front,link,proxy.conf} "/etc/revive-shops/$id/revive-ai" >"$private/retained.sha256"
@@ -257,6 +266,7 @@ sha256sum "$site"/credentials/{site,front,link,proxy.conf} "/etc/revive-shops/$i
 stage 'repeat deployment without service or credential replacement'
 connect deploy "--confirm-$id"
 running
+[[ -s $kit/active-1.json ]]
 [[ $(unit_value "$store" MainPID) == "$store_pid" && $(unit_value "$agent" MainPID) == "$agent_pid" ]]
 sha256sum --check --status "$private/retained.sha256"
 
@@ -288,21 +298,45 @@ running
 connect inspect
 client recover
 
+withdrawn() {
+  unregistered "$agent"
+  unregistered "$store"
+  absent "/run/revive-$id-origin"
+  absent "/run/revive-$id-entry"
+  absent "/run/$id-control"
+  absent "$kit/active-2.json"
+  [[ -s $kit/withdrawn.json ]]
+  "$node" "$lab/check.mjs" "$kit" 3>&-
+  nginx -t
+  cmp -s "$route" "$private/maintenance.conf"
+  [[ $(stat -c '%u:%g:%a' "$route") == 0:0:600 ]]
+  sha256sum --check --status "$private/retained.sha256"
+  client paused
+  client final
+}
+reject_replay() {
+  local output="$private/replay-$1.out" error="$private/replay-$1.err"
+  if connect "$@" >"$output" 2>"$error"; then
+    exit 1
+  else
+    [[ $? == 3 ]]
+  fi
+  [[ ! -s $output ]]
+  grep -Fq '批准轮次已失效' "$error"
+  withdrawn
+}
+
 stage 'withdrawal, maintenance route and retained data'
-connect withdraw "--confirm-$id"
-stage 'verify withdrawn units and runtime paths'
-unregistered "$agent"
-unregistered "$store"
-absent "/run/revive-$id-origin"
-absent "/run/revive-$id-entry"
-absent "/run/$id-control"
+report withdrawn withdraw "--confirm-$id"
+stage 'verify withdrawn units, private receipts and offline data'
+withdrawn
+
+# Retain the cleanup guard until both refusal checks have verified that no
+# service was started. Use the original still-signed, unexpired approval.
+stage 'withdrawn approval cannot deploy'
+cmp -s "$1/approval.json" "$kit/approval.json"
+reject_replay deploy "--confirm-$id" --report
+stage 'withdrawn approval cannot activate'
+cmp -s "$1/approval.json" "$kit/approval.json"
+reject_replay activate
 deploying=0
-[[ -s $kit/withdrawn.json ]]
-"$node" "$lab/check.mjs" "$kit"
-nginx -t
-cmp -s "$route" "$private/maintenance.conf"
-[[ $(stat -c '%u:%g:%a' "$route") == 0:0:600 ]]
-sha256sum --check --status "$private/retained.sha256"
-client paused
-stage 'offline data comparison'
-client final

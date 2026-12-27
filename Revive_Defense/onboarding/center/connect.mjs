@@ -57,7 +57,9 @@ export function verifyIngress(site,send=request){
     req.end();
   });
 }
+class RevokedApproval extends Error {}
 function pass(result){
+  if(result?.revoked)throw new RevokedApproval();
   if(result?.ok!==true||!result.checks?.length||!result.checks.every(c=>c.passed===true)){
     for(const c of result?.checks||[])if(!c.passed)console.error(c.title+'　'+c.detail);
     throw Error('Check failed');
@@ -82,14 +84,17 @@ export async function operate(action,b,ops,{approval,record=write,probe=verifyIn
     requireConfirmation(site,confirmation);
     // No stop until the maintenance route has actually been observed over HTTPS.
     await ops.pauseIngress(site);
-    const checks=pass(await ops.rollback(args));
+    const result=await ops.rollback({...args,managed:true});
+    const checks=pass(result);
     console.error('已验证维护入口，已解除本站双服务。请按原交接记录恢复旧服务。');
-    record('withdrawn',receipt(b,'withdrawn',checks));
+    if(!Number.isSafeInteger(result.revokedGeneration))throw Error('Missing withdrawal generation');
+    record('withdrawn',receipt(b,'withdrawn',checks,null,Date.now(),result.revokedGeneration));
     return;
   }
   if(action==='deploy'){
     requireConfirmation(site,confirmation);
     verifyApproval(b,approval,Date.now(),managedScope);
+    args.generation=approval.body.generation;
     ops.checkIngress(site);
     pass(await ops.install(args));
     verifyApproval(b,approval,Date.now(),managedScope);
@@ -123,6 +128,7 @@ export async function operate(action,b,ops,{approval,record=write,probe=verifyIn
     return;
   }
   verifyApproval(b,approval);
+  if(approval.body.generation!==undefined)args.generation=approval.body.generation;
   if(action==='activate'){
     pass(await ops.activate({...args,persist:true}));
     console.log('独立服务启动检查通过。请按 linux/README.md 排空旧路由，仅在对应 HTTPS 虚拟主机替换 Revive 路由。');
@@ -171,10 +177,19 @@ async function main(){
   }:write;
   const {system}=await import('./linux/system.mjs');
   const unlock=system.directoryLock(root);
-  try{await operate(action,b,ops,{approval,record,confirmation})}
-  finally{unlock()}
+  let releaseOperation;
+  try{
+    // Also serialize separate copies of a kit across the entire transaction.
+    if(!['doctor','inspect'].includes(action))releaseOperation=system.directoryLock('/opt/revive');
+    await operate(action,b,ops,{approval,record,confirmation});
+  }finally{releaseOperation?.();unlock()}
 }
-if(import.meta.main)main().catch(()=>{
+if(import.meta.main)main().catch(error=>{
+  if(error instanceof RevokedApproval){
+    console.error('批准轮次已失效，请核对撤回收据并重新批准。');
+    process.exitCode=3;
+    return;
+  }
   if(['deploy','withdraw'].includes(process.argv[2]))
     console.error('请先核对 --confirm-站点编号、本站入口文件、Nginx 状态及服务状态。验证不通过时请保留维护入口，避免同时启动两个写入者。');
   console.error('操作未完成。请检查站点前提、版本、文件权限及批准有效期，按 linux/README.md 核对服务状态。不要重复提交业务请求。');

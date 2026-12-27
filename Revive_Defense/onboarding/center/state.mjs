@@ -44,8 +44,11 @@ export function center({lookup=resolveTXT,now=Date.now,storage,build=buildKit,le
     requireInput(!busy,'上一步仍在执行，请稍后重试。');
     requireInput(input&&typeof input==='object'&&!Array.isArray(input)&&input.revision===current.revision,
       '接入进度已变化，请核对当前步骤。');
-    const {action}=input;
+    let {action}=input;
     requireInput(typeof action==='string');
+    if(action==='activate'&&current.managed&&typeof input.receipt==='string'){
+      try{if(JSON.parse(input.receipt).body.kind==='withdrawn')action='withdrawn'}catch{}
+    }
     const server=current.mode==='server';
     const fields=action==='add'?['mode','name','origin']:
       server&&['install','activate','withdrawn'].includes(action)?['receipt']:[];
@@ -134,7 +137,7 @@ export function center({lookup=resolveTXT,now=Date.now,storage,build=buildKit,le
         if(server){
           proofFresh();
           secrets.approval=approve(secrets.binding,secrets.privateKey,next.dna,now(),
-            current.managed?managedScope:undefined);
+            current.managed?managedScope:undefined,secrets.generation??0);
           delete next.withdrawn;
           delete next.withdrawalChecks;
           next.approval={expires:secrets.approval.body.expires};
@@ -149,9 +152,13 @@ export function center({lookup=resolveTXT,now=Date.now,storage,build=buildKit,le
           next.checkedAt=now();
         }else next.events=await lab.probe();
         next.active=true;
-      }else if(step===6&&server&&current.managed&&next.active&&action==='withdrawn'){
+      }else if(step===6&&server&&current.managed&&next.approved&&action==='withdrawn'){
+        // A withdrawal can also arrive before the activation receipt or after
+        // the approval expired. It must match the exact current generation.
         next.withdrawalChecks=importReceipt('withdrawn');
-        requireInput(JSON.parse(input.receipt).body.at>secrets.activeAt,'请使用本次启用后生成的撤回收据。');
+        const {at,generation}=JSON.parse(input.receipt).body;
+        requireInput(at>(secrets.activeAt??secrets.approval.body.at-1),'请使用本次批准后生成的撤回收据。');
+        secrets.generation=generation+1;
         next.checkedAt=now();
         next.withdrawn=true;
         next.active=false;

@@ -3,7 +3,9 @@
 import { spawnSync } from 'node:child_process';
 import { request } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
-import { chmodSync, closeSync, constants, lstatSync, mkdirSync, openSync, readFileSync,
+import { randomUUID } from 'node:crypto';
+import { dirname } from 'node:path';
+import { renameSync, fsyncSync, chmodSync, closeSync, constants, lstatSync, mkdirSync, openSync, readFileSync,
   readlinkSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 
 function requireTrue(value) {
@@ -176,6 +178,15 @@ export const system = {
   write(path, data, mode) {
     writeFileSync(path, data, { flag: 'wx', mode, flush: true });
     chmodSync(path, mode);
+  },
+  replace(path, data) {
+    const temporary = path + '.' + randomUUID();
+    const fd = openSync(dirname(path), constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
+    try {
+      writeFileSync(temporary, data, { flag: 'wx', mode: 0o600, flush: true });
+      renameSync(temporary, path);
+      fsyncSync(fd);
+    } finally { closeSync(fd); }
   },
   link: symlinkSync, readlink: readlinkSync, remove: unlinkSync,
   verify: paths => run('/usr/bin/systemd-analyze', ['verify', '--man=no', '--generators=no', ...paths]),
