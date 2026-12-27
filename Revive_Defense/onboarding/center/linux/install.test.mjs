@@ -5,10 +5,12 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, lstatSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
+import { operate } from '../connect.mjs';
+import { newBinding, approve as signApproval, managedScope } from '../proof.mjs';
 import { workflow } from './install.mjs';
 import { system, unitStatus } from './system.mjs';
 
-const site = { id: 'rv-abcdef012345', origin: 'https://store.example.test' };
+const site = { id: 'rv-abcdef012345', origin: 'https://store.revive.example.edu' };
 const kit = { site, source: '/root/kit/runtime' };
 const approve = { ...kit, persist: true };
 const root = '/opt/revive-sites/' + site.id;
@@ -134,7 +136,11 @@ function lab(t, requireMaintenance = async () => {}) {
     meta.set(dirnameUnix(name), { uid, gid: uid, mode: 0o700 });
   }
   t.after(() => assert.ok(!locked));
-  return { ...workflow(host, requireMaintenance), host, path, log, active, meta, links, put };
+  const actions = workflow(host, target => {
+    assert.equal(locked, true);
+    return requireMaintenance(target);
+  });
+  return { ...actions, host, path, log, active, meta, links, put };
 }
 
 const dirnameUnix = name => name.slice(0, name.lastIndexOf('/'));
@@ -258,6 +264,85 @@ test('维护未生效时不启动，失败清理须再次确认维护，重试�
   assert.equal(active.size, 0);
   assert.equal(links.size, 0);
   assert.equal((await activate(managed)).started, true);
+});
+
+// Exercise the CLI and the installer together, with no real units or network.
+function managedLab(t, requireMaintenance) {
+  const fixture = lab(t, requireMaintenance);
+  const { binding, privateKey } = newBinding(site);
+  const check = { title: '模拟验收', detail: '测试', passed: true };
+  const approval = signApproval(binding, privateKey, { ok: true, rules: [check] }, Date.now(), managedScope);
+  const records = [];
+  const ops = { checkIngress() {}, pauseIngress() {}, switchIngress: (_, verify) => verify() };
+  for (const method of ['install', 'activate', 'inspect', 'rollback'])
+    ops[method] = args => fixture[method]({ ...args, source: kit.source });
+  const invoke = action => operate(action, binding, ops, {
+    confirmation: '--confirm-' + site.id, approval, probe: async () => check,
+    record: kind => records.push(kind)
+  });
+  return { ...fixture, invoke, records };
+}
+
+test('登记开机启动后查询中断会清理本次服务，原批准可重试，在线重试不误停', async t => {
+  const { host, links, active, invoke, records, log } = managedLab(t, async () => {});
+  const unit = host.unit;
+  let queries = 0;
+  host.unit = name => {
+    if (links.size === 2 && ++queries === 3) throw Error('systemctl interrupted');
+    return unit(name);
+  };
+  await assert.rejects(invoke('deploy'));
+  assert.deepEqual(records, []);
+  assert.equal(active.size, 0);
+  assert.equal(links.size, 0);
+  for (const name of [store, agent]) assert.equal(host.stat(parent + name), undefined);
+  await invoke('deploy');
+  assert.deepEqual(records, ['active']);
+  queries = 0;
+  await assert.rejects(invoke('deploy'));
+  assert.deepEqual(records, ['active']);
+  assert.equal(active.size, 2);
+  assert.equal(links.size, 2);
+  assert.equal(log.filter(line => line.startsWith('stop ')).length, 2);
+});
+
+test('撤回在入口操作后持锁复验，失败不关闭轮次、不停服务、不签收，修复后可重复撤回', async t => {
+  let paused = true;
+  const { host, invoke, records, active, links, log } = managedLab(t, async () => {
+    if (!paused) throw Error('maintenance changed');
+  });
+  const generation = () => JSON.parse(host.read(root + '/credentials/approval-state'));
+  await invoke('deploy');
+  paused = false;
+  await assert.rejects(invoke('withdraw'));
+  assert.deepEqual(generation(), { generation: 0, open: true });
+  assert.deepEqual(records, ['active']);
+  assert.equal(active.size, 2);
+  assert.equal(links.size, 2);
+  assert.ok(!log.some(line => line.startsWith('stop ')));
+  paused = true;
+  await invoke('withdraw');
+  await invoke('withdraw');
+  assert.deepEqual(records, ['active', 'withdrawn', 'withdrawn']);
+  assert.equal(active.size, 0);
+  assert.equal(links.size, 0);
+  assert.deepEqual(generation(), { generation: 1, open: false });
+});
+
+test('停服后维护状态变化时不签收，修复后补发原轮次收据', async t => {
+  let drift = false;
+  const { invoke, records, active, host } = managedLab(t, async () => {
+    if (drift && !active.size) throw Error('lost maintenance');
+  });
+  await invoke('deploy');
+  drift = true;
+  await assert.rejects(invoke('withdraw'));
+  assert.deepEqual(records, ['active']);
+  assert.equal(active.size, 0);
+  drift = false;
+  await invoke('withdraw');
+  assert.deepEqual(records, ['active', 'withdrawn']);
+  assert.deepEqual(JSON.parse(host.read(root + '/credentials/approval-state')), { generation: 1, open: false });
 });
 
 test('撤回后旧批准和手工启动均失效，重复撤回不推进轮次', async t => {

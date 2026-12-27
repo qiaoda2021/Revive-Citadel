@@ -437,11 +437,22 @@ export function workflow(host, requireMaintenance) {
           await requireMaintenance(ctx.site);
         } else if (options.managed) {
           check(open || generation > 0);
+          // pauseIngress released its lock. Recheck before revoking or stopping.
+          title = '停服前核对三路维护入口';
+          await requireMaintenance(ctx.site);
+          title = '解除本站双服务';
           if (open) saveGeneration(generation + 1, false);
         } else check(!open && generation === 0);
         withdraw(host, ctx, registered);
         for (const item of items) absent(host, item);
         check(!host.stat(ctx.control));
+        if (options.managed) {
+          // A stop can take time. Do not attest to a stale maintenance check.
+          title = '撤回签收前核对三路维护入口';
+          await requireMaintenance(ctx.site);
+          pass('会话接口、工作台和控制台均已进入本站维护状态。');
+          title = '解除本站双服务';
+        }
         pass('本站单元已解除，保留站点配置、凭据和两个数据库。');
         return { ok: true, checks, revokedGeneration: options.managed ? ctx.approval.generation - 1 : undefined };
       }
@@ -481,9 +492,13 @@ export function workflow(host, requireMaintenance) {
             pass('已确认工作台、控制台和会话接口均在本站维护中。');
             title = '独立服务与私有连接';
           }
+          // enable checks running inside its own cleanup boundary. Further
+          // checks belong to deploy's inspect, which knows this pair is new.
           await enable(host, ctx, front);
-        } else await host.probe(ctx, front);
-        running(host, ctx);
+        } else {
+          await host.probe(ctx, front);
+          running(host, ctx);
+        }
         pass('本站双服务已启用，私有链路返回正常访客会话。');
       }
       return { ok: true, checks, started: action === 'activate' && !active };

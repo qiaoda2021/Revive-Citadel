@@ -39,7 +39,7 @@ export function maintenance(site) {
 
 // Verify the actual HTTPS virtual host, including after a compensating reload.
 // Only a fresh anonymous local GET is allowed. Ignore the response body.
-function pausedProbe({ id, host }, send, path = '/api/revive/session') {
+function pausedRoute({ id, host }, send, path) {
   return new Promise((resolve, reject) => {
     const req = send({
       host: '127.0.0.1', port: 443, servername: host, agent: false,
@@ -57,6 +57,12 @@ function pausedProbe({ id, host }, send, path = '/api/revive/session') {
     req.on('error', reject);
     req.end();
   });
+}
+
+// Retry the whole set so one successful probe cannot mask a later mismatch.
+async function pausedProbe(ctx, send) {
+  for (const path of ['/api/revive/session', '/revive', '/revive/security/'])
+    await pausedRoute(ctx, send, path);
 }
 
 const same = (a, b) => a.dev === b.dev && a.ino === b.ino;
@@ -171,8 +177,7 @@ export function ingressWorkflow({ io, platform, lock, spawn, send, wait }) {
     const file = current(ctx);
     check(!file.active);
     command(false);
-    for (const path of ['/api/revive/session', '/revive', '/revive/security/'])
-      await probe(() => pausedProbe(ctx, send, path));
+    await probe(() => pausedProbe(ctx, send));
     current(ctx, file);
   }
 

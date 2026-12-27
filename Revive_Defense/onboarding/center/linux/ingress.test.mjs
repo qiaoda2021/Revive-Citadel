@@ -200,8 +200,10 @@ test('先检查、原子替换、复查再重载，按本站身份验证，重�
   await a.pauseIngress(site);
   assert.equal(a.disk(), paused);
   await a.pauseIngress(site);
-  assert.deepEqual(a.log, ['check', 'tls', 'switch', 'check', 'reload', 'verify', 'check', 'verify',
-    'check', 'pause', 'check', 'reload', 'tls', 'check', 'tls']);
+  const routes = ['/api/revive/session', '/revive', '/revive/security/'];
+  assert.deepEqual(a.requests.map(req => req.path), [...routes, ...routes, ...routes]);
+  assert.deepEqual(a.log, ['check', 'tls', 'tls', 'tls', 'switch', 'check', 'reload', 'verify', 'check', 'verify',
+    'check', 'pause', 'check', 'reload', 'tls', 'tls', 'tls', 'check', 'tls', 'tls', 'tls']);
   assert.equal(fs.readFileSync(a.path(folder + '/other.conf'), 'utf8'), 'unrelated');
   for (const { tool, args, options } of a.commands) {
     if (tool === '/usr/sbin/nginx') assert.deepEqual(args, ['-t']);
@@ -219,7 +221,6 @@ test('先检查、原子替换、复查再重载，按本站身份验证，重�
     assert.equal(request.servername, 'shop.example.test');
     assert.deepEqual(request.headers, { Host: 'shop.example.test' });
     assert.equal(request.method, 'GET');
-    assert.equal(request.path, '/api/revive/session');
     assert.equal(request.rejectUnauthorized, true);
     assert.equal(request.agent, false);
   }
@@ -251,7 +252,7 @@ test('首次检查失败不改文件，替换后语法检查或重载失败自�
     assert.equal(a.disk(), paused);
     assert.equal(a.state.loaded, paused);
     if (number === 1) assert.deepEqual(a.log, ['check']);
-    else assert.deepEqual(a.log.slice(-4), ['pause', 'check', 'reload', 'tls']);
+    else assert.deepEqual(a.log.slice(-6), ['pause', 'check', 'reload', 'tls', 'tls', 'tls']);
   }
 });
 
@@ -270,7 +271,7 @@ test('仅重试只读验收，持续失败则恢复原文件，不回显底层�
   assert.equal(calls, 5);
   assert.equal(a.disk(), paused);
   assert.equal(a.state.loaded, paused);
-  assert.deepEqual(a.log.slice(-4), ['pause', 'check', 'reload', 'tls']);
+  assert.deepEqual(a.log.slice(-6), ['pause', 'check', 'reload', 'tls', 'tls', 'tls']);
 });
 
 test('持锁期间拒绝并行切换与撤回，结束后释放', async t => {
@@ -303,6 +304,25 @@ test('不覆盖检查时或验收时外部变更，不遗留写入失败的临�
   assert.ok(!c.log.includes('reload'));
 });
 
+for (const path of ['/revive', '/revive/security/']) {
+  test('撤回时会话已维护但 ' + path + ' 仍为 200，修复后原地重试', async t => {
+    const a = lab(t, active);
+    a.state.onResponse = res => {
+      if (a.requests.at(-1).path === path) res.statusCode = 200;
+    };
+    await assert.rejects(a.pauseIngress(site));
+    assert.equal(a.disk(), paused);
+    assert.equal(a.requests[0].path, '/api/revive/session');
+    assert.ok(a.requests.some(req => req.path === path));
+    await assert.rejects(a.pauseIngress(site));
+    a.state.onResponse = undefined;
+    a.requests.length = 0;
+    await a.pauseIngress(site);
+    assert.deepEqual(a.requests.map(req => req.path), ['/api/revive/session', '/revive', '/revive/security/']);
+    assert.equal(a.log.filter(event => event === 'pause').length, 1);
+  });
+}
+
 test('撤回失败保持维护配置，复跑可恢复文件和已加载入口的一致性', async t => {
   const a = lab(t, active);
   a.state.fail.add(3);
@@ -328,7 +348,7 @@ test('已有启用文件只在确认仍处于维护时补做重载，恢复接�
   await assert.rejects(broken.switchIngress(site, async () => false));
   assert.equal(broken.state.loaded, paused);
   assert.equal(broken.disk(), paused);
-  assert.deepEqual(broken.log.slice(-4), ['pause', 'check', 'reload', 'tls']);
+  assert.deepEqual(broken.log.slice(-6), ['pause', 'check', 'reload', 'tls', 'tls', 'tls']);
 
   const live = lab(t, active);
   await assert.rejects(live.switchIngress(site, async () => false));
