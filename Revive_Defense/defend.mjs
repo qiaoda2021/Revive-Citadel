@@ -41,13 +41,15 @@ function clientAddress(req,port,origin){
   return family===6?new URL('http://['+ip+']').hostname:ip;
 }
 
-function classify(req,origin){
+function classify(req,origin,review=false){
   const deny=status=>({group:'invalid',status});
   if(req.url.length>1024)return deny(414);
   const split=req.url.indexOf('?');
   const path=split<0?req.url:req.url.slice(0,split);
   const query=split<0?'':req.url.slice(split+1);
-  const route=path==='/api/revive/ai-settings'&&req.method==='POST'
+  const route=review&&path==='/api/revive/defense-review'
+    ? {action:'defense-review',method:'POST',group:'review'}
+    : path==='/api/revive/ai-settings'&&req.method==='POST'
     ? {action:'ai-settings',method:'POST',group:'review'} : routes.get(path);
   if(!route)return deny(404);
   if(route.method!==req.method&&!(route.method==='GET'&&req.method==='HEAD'))return deny(405);
@@ -68,7 +70,7 @@ function classify(req,origin){
     if(req.headers.origin!==(origin||'http://'+req.headers.host))return deny(403);
     if(!/^application\/json(?:;\s*charset=utf-8)?$/i.test(req.headers['content-type']||''))return deny(415);
     if(!length || !/^[1-9]\d*$/.test(length))return deny(411);
-    const cap=route.action==='check'?100000:route.group==='account'?4096:8192;
+    const cap=route.action==='defense-review'?256:route.action==='check'?100000:route.group==='account'?4096:8192;
     if(Number(length)>cap)return deny(413);
   }
   return route;
@@ -108,20 +110,52 @@ export function protect({server,auth},options={}){
   function unavailable(){
     history=undefined;
     console.error('Revive defense history unavailable');
+    options.onHistoryError?.();
   }
   try{
     const records=createHistory(options.historyFile);
     history=records;
     server.once('close',()=>{try{records.close()}catch{unavailable()}});
-  }catch{unavailable()}
+  }catch(error){unavailable();if(options.requireHistory)throw error}
   const {admit,control}=createPolicy({...options,onEvent(event){
     try{history?.record(event)}catch{unavailable()}
     return options.onEvent?.(event);
   }});
+  let reviewing=false, nextReview=0;
+  function snapshot(hours){
+    const {profile}=control.snapshot(), now=Date.now();
+    return {now,hours,profile,...history.read(hours,now)};
+  }
+  async function review(req,res,user){
+    if(req.headers['x-revive-user']!==String(user.id))return respond(res,401);
+    let input;
+    try{
+      const chunks=[];
+      for await(const part of req)chunks.push(part);
+      input=JSON.parse(Buffer.concat(chunks).toString());
+    }catch{return respond(res,400)}
+    if(!input||Object.keys(input).length!==3||![6,24].includes(input.hours)||
+       !Number.isSafeInteger(input.latestId)||!Number.isSafeInteger(input.total))return respond(res,400);
+    const matches=feed=>!feed.truncated&&feed.total>0&&feed.total===input.total&&feed.latest[0]?.id===input.latestId;
+    const feed=snapshot(input.hours);
+    if(!matches(feed))return respond(res,409);
+    if(reviewing||performance.now()<nextReview)return respond(res,429,10);
+    reviewing=true;
+    nextReview=performance.now()+10000;
+    try{
+      const owner=await identity(req);
+      if(owner?.role!=='owner'||owner.id!==user.id)return respond(res,401);
+      const analysis=await options.analyze(feed,req);
+      const after=await identity(req);
+      if(after?.role!=='owner'||after.id!==user.id)return respond(res,401);
+      if(!matches(snapshot(input.hours)))return respond(res,409);
+      return respond(res,200,null,JSON.stringify({analysis}));
+    }finally{reviewing=false}
+  }
   async function guarded(req,res){
     if(!req.socket.remoteAddress)return respond(res,403);
     const peer=clientAddress(req,server.address()?.port,origin);
-    const route=peer?classify(req,origin):{group:'invalid',status:403};
+    const route=peer?classify(req,origin,typeof options.analyze==='function'):{group:'invalid',status:403};
     const lease=admit(peer||req.socket.remoteAddress,route.group);
     if(lease.status)return respond(res,lease.status,lease.retry);
     let reason='upstream',returned=false,settled=false,status=0;
@@ -134,17 +168,18 @@ export function protect({server,auth},options={}){
         return respond(res,route.status);
       }
       if(route.action==='session')res.setHeader('X-Revive-Defense','1');
-      if(route.action==='defense'){
+      if(route.action==='defense'||route.action==='defense-review'){
         reason='telemetry';
         const user=await identity(req);
         if(!user)return respond(res,401);
         if(user.role!=='owner')return respond(res,403);
         const hours=req.url.endsWith('?hours=6')?6:24;
         if(!history)return respond(res,503);
-        const {profile}=control.snapshot(), now=Date.now();
         try{
-          const data=history.read(hours,now);
-          return respond(res,200,null,JSON.stringify({now,hours,profile,...data}));
+          if(route.action==='defense-review')return await review(req,res,user);
+          const feed=snapshot(hours);
+          if(options.analyze)feed.analysis=await options.analyze(feed);
+          return respond(res,200,null,JSON.stringify(feed));
         }catch{return respond(res,503)}
       }
       if(route.action==='shop'){

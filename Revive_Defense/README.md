@@ -1,5 +1,7 @@
 # Revive 防御程序
 
+**独立代理候选版**　[店主预览](console/README.md) 可查看拦截对顾客的影响和下一步建议。[第二家店的接入检查](onboarding/README.md) 使用虚构文具店，验证每位顾客只能看到自己的订单。[运行包与回退](runtime/README.md) 说明服务器端两个进程的权限和交接方法。新入口仍在隔离验收阶段。
+
 见[分步实施计划与验收记录](PLAN.md)。双击 [staging/preview.cmd](staging/preview.cmd) 查看独立店主控制台和本机 HTTPS 联调版。[standalone/start.cmd](standalone/start.cmd) 用于验证代理与店铺的独立进程及策略撤回。现有线上入口仍使用同进程防御，下面的上线记录和旧版实验入口继续保留。
 
 2026-12-26 已为[线上 Revive](https://39.109.58.35/revive) 启用标准防御、访问日志监控和店主拦截面板。[部署、验证与回退](deploy/README.md) 记录服务路径和运维方法。账号、业务库、商城规则和 AI 检查由[动态工作台](../Citadel_Workbench/live/server.mjs) 提供。

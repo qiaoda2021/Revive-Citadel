@@ -55,12 +55,17 @@ export function secureCookie(path,status,values){
     : /^__Host-revive=[\w-]{43}; Path=\/; SameSite=Strict; HttpOnly; Max-Age=28800; Secure$/.test(values[0]);
 }
 
+export function secureIdentity(user){
+  if(user!==null&&(!Number.isSafeInteger(user?.id)||user.id<=0||!['member','owner'].includes(user.role)||
+     typeof user.name!=='string'||!/^[\p{L}\p{N}_.-]{2,32}$/u.test(user.name)||Object.keys(user).length!==3))
+    throw Error('Unexpected HTTPS identity');
+  return user;
+}
+
 export function secureSession(bytes){
   const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
   const {user,setup,ai,online}=data;
-  if(online!==true||typeof setup!=='boolean'||typeof ai!=='boolean'||Object.keys(data).length!==4||
-     (user!==null&&(!Number.isSafeInteger(user?.id)||user.id<=0||!['member','owner'].includes(user.role)||
-       typeof user.name!=='string'||!/^[\p{L}\p{N}_.-]{2,32}$/u.test(user.name)||Object.keys(user).length!==3)))
+  if(online!==true||typeof setup!=='boolean'||typeof ai!=='boolean'||Object.keys(data).length!==4)
     throw Error('Unexpected HTTPS session contract');
-  return {user,setup,ai,online};
+  return {user:secureIdentity(user),setup,ai,online};
 }

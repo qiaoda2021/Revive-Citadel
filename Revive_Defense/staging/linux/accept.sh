@@ -13,7 +13,7 @@ echo "$1  $box/code.tgz" | sha256sum -c --status
 mkdir -m 755 "$box/src"
 tar -xzf "$box/code.tgz" --no-same-owner --no-same-permissions -C "$box/src"
 [[ -z $(find "$box/src" ! -type f ! -type d -print -quit) ]]
-[[ $(find "$box/src" -type f -links 1 | wc -l) == 41 ]]
+[[ $(find "$box/src" -type f -links 1 | wc -l) == 51 ]]
 find "$box/src" -type d -exec chmod 755 {} +
 find "$box/src" -type f -exec chmod 644 {} +
 bash "$box/src/Revive_Defense/staging/linux/run.sh"

@@ -75,7 +75,105 @@ function row(event) {
   return li;
 }
 
-function render(data) {
+const sources = { local: '本地分析', ai: 'AI 复核', fallback: '本地分析' };
+const fields = ['impact', 'next', 'evidence'];
+function readAnalysis(value) {
+  if (!value || typeof value.source !== 'string' || !Object.hasOwn(sources, value.source)) return;
+  const result = { source: value.source };
+  for (const name of fields) {
+    const text = value[name];
+    if (typeof text !== 'string' || !text.trim() || text.length > 300 ||
+        /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(text)) return;
+    result[name] = text.trim();
+  }
+  return result;
+}
+
+// A review is scoped to one owner and event set. Poll timestamps change even
+// when the underlying records do not. Neither text nor IDs go into storage.
+let snapshot;
+function clearAnalysis() {
+  snapshot?.pending?.abort();
+  snapshot = undefined;
+  byId('analysis').hidden = true;
+  byId('review-options').hidden = true;
+  byId('review-status').textContent = '';
+  byId('analysis-source').textContent = '';
+  delete byId('analysis-source').dataset.source;
+  for (const name of fields) byId('analysis-' + name).textContent = '';
+}
+function showAnalysis() {
+  const { local, reviewed, canReview, pending, stale, message } = snapshot;
+  const result = reviewed || local;
+  const badge = byId('analysis-source');
+  badge.textContent = sources[result.source];
+  badge.dataset.source = result.source;
+  for (const name of fields) byId('analysis-' + name).textContent = result[name];
+  byId('review-options').hidden = !canReview;
+  byId('review').disabled = !canReview || !!pending || !!stale;
+  const status = byId('review-status');
+  if (status.textContent !== message) status.textContent = message;
+  byId('analysis').hidden = false;
+}
+function syncAnalysis(data, owner, ai) {
+  const local = readAnalysis(data.analysis);
+  if (local?.source !== 'local') return clearAnalysis();
+  const { hours, total, latest, counts, profile, truncated } = data;
+  const key = JSON.stringify([owner, ai, hours, total, profile, truncated, kinds.map(k => counts[k]),
+    latest.map(e => [e.id, e.at, e.kind, e.group, e.status, e.version])]);
+  if (snapshot?.key !== key) {
+    clearAnalysis();
+    snapshot = { key, owner, ai, canReview: ai && !truncated && total > 0,
+      request: { hours, latestId: latest[0]?.id, total }, message: '' };
+  }
+  snapshot.local = local;
+  showAnalysis();
+}
+async function review() {
+  const current = snapshot;
+  if (!current?.canReview || current.pending || current.stale || document.hidden) return;
+  const controller = current.pending = new AbortController();
+  current.reviewed = undefined;
+  current.message = '正在复核分类统计…';
+  showAnalysis();
+  try {
+    const reply = await fetch('/api/revive/defense-review', {
+      method: 'POST', mode: 'same-origin', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+      headers: { 'Content-Type': 'application/json', 'X-Revive-User': String(current.owner) },
+      body: JSON.stringify(current.request),
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20000)])
+    });
+    if (current !== snapshot) return;
+    if (reply.status === 401 || reply.status === 403) {
+      stop();
+      return denied(reply.status === 403);
+    }
+    if (reply.status === 409) {
+      current.stale = true;
+      current.message = '记录已变化，请刷新后再复核。';
+    } else if (reply.status === 429) {
+      current.message = '复核次数已达上限，请稍后再试。';
+    } else {
+      if (reply.status !== 200 || !/^application\/json(?:;|$)/i.test(reply.headers.get('content-type'))) throw Error();
+      const result = readAnalysis((await reply.json()).analysis);
+      if (current !== snapshot) return;
+      if (!result) throw Error();
+      current.reviewed = result;
+      current.message = result.source === 'ai' ? '复核完成，请结合店铺记录判断。'
+        : 'AI 复核未完成，当前显示本地分析。';
+    }
+  } catch {
+    current.message = '暂时无法复核，已保留本地分析。';
+  } finally {
+    if (current === snapshot) {
+      current.pending = undefined;
+      showAnalysis();
+    }
+  }
+}
+byId('review').addEventListener('click', review);
+
+function render(data, owner, ai) {
   const { latest, counts, total, profile, now, truncated } = data;
   const traffic = total - counts.request - counts.egress;
   byId('synced').textContent = localTime(now) + ' 更新';
@@ -92,6 +190,7 @@ function render(data) {
   byId('empty').textContent = truncated ? '暂无留存的拦截明细' : '本时段暂无拦截记录';
   byId('loading').hidden = true;
   byId('report').hidden = false;
+  syncAnalysis(data, owner, ai);
 
   // Keep the visible row in place while an owner is reading older events.
   const top = scroll.getBoundingClientRect().top;
@@ -107,6 +206,7 @@ let period = 24;
 let active, timer;
 let wasOwner = false;
 function clearReport() {
+  clearAnalysis();
   byId('report').hidden = true;
   scroll.scrollTop = 0;
   events.replaceChildren();
@@ -145,13 +245,15 @@ async function refresh() {
   try {
     const session = await get('session');
     if (!session.ok) throw session;
-    const { user } = await session.json();
+    const { user, ai } = await session.json();
     if (controller.signal.aborted) return;
     if (user === null || user?.role === 'member') {
       poll = false;
       return denied(!!user);
     }
     if (user?.role !== 'owner' || !Number.isSafeInteger(user.id) || user.id <= 0) throw Error();
+    if (snapshot && snapshot.owner !== user.id) clearReport();
+    if (snapshot && snapshot.ai !== (ai === true)) clearAnalysis();
     wasOwner = true;
     if (session.headers.get('X-Revive-Defense') !== '1') {
       return gate('此店铺未接入防护记录', '当前会话无法读取代理记录，请确认服务接入情况。');
@@ -164,7 +266,7 @@ async function refresh() {
     const data = await reply.json();
     if (controller.signal.aborted) return;
     if (!valid(data, selected)) throw Error();
-    render(data);
+    render(data, user.id, ai === true);
   } catch (error) {
     if (controller.signal.aborted) return;
     if (error.status === 401 || error.status === 403) {
@@ -194,7 +296,10 @@ for (const button of document.querySelectorAll('[data-hours]')) {
   });
 }
 byId('retry').addEventListener('click', refresh);
-byId('refresh').addEventListener('click', refresh);
+byId('refresh').addEventListener('click', () => {
+  if (snapshot?.stale) clearAnalysis();
+  refresh();
+});
 function hide() {
   stop();
   gate('正在确认店主身份…', '使用当前浏览器中的店铺登录状态。', false);

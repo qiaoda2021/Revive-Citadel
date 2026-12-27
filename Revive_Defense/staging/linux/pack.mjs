@@ -8,32 +8,38 @@ import { join, resolve, dirname } from 'node:path';
 const root = resolve(import.meta.dirname, '../../..');
 const staging = 'Revive_Defense/staging/';
 const tools = {
-  'run.mjs': '8d5492f8a79c1c179455b762b304ba0a5871a8741399f98b4bf7c6804b9e3a5f',
+  'run.mjs': '458496090a92b7810737f89a53b7eb6dc205adbbb124652b0d226278ad94eacf',
   'drill.mjs': '058894a81093788c2a1efcee50a634db2e2b3ef0f3388f70573d99f2540b0508',
-  'candidate.json': 'a19c92e7db0c8480bf7f748a64fde2596c6a6cd8baf330937aed416fc5c0d625',
+  'candidate.json': '33de30f3511fbcf7c60dcbfac09d07a387899707ef9487e051c23268177ca6c1',
   'baseline.json': '6b377a30991d13f7a4930b33943ae4c99e5265bdadda311386358db7eeba9655',
-  'linux/front.conf': '79e0af1aba09765a385db38109497e8c55ca253482df099ce6a2001031bcd83f',
-  'linux/service.mjs': 'baf7748e0326a2f9ddd2b71c3f964f435bfae95f7b0552150552876c5fbd38b6',
-  'linux/probe.mjs': '371d3a10a872550bfd69c53f11cfdd9a097b52d626818717b993da718d40f49a',
+  'linux/front.conf': '5967fae25a72ec7b3622d7de04dc5851dfc98c5d1c2343c7f75b7154663af9a7',
+  'linux/service.mjs': '02b1505a71d12917d84e6c070f354ee9861ec183667336746987d736a258b1d4',
+  'linux/probe.mjs': 'ead0188710ed733098e302fa2ae73339048e82c6bc3d340179c9efc905509f58',
   'linux/storage.mjs': 'b057df8a195415d2cfb4cf30ce072218723b167a919fa6c949f6125a4995534b',
-  'linux/run.sh': 'b038afefaeba0efdca3bb1203e28c08762cfd48ce40b2c16534ed3091029da70'
+  'linux/run.sh': '8cb7861f696cafe28cdd588b90d21b570f356d20fc5a69d633a10eec7e2ae93a'
+};
+const runtimeTools = {
+  'pack.mjs': '14cf4bf5fa9f55dc1789c7189ff66d580f5a4b782f4d7435a114c693a800aae4',
+  'pack.test.mjs': 'f10a83371931a319a8f1369c32d06c125404b146585fe778e86a7c3f510a6ba0',
+  'checkpoint_test.py': 'e204fdb738dd6833f22eff38fd3beecb24ee765724e4dcf729b038506469cb02'
 };
 const digest = data => createHash('sha256').update(data).digest('hex');
 const output = process.argv[2];
 if (process.argv.length !== 3 || !output.endsWith('.tgz'))
   throw Error('请指定尚不存在的 .tgz 输出文件');
 const selected = new Map();
-for (const [name, expected] of Object.entries(tools)) {
-  const path = join(root, staging, name);
+const runtime = 'Revive_Defense/runtime/';
+for (const [base, entries] of [[staging,tools],[runtime,runtimeTools]]) for (const [name, expected] of Object.entries(entries)) {
+  const path = join(root, base, name);
   const st = lstatSync(path);
   if (!st.isFile() || st.nlink !== 1 || st.size > 1024 * 1024) throw Error(name);
   const bytes = readFileSync(path);
   if (digest(bytes) !== expected) throw Error('验收工具摘要不符 ' + name);
-  selected.set(staging + name,bytes);
+  selected.set(base + name,bytes);
 }
 const { verify, isolated } = await import('../run.mjs');
 for (const [name, data] of verify(root, true)) selected.set(name, data);
-if (selected.size !== 41) throw Error('验收清单数量变化');
+if (selected.size !== 50) throw Error('验收清单数量变化');
 isolated(dir => {
   for (const [name, bytes] of selected) {
     const path = join(dir, name);
@@ -41,6 +47,12 @@ isolated(dir => {
     writeFileSync(path,bytes,{flag:'wx',mode:0o600});
   }
   verify(dir,true);
+  // Execute the verified copy using only candidate files and packaging tools.
+  const release = join(dir, 'release.tgz');
+  execFileSync(process.execPath, [join(dir,runtime,'pack.mjs'), release], {
+    cwd:dir, windowsHide:true, timeout:30000
+  });
+  selected.set('release.tgz',readFileSync(release));
   const tar = process.platform === 'win32' ? join(process.env.SystemRoot,'System32/tar.exe') : '/usr/bin/tar';
   const archive = execFileSync(tar,['-czf','-','--',...selected.keys()],
     {cwd:dir,windowsHide:true,timeout:15000,maxBuffer:2**20,

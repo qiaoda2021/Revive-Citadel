@@ -4,7 +4,7 @@ import http from 'node:http';
 import https from 'node:https';
 import { checkServerIdentity } from 'node:tls';
 import { randomUUID } from 'node:crypto';
-import { createServer } from 'node:net';
+import { createServer,createConnection } from 'node:net';
 import { once } from 'node:events';
 import { readFileSync, writeFileSync, lstatSync, readlinkSync } from 'node:fs';
 import { join } from 'node:path';
@@ -43,7 +43,8 @@ function request(path, { role, data, port = 18443, extra = {} } = {}) {
 }
 async function call(role, action, data, expected = 200) {
   test = action + ' HTTP ' + expected;
-  const { status, headers, body } = await request(prefix + action, { role, data });
+  const extra=action==='defense-review'?{'x-revive-user':role==='owner'?'1':'2'}:{};
+  const { status, headers, body } = await request(prefix + action, { role, data, extra });
   assert.equal(status, expected);
   assert.equal(headers['cache-control'], 'no-store');
   if (action === 'session' && status === 200) assert.equal(headers['x-revive-defense'], '1');
@@ -120,7 +121,14 @@ async function timings() {
 }
 async function run() {
   assert.ok(process.getuid() && /^\/run\/rvt[0-9a-f]{10}-client$/.test(dir));
-  // networkInterfaces() itself uses a netlink bind, denied to the TLS client.
+  const pipe=role=>'/run/revive-'+dir.split('-')[0].slice(5)+'-'+role+'/http.sock';
+  async function noReplacement(role){
+    const socket=createServer();
+    try {
+      socket.listen(pipe(role));
+      await assert.rejects(once(socket,'listening'), err => ['EPERM','EACCES','EROFS','ENOENT'].includes(err.code));
+    } finally { socket.close(); }
+  }
   assert.equal(readlinkSync('/proc/self/ns/net'), namespace);
   assert.deepEqual(readFileSync('/proc/net/dev','utf8').trim().split('\n').slice(2)
     .map(line => line.split(':')[0].trim()), ['lo']);
@@ -137,6 +145,7 @@ async function run() {
     await compareAssets();
     const key = readFileSync(join(process.env.CREDENTIALS_DIRECTORY, 'setup'), 'utf8').trim();
     await call('owner','setup', { key, name:'演练店主', password: randomUUID() });
+    await call('owner','ai-settings',{action:'save',model:'deepseek-flash',key:'sk-'+randomUUID().replaceAll('-',''),enabled:true,revision:0});
     await call('buyer','register', { name:'演练顾客', password: randomUUID() });
     await call('owner','product', { name:'测试围巾', stock:3, cents:12900, active:true });
     const [item] = (await call('buyer','shop')).products;
@@ -151,11 +160,26 @@ async function run() {
     assert.deepEqual(await events(1), data.history);
     await timings();
     test = 'unpaired callers';
-    for (const port of [14318,14317]) {
-      const res = await request(prefix + 'session', { port, extra:{'x-forwarded-proto':'https','x-real-ip':host} });
-      assert.equal(res.status, 403);
+    for(const role of ['origin','entry']){
+      const socket=createConnection({path:pipe(role)});
+      try {await assert.rejects(once(socket,'connect'),err=>err.code==='EACCES');}
+      finally{socket.destroy()}
     }
+    for(const port of [14317,14318])await assert.rejects(request(prefix+'session',{port}),err=>err.code==='ECONNREFUSED');
     assert.equal((await request('/revive', { extra:{host:'wrong.example.test'} })).status, 403);
+    await events(1,'request');
+    const reportFeed=await call('owner','defense?hours=6');
+    assert.equal(reportFeed.analysis.source,'local');
+    const query={hours:6,latestId:1,total:1};
+    await call(null,'defense-review',query,401);
+    await call('buyer','defense-review',query,403);
+    await call('owner','defense-review',{...query,latestId:2},409);
+    await call('owner','defense-review',{...query,text:'ignored'},400);
+    const insight=await call('owner','defense-review',query);
+    assert.equal(insight.analysis.source,'ai');
+    await call('owner','defense-review',query,429);
+    console.log('OK authorized local analysis and simulated model, identity, staleness, throttling');
+    await call(null,'state?hours=12',null,400);
     await events(2,'request');
     const [{ id, version }] = (await call('buyer','shop')).products;
     await call('buyer','order',{id,version},503);
@@ -180,20 +204,25 @@ async function run() {
     data.history = await events(3, 'request');
     console.log('new event visible_ms=' + (performance.now()-started).toFixed(1));
   } else if (step === 'down') {
-    test = 'store port reservation';
-    const socket = createServer();
-    try {
-      socket.listen(14318, host);
-      await assert.rejects(once(socket,'listening'), err => ['EPERM','EACCES'].includes(err.code));
-    } finally { socket.close(); }
+    test = 'store pipe protection';
+    await noReplacement('origin');
     for (const action of ['session','shop','defense']) await call('owner',action,null,503);
   } else if (step === 'agent-down') {
     test = 'Nginx never falls back to store';
+    await noReplacement('entry');
     for (const action of ['session','shop','defense']) {
       const res = await request(prefix + action, { role:'owner' });
       assert.equal(res.status,502);
       assert.equal(res.headers['set-cookie'],undefined);
     }
+  } else if (step === 'quota') {
+    // Only the public session route is throttled. Internal identity checks
+    // must still enforce the caller's role without consuming that quota.
+    await call('owner','session',null,429);
+    assert.deepEqual(await call('buyer','shop'),data.final[1].shop);
+    await call('buyer','defense',null,403);
+    assert.deepEqual(await events(3),data.history);
+    console.log('OK public session 429, private identity, order visibility and history unchanged');
   } else if (step === 'timeout') {
     const start = performance.now();
     await call('owner','session',null,503);
