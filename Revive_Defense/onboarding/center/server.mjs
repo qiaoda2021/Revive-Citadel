@@ -57,7 +57,7 @@ export async function startCenter(options={}){
       const s=flow.read();
       if(!session||Date.now()>=until||!post||req.headers.origin!==undefined||
         req.headers['sec-fetch-site']!==undefined||req.headers['x-revive-delivery']!=='1'||
-        s.mode!=='server'||!s.kit||s.id!==req.headers['x-revive-site']||
+        s.mode!=='server'||!s.kit?.guided||s.id!==req.headers['x-revive-site']||
         String(s.revision)!==req.headers['x-revive-revision'])return respond(403,{});
       const action=s.step===3?'install':s.step!==6?null:
         s.active&&s.managed?'withdrawn':s.approved&&!s.active?'activate':null;

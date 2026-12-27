@@ -172,6 +172,24 @@ test('拒绝不可信目录、非独占片段、链接与非管理员，拒绝�
   assert.deepEqual(a.log, []);
 });
 
+test('启动前分别验证三条真实维护路由，拒绝未加载、错误证书与磁盘接流配置', async t => {
+  const a = lab(t);
+  await a.requireMaintenance(site);
+  assert.deepEqual(a.requests.map(r => r.path), ['/api/revive/session', '/revive', '/revive/security/']);
+  a.state.loaded = active;
+  await assert.rejects(a.requireMaintenance(site));
+  a.state.loaded = paused;
+  a.state.tlsError = true;
+  await assert.rejects(a.requireMaintenance(site));
+  a.state.tlsError = false;
+  a.state.onResponse = res => { if (a.requests.at(-1).path === '/revive') res.statusCode = 200; };
+  await assert.rejects(a.requireMaintenance(site));
+  a.state.onResponse = undefined;
+  a.put(route, active);
+  await assert.rejects(a.requireMaintenance(site));
+  assert.ok(!a.log.includes('reload'));
+});
+
 test('先检查、原子替换、复查再重载，按本站身份验证，重复调用不再替换或重载', async t => {
   const a = lab(t);
   a.put(folder + '/other.conf', 'unrelated');

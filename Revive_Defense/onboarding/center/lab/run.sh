@@ -261,8 +261,20 @@ unregistered "$agent"
 unregistered "$store"
 cmp -s "$route" "$private/maintenance.conf"
 
-stage 'approved deployment and receipt'
+stage 'untrusted TLS must fail before either writer starts'
 deploying=1
+sha256sum "/var/lib/revive-$id-store/store.sqlite" "/var/lib/revive-$id-agent/defense.sqlite" >"$private/before.sha256"
+# Deliberately omit the disposable CA, then retry normally with the same approval.
+if "$node" "$kit/connect.mjs" deploy "--confirm-$id" 3>&-; then exit 1; fi
+[[ -s "$site/credentials/approval-state" ]]
+unregistered "$store"
+unregistered "$agent"
+absent "$kit/active.json"
+cmp -s "$route" "$private/maintenance.conf"
+sha256sum --check --status "$private/before.sha256"
+client paused
+
+stage 'approved deployment and receipt'
 report active deploy "--confirm-$id"
 running
 "$node" "$lab/check.mjs" "$kit" 3>&-

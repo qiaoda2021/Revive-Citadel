@@ -171,7 +171,7 @@ function showExpiry() {
     visible('approval-link', !stale);
     visible('activation-instructions', !stale);
     visible('upload', !stale || state.managed);
-    visible('relay', !stale);
+    visible('relay', !stale && state.kit.guided);
     if (stale) {
       file.value = '';
       if (state.managed) text('file-label', '仍可导入本站撤回收据 withdrawn.json');
@@ -248,14 +248,16 @@ function showActivation(demo) {
     return;
   }
   text('intro', demo ? '业务规则已确认。准备好后，开启本机演练防护。'
-    : '业务规则已批准。请在服务器完成接流验证，再导入启用收据。');
+    : state.kit.guided ? '业务规则已批准。请在服务器完成接流验证，再导入启用收据。'
+    : '请在旧版安装包的原解包目录中按手动流程操作，再导入启用收据。');
   text('safety', demo ? '仅在本机生效' : '核验收据后才会显示已开启');
   setButton('activate', demo ? '开启演练防护' : state.managed ? '核验收据' : '核验启用收据');
 }
 
 function handoff(upload) {
   const { step, managed, active, id, revision } = state;
-  visible('relay', upload);
+  const guided = state.kit?.guided;
+  visible('relay', upload && guided);
   byId('relay').open = false;
   const actions = ['doctor', 'inspect', 'install', 'activate', 'verify'];
   for (const action of actions) text(action + '-command', '');
@@ -263,6 +265,11 @@ function handoff(upload) {
   if (!upload) return;
   const confirmed = ' --confirm-' + id;
   const run = '/opt/revive/node /root/revive-kit-' + id + '/connect.mjs ';
+  if (!guided) {
+    for (const action of ['inspect', 'install', 'activate', 'verify'])
+      text(action + '-command', 'sudo /opt/revive/node connect.mjs ' + action);
+    return;
+  }
   for (const action of actions) text(action + '-command', 'sudo ' + run + action);
   text('deploy-command', 'sudo ' + run + 'deploy' + confirmed);
   text('withdraw-command', 'sudo ' + run + 'withdraw' + confirmed);
@@ -337,7 +344,7 @@ function render(data, initial = false) {
     (step === 6 && state.approved && !!state.approval && (!state.active || state.managed)));
   handoff(upload);
   visible('upload', upload);
-  if (upload) text('file-label', step === 3 ? '选择预检 ready.json 或安装 receipt.json' :
+  if (upload) text('file-label', step === 3 ? (kit.guided ? '选择预检 ready.json 或安装 receipt.json' : '选择安装收据 receipt.json') :
     state.active ? '如已撤回，可选择 withdrawn.json' :
       state.managed ? '选择 active.json，已撤回时选择 withdrawn.json' : '选择启用收据 active.json');
   switch (step) {
@@ -364,6 +371,10 @@ function render(data, initial = false) {
       visible('kit-info', !demo);
       visible('kit', !demo && !!kit);
       visible('kit-commands', !demo && !!kit);
+      visible('guided-kit', kit?.guided);
+      visible('legacy-kit', kit && !kit.guided);
+      byId('manual-kit').open = !!kit && !kit.guided;
+      text('receipt-heading', kit?.guided ? '3　核对预检或安装收据' : '核对安装收据');
       text('kit-file', kit?.file || '');
       text('digest', kit?.sha256 || '');
       if (demo) setButton('install', '启动本机代理');

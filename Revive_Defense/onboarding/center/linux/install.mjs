@@ -374,7 +374,7 @@ async function enable(host, ctx, front) {
   }
 }
 
-export function workflow(host) {
+export function workflow(host, requireMaintenance) {
   async function run(action, options) {
     let unlock, title = '服务器与安装包';
     const checks = [];
@@ -431,7 +431,11 @@ export function workflow(host) {
       if (action === 'rollback') {
         check(exists);
         const { generation, open } = ctx.approval;
-        if (options.managed) {
+        if (options.failedStart) {
+          // Only undo this deploy's new units. Keep the approval for a retry.
+          check(open && generation === options.generation && registered.length === 2);
+          await requireMaintenance(ctx.site);
+        } else if (options.managed) {
           check(open || generation > 0);
           if (open) saveGeneration(generation + 1, false);
         } else check(!open && generation === 0);
@@ -470,12 +474,19 @@ export function workflow(host) {
       }
       if (active || action === 'activate') {
         title = '独立服务与私有连接';
-        if (!active) await enable(host, ctx, front);
-        else await host.probe(ctx, front);
+        if (!active) {
+          if (options.generation !== undefined) {
+            title = '启动前核对本机 HTTPS 维护入口';
+            await requireMaintenance(ctx.site);
+            pass('已确认工作台、控制台和会话接口均在本站维护中。');
+            title = '独立服务与私有连接';
+          }
+          await enable(host, ctx, front);
+        } else await host.probe(ctx, front);
         running(host, ctx);
         pass('本站双服务已启用，私有链路返回正常访客会话。');
       }
-      return { ok: true, checks };
+      return { ok: true, checks, started: action === 'activate' && !active };
     } catch {
       checks.push({ title, detail: '核验未完成。请按安装说明检查本机状态，保持入口不变。', passed: false });
       return { ok: false, checks };

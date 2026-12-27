@@ -44,7 +44,7 @@ for (const name of ['app.css', 'app.js', 'index.html', 'auth.mjs', 'checks.mjs',
   'server.mjs', 'settings.mjs', 'shop.mjs'])
   data.set(shop + '/' + name, readFileSync(join(project, 'Citadel_Workbench/live', name)));
 
-function lab(t) {
+function lab(t, requireMaintenance = async () => {}) {
   const dir = mkdtempSync(join(tmpdir(), 'revive-install-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const path = name => {
@@ -134,7 +134,7 @@ function lab(t) {
     meta.set(dirnameUnix(name), { uid, gid: uid, mode: 0o700 });
   }
   t.after(() => assert.ok(!locked));
-  return { ...workflow(host), host, path, log, active, meta, links, put };
+  return { ...workflow(host, requireMaintenance), host, path, log, active, meta, links, put };
 }
 
 const dirnameUnix = name => name.slice(0, name.lastIndexOf('/'));
@@ -228,6 +228,36 @@ test('只有明确持久化才启动，验证探测两项活动单元，回退�
   for (const name of [agent, store]) assert.equal(host.stat(parent + name), undefined);
   for (const name of [db, history, privateKey, root + '/credentials/link', root + '/nginx.conf']) assert.ok(host.stat(name));
   passed(await install(kit));
+});
+
+test('维护未生效时不启动，失败清理须再次确认维护，重试不影响在线服务', async t => {
+  let paused = false, probes = 0;
+  const { install, activate, rollback, host, log, active, links } = lab(t, async target => {
+    probes++;
+    assert.deepEqual(target, site);
+    if (!paused) throw Error('TLS failed');
+  });
+  const managed = { ...approve, generation: 0 };
+  passed(await install(managed));
+  denied(await activate(managed));
+  assert.equal(probes, 1);
+  assert.ok(!log.some(line => line.startsWith('start')));
+  for (const name of [store, agent]) assert.equal(host.stat(parent + name), undefined);
+  assert.equal(links.size, 0);
+  paused = true;
+  assert.equal((await activate(managed)).started, true);
+  paused = false;
+  assert.equal((await activate(managed)).started, false);
+  assert.equal(probes, 2);
+  const abort = () => rollback({ ...managed, failedStart: true });
+  denied(await abort());
+  assert.equal(active.size, 2);
+  assert.equal(links.size, 2);
+  paused = true;
+  passed(await abort());
+  assert.equal(active.size, 0);
+  assert.equal(links.size, 0);
+  assert.equal((await activate(managed)).started, true);
 });
 
 test('撤回后旧批准和手工启动均失效，重复撤回不推进轮次', async t => {

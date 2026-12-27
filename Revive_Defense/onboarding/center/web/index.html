@@ -163,18 +163,21 @@
               <span class="hint" id="kit-file"></span>
               <div class="copy-block"><strong>安装包校验值 · SHA-256</strong><div><code id="digest"></code><button data-copy="digest">复制摘要</button></div></div>
               <div id="kit-commands">
+              <p id="legacy-kit" class="notice" hidden>这是旧版安装包。请使用原包内的说明和原解包目录，按手动流程操作并交回收据。</p>
+              <div id="guided-kit">
               <h2>2　按管理员清单解压并预检</h2>
               <p>先按包内说明准备账号、代码和两个数据库。运行预检可以提前查缺失的工具，无需停店。</p>
               <div class="copy-block"><div><code id="doctor-command"></code><button data-copy="doctor-command">复制预检命令</button></div></div>
               <p>成功后将 ready.json 交给店主，待批准后再安装和切流。自动模式只管理预留给本站的 Nginx 配置片段。</p>
-              <details><summary>沿用手动切流方式</summary>
+              </div>
+              <details id="manual-kit"><summary>沿用手动切流方式</summary>
               <p>按包内 linux/README.md 和上方站点编号准备环境。请先暂停这家店的相关路由，排空写入，停止旧写入服务，确认两个库已正常关闭。</p>
               <p class="hint">在仅允许 root 访问的安装目录中运行检查。只有检查通过后才能继续安装。</p>
               <div class="copy-block"><div><code id="inspect-command"></code><button data-copy="inspect-command">复制检查命令</button></div></div>
               <div class="copy-block"><div><code id="install-command"></code><button data-copy="install-command">复制命令</button></div></div>
               <p>使用此方式请提交 receipt.json，后面由管理员手动切换入口。</p>
               </details>
-              <h2>3　核对预检或安装收据</h2>
+              <h2 id="receipt-heading">3　核对预检或安装收据</h2>
               <p>收据有效期为 24 小时。请以命令输出的最新文件名为准。</p>
               </div>
             </div>

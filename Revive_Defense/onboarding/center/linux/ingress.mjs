@@ -39,11 +39,11 @@ export function maintenance(site) {
 
 // Verify the actual HTTPS virtual host, including after a compensating reload.
 // Only a fresh anonymous local GET is allowed. Ignore the response body.
-function pausedProbe({ id, host }, send) {
+function pausedProbe({ id, host }, send, path = '/api/revive/session') {
   return new Promise((resolve, reject) => {
     const req = send({
       host: '127.0.0.1', port: 443, servername: host, agent: false,
-      method: 'GET', path: '/api/revive/session', headers: { Host: host },
+      method: 'GET', path, headers: { Host: host },
       rejectUnauthorized: true, signal: AbortSignal.timeout(2000)
     }, res => {
       const h = res.headers;
@@ -164,6 +164,18 @@ export function ingressWorkflow({ io, platform, lock, spawn, send, wait }) {
     }
   }
 
+  // Called with the installer's /opt lock held. Never reload or repair here.
+  async function requireMaintenance(site) {
+    platform();
+    const ctx = plan(site);
+    const file = current(ctx);
+    check(!file.active);
+    command(false);
+    for (const path of ['/api/revive/session', '/revive', '/revive/security/'])
+      await probe(() => pausedProbe(ctx, send, path));
+    current(ctx, file);
+  }
+
   async function apply(ctx, file, verify) {
     const fd = io.openSync(folder, fs.constants.O_DIRECTORY | fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
     try { io.fsyncSync(fd); } finally { io.closeSync(fd); }
@@ -220,11 +232,11 @@ export function ingressWorkflow({ io, platform, lock, spawn, send, wait }) {
     } finally { release?.(); }
   }
 
-  return { checkIngress, switchIngress: (site, verify) => change(site, true, verify),
+  return { checkIngress, requireMaintenance, switchIngress: (site, verify) => change(site, true, verify),
     pauseIngress: site => change(site, false) };
 }
 
-export const { checkIngress, switchIngress, pauseIngress } = ingressWorkflow({
+export const { checkIngress, requireMaintenance, switchIngress, pauseIngress } = ingressWorkflow({
   io: fs, spawn: spawnSync, send: request, wait: delay, lock: system.directoryLock,
   platform() {
     check(process.platform === 'linux' && process.getuid() === 0 && process.geteuid() === 0 &&

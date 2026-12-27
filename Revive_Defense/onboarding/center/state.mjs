@@ -4,7 +4,7 @@ import {site as sample} from '../stationery.mjs';
 import {observe} from './dna/index.mjs';
 import {confirmFixture,demoStore} from './demo.mjs';
 import {canonical,random,newBinding,readReceipt,approve,managedScope,digest,release} from './proof.mjs';
-import {buildKit,guide} from './kit.mjs';
+import {buildKit,guide,supportsGuided} from './kit.mjs';
 
 export class InputError extends Error {}
 const requireInput=(ok,reason='当前步骤不支持此操作，请刷新确认进度。')=>{
@@ -27,15 +27,20 @@ export function center({lookup=resolveTXT,now=Date.now,storage,build=buildKit,le
   let current=saved?.current??initial(), privateData=saved?.privateData??{};
   let lab,busy=false;
   if(saved&&(current.mode!=='server'||privateData.release!==release))throw Error('本机档案版本不匹配。');
+  function savedKit(){
+    const bytes=Buffer.from(privateData.kit,'base64');
+    requireInput(digest(bytes)===current.kit.sha256,'本机安装包校验失败，请保留档案并核对备份。');
+    return bytes;
+  }
+  if(current.kit&&current.kit.guided===undefined)current.kit.guided=supportsGuided(savedKit());
   function read(){
     return structuredClone(current);
   }
   function file(type){
     if(current.mode!=='server'||!current.verified||now()>=current.verifiedUntil)return;
-    if(type==='guide')return {name:'revive-'+current.id+'.md',bytes:guide(current,current.kit)};
+    if(type==='guide')return {name:'revive-'+current.id+'.md',bytes:guide(current,current.kit,current.kit?savedKit():undefined)};
     if(type==='kit'&&current.kit&&privateData.kit){
-      const bytes=Buffer.from(privateData.kit,'base64');
-      if(digest(bytes)===current.kit.sha256)return {name:current.kit.file,bytes};
+      return {name:current.kit.file,bytes:savedKit()};
     }
     if(type==='approval'&&privateData.approval&&current.approved&&now()<current.approval.expires)
       return {name:'approval.json',bytes:Buffer.from(JSON.stringify(privateData.approval))};
@@ -110,13 +115,14 @@ export function center({lookup=resolveTXT,now=Date.now,storage,build=buildKit,le
         Object.assign(secrets,newBinding(site,now()));
         const bytes=build(secrets.binding);
         secrets.kit=bytes.toString('base64');
-        next.kit={file:'revive-'+id+'.tgz',sha256:digest(bytes)};
+        next.kit={file:'revive-'+id+'.tgz',sha256:digest(bytes),guided:true};
       }else if(step===3&&action==='install'){
         if(server){
           requireInput(next.kit);
           proofFresh();
           let ready=false;
           try{ready=JSON.parse(input.receipt)?.body?.kind==='ready'}catch{}
+          requireInput(!ready||next.kit.guided,'旧版安装包请使用手动安装收据 receipt.json。');
           next.checks=importReceipt(ready?'ready':'install');
           next.managed=ready;
         }else{

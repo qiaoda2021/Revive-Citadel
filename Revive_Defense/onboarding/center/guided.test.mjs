@@ -75,6 +75,23 @@ test('启用或入口核验失败不发成功收据，撤回未确认维护时�
   assert.equal(records.length,0);
 });
 
+test('切流失败只请求清理本次新启动的单元，保留已运行的服务',async()=>{
+  for(const started of [true,false]){
+    const {ops,invoke,records}=mock();
+    let cleaned=false;
+    ops.activate=()=>({ok:true,checks:[check],started});
+    ops.rollback=async args=>{
+      assert.equal(args.failedStart,true);
+      assert.equal(args.generation,0);
+      cleaned=true;
+      return {ok:true};
+    };
+    await assert.rejects(invoke('deploy',{probe:()=>{throw Error('TLS failed')}}));
+    assert.equal(cleaned,started);
+    assert.equal(records.length,0);
+  }
+});
+
 test('接入中心验证自动模式批准、撤回先后和重新签发，拒绝旧启用回执',async t=>{
   let binding,txt,clock=Date.now();
   const flow=center({now:()=>clock,lookup:()=>[[txt]],learn:()=>dna,build:b=>{binding=b;return Buffer.from('test')}});

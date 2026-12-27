@@ -12,9 +12,19 @@ const assets=['connect.mjs','proof.mjs','linux/index.mjs','linux/system.mjs','li
 const options={windowsHide:true,timeout:30000,maxBuffer:2**20,
   env:windows?{SystemRoot:process.env.SystemRoot}:{PATH:'/usr/bin:/bin'}};
 
+// Earlier vaults have no installer revision. Read only fixed entries to stdout,
+// never execute the saved CLI or unpack the archive into the workspace.
+function savedText(bytes,name){
+  return execFileSync(tar,['-xOzf','-','--',name],{...options,input:bytes}).toString('utf8');
+}
+export function supportsGuided(bytes){
+  const cli=savedText(bytes,'connect.mjs');
+  return ['doctor','deploy','withdraw','--report'].every(command=>cli.includes("'"+command+"'"));
+}
+
 // A printable handover for the administrator, separate from the secret kit.
-export function guide({id,origin},kit){
-  const template=readFileSync(join(here,'linux/README.md'),'utf8');
+export function guide({id,origin},kit,bytes){
+  const template=bytes?savedText(bytes,'linux/README.md'):readFileSync(join(here,'linux/README.md'),'utf8');
   const intro=[
     '# Revive 管理员接入清单', '',
     '店铺域名为 '+origin+'，站点编号为 '+id+'。',

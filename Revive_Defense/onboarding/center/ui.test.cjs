@@ -8,7 +8,7 @@ const {execFileSync,execFile}=require('node:child_process');
 const runFile=require('node:util').promisify(execFile);
 const {chromium}=require('playwright');
 
-async function start(t,width,options={}){
+async function start(t,width,options={},initialAction='add'){
   const {startCenter}=await import('./server.mjs');
   const app=await startCenter(options);
   t.after(()=>app.close());
@@ -40,7 +40,7 @@ async function start(t,width,options={}){
     await page.screenshot({path:join(process.env.REVIVE_CENTER_SHOTS,name+'-'+width+'.png'),animations:'disabled',fullPage:true});
   };
   await page.goto(app.url);
-  await ready('add');
+  await ready(initialAction);
   assert.equal(page.url(),app.origin+'/');
   return {page,click,ready,next,shot};
 }
@@ -225,6 +225,36 @@ for(const width of [1440,390])test('自动接流与撤回 · 测试收据通过�
   await next('activate');
   await ready('reapproveIngress');
   assert.ok(await page.isVisible('#withdraw-result'));
+});
+
+test('恢复旧版安装进度时仅显示原目录手动命令和文件导入',async t=>{
+  const {center}=await import('./state.mjs');
+  const {receipt}=await import('./proof.mjs');
+  let saved,txt,binding;
+  const storage={close(){},load:()=>saved,save:data=>{saved=structuredClone(data)}};
+  const flow=center({storage,lookup:()=>[[txt]],build:b=>{binding=b;return Buffer.from('legacy')}});
+  const step=(action,fields={})=>flow.apply({action,revision:flow.read().revision,...fields});
+  txt=(await step('add',{mode:'server',name:'旧店',origin:'shop.merchant.cn'})).challenge.value;
+  await step('verify');
+  await step('build');
+  await flow.close();
+  saved.current.kit.guided=false;
+  const {page,next,ready}=await start(t,320,{storage},'install');
+  assert.ok(await page.isVisible('#legacy-kit'));
+  assert.ok(await page.isVisible('#inspect-command'));
+  assert.equal(await page.textContent('#doctor-command'),'');
+  assert.doesNotMatch(await page.innerText('#wizard'),/ready\.json|doctor|SSH/);
+  const checks=[{title:'旧版',detail:'模拟安装',passed:true}];
+  await page.setInputFiles('#receipt',{name:'receipt.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify(receipt(binding,'install',checks)))});
+  for(const action of ['install','check','observe','approve'])await next(action);
+  await ready('activate');
+  await page.reload();
+  await ready('activate');
+  assert.equal(await page.textContent('#verify-command'),'sudo /opt/revive/node connect.mjs verify');
+  assert.equal(await page.textContent('#relay-command'),'');
+  assert.ok(!await page.isVisible('#relay'));
+  assert.ok(!await page.isVisible('#deploy-actions'));
 });
 
 test('手机自有服务器向导，离线替身验证域名及收据，真实安装包和签名批准文件',async t=>{

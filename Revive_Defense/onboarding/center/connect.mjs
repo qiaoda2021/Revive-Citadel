@@ -98,15 +98,26 @@ export async function operate(action,b,ops,{approval,record=write,probe=verifyIn
     ops.checkIngress(site);
     pass(await ops.install(args));
     verifyApproval(b,approval,Date.now(),managedScope);
-    pass(await ops.activate({...args,persist:true}));
-    const checks=pass(await ops.inspect({...args,active:true}));
+    const activation=await ops.activate({...args,persist:true});
+    pass(activation);
     let proof;
-    verifyApproval(b,approval,Date.now(),managedScope);
-    await ops.switchIngress(site,async()=>{
-      const live=await probe(site);
-      proof=receipt(b,'active',[...checks,live],approval);
-    });
-    if(!proof)throw Error('Missing HTTPS result');
+    try{
+      const checks=pass(await ops.inspect({...args,active:true}));
+      verifyApproval(b,approval,Date.now(),managedScope);
+      await ops.switchIngress(site,async()=>{
+        const live=await probe(site);
+        proof=receipt(b,'active',[...checks,live],approval);
+      });
+      if(!proof)throw Error('Missing HTTPS result');
+    }catch(error){
+      // Never stop a pre-existing pair, or one that might still serve traffic.
+      if(activation.started){
+        const cleanup=await ops.rollback({...args,failedStart:true});
+        console.error(cleanup.ok?'已确认维护并解除本次新注册的双服务。':
+          '未能安全解除本次服务，请核对入口与两项服务，禁止启动旧写入者。');
+      }
+      throw error;
+    }
     console.error('已通过本站 HTTPS 检查。请从店铺域名登录并核对顾客访问。');
     record('active',proof);
     return;
