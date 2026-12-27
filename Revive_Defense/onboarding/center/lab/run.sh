@@ -108,8 +108,10 @@ for path in /opt/revive* /etc/revive* /root/revive* /run/revive* /run/rv-*-contr
   absent "$path"
 done
 if grep -Eq '^(revive|rv-[a-f0-9]{12}-)' /etc/passwd /etc/group; then exit 1; fi
-registered=$(systemctl list-unit-files --no-legend 'revive*')
-loaded=$(systemctl list-units --all --no-legend 'revive*')
+# A filtered query can exit non-zero when the requested units do not exist.
+# Check the successful full listing instead, keeping pipefail for real errors.
+registered=$(systemctl list-unit-files --no-legend --no-pager | awk '$1 ~ /^revive/ {print $1}')
+loaded=$(systemctl list-units --all --plain --no-legend --no-pager | awk '$1 ~ /^revive/ {print $1}')
 listeners=$(ss -H -ltn 'sport = :443')
 [[ -z $registered && -z $loaded && -z $listeners ]]
 unregistered "$store"
@@ -183,6 +185,7 @@ client() {
 }
 connect() (
   cd "$kit"
+  printf 'Revive lab · CLI %s\n' "$1" >&3
   NODE_EXTRA_CA_CERTS="$private/tls.crt" "$node" connect.mjs "$@" 2>&3
 )
 running() {
