@@ -8,7 +8,7 @@ const here=import.meta.dirname;
 const root=resolve(here,'../../..');
 const windows=process.platform==='win32';
 const tar=windows?join(process.env.SystemRoot,'System32','tar.exe'):'/usr/bin/tar';
-const assets=['connect.mjs','proof.mjs','linux/index.mjs','linux/system.mjs','linux/install.mjs','linux/README.md'];
+const assets=['connect.mjs','proof.mjs','linux/index.mjs','linux/system.mjs','linux/install.mjs','linux/ingress.mjs','linux/doctor.mjs','linux/README.md'];
 const options={windowsHide:true,timeout:30000,maxBuffer:2**20,
   env:windows?{SystemRoot:process.env.SystemRoot}:{PATH:'/usr/bin:/bin'}};
 

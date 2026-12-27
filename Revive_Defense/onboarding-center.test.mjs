@@ -6,3 +6,4 @@ import './onboarding/center/ingress.test.mjs';
 import './onboarding/center/proof.test.mjs';
 import './onboarding/center/dna/dna.test.mjs';
 import './onboarding/center/linux/install.test.mjs';
+import './onboarding/center/linux/ingress.test.mjs';

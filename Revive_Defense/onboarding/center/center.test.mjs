@@ -111,7 +111,7 @@ test('真实打包、私有档案重启、批准更新、模拟安装与入口�
   const manifest=unpack(bytes,'runtime/SHA256SUMS');
   assert.equal(digest(manifest),release);
   const inventory=['binding.json','connect.mjs','proof.mjs','linux/index.mjs','linux/install.mjs',
-    'linux/README.md','linux/system.mjs','runtime/SHA256SUMS'];
+    'linux/README.md','linux/ingress.mjs','linux/doctor.mjs','linux/system.mjs','runtime/SHA256SUMS'];
   for(const line of manifest.toString().trimEnd().split('\n')){
     const [hash,path]=line.split('  ');
     inventory.push('runtime/'+path);

@@ -45,7 +45,7 @@ function validateChecks(list){
   });
 }
 export function receipt(b,kind,checks,approval=null,at=Date.now()){
-  required(kind==='install'||kind==='active');
+  required(['install','ready','active','withdrawn'].includes(kind));
   required(Number.isSafeInteger(at)&&at>=b.created-300000);
   if(kind==='active'){
     verifyApproval(b,approval,at);
@@ -65,16 +65,21 @@ export function readReceipt(b,text,kind,approval=null,now=Date.now()){
   required(bytes(expected.body).equals(bytes(body))&&timingSafeEqual(Buffer.from(mac),Buffer.from(expected.mac)));
   return expected.body.checks;
 }
-export function approve(b,privateKey,dna,now=Date.now()){
+export const managedScope='install-and-switch-ingress';
+const manualScope='start-private-services';
+export function approve(b,privateKey,dna,now=Date.now(),scope=manualScope){
+  required([manualScope,managedScope].includes(scope));
   required(dna?.ok===true&&Array.isArray(dna.rules)&&dna.rules.length>0&&dna.rules.every(rule=>rule.passed===true));
-  const body={...context(b),scope:'start-private-services',dna:digest(bytes(dna)),at:now,expires:now+day};
+  const body={...context(b),scope,dna:digest(bytes(dna)),at:now,expires:now+day};
   return {body,signature:sign(null,bytes(body),privateKey).toString('base64url')};
 }
-export function verifyApproval(b,approval,now=Date.now()){
+export function verifyApproval(b,approval,now=Date.now(),requiredScope){
   const {body,signature}=approval;
   required(typeof signature==='string'&&/^[\w-]{86}$/.test(signature)&&
     Buffer.from(signature,'base64url').toString('base64url')===signature);
-  const expected={...context(b),scope:'start-private-services',dna:body.dna,at:body.at,expires:body.at+day};
+  const scope=body.scope;
+  required([manualScope,managedScope].includes(scope)&&(!requiredScope||scope===requiredScope));
+  const expected={...context(b),scope,dna:body.dna,at:body.at,expires:body.at+day};
   required(Number.isSafeInteger(body.at)&&body.at>=b.created&&body.at<=now+300000&&now<body.expires&&
     /^[0-9a-f]{64}$/.test(body.dna)&&bytes(expected).equals(bytes(body))&&
     verify(null,bytes(body),b.publicKey,Buffer.from(signature,'base64url')));

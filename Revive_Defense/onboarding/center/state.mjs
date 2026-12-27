@@ -3,7 +3,7 @@ import {Resolver} from 'node:dns/promises';
 import {site as sample} from '../stationery.mjs';
 import {observe} from './dna/index.mjs';
 import {confirmFixture,demoStore} from './demo.mjs';
-import {canonical,random,newBinding,readReceipt,approve,digest,release} from './proof.mjs';
+import {canonical,random,newBinding,readReceipt,approve,managedScope,digest,release} from './proof.mjs';
 import {buildKit,guide} from './kit.mjs';
 
 export class InputError extends Error {}
@@ -48,7 +48,7 @@ export function center({lookup=resolveTXT,now=Date.now,storage,build=buildKit,le
     requireInput(typeof action==='string');
     const server=current.mode==='server';
     const fields=action==='add'?['mode','name','origin']:
-      server&&['install','activate'].includes(action)?['receipt']:[];
+      server&&['install','activate','withdrawn'].includes(action)?['receipt']:[];
     requireInput(Object.keys(input).every(k=>['action','revision',...fields].includes(k)));
     busy=true;
     let next=structuredClone(current), secrets={...privateData};
@@ -112,7 +112,10 @@ export function center({lookup=resolveTXT,now=Date.now,storage,build=buildKit,le
         if(server){
           requireInput(next.kit);
           proofFresh();
-          next.checks=importReceipt('install');
+          let ready=false;
+          try{ready=JSON.parse(input.receipt)?.body?.kind==='ready'}catch{}
+          next.checks=importReceipt(ready?'ready':'install');
+          next.managed=ready;
         }else{
           lab??=await demoStore();
           next.checks=await lab.check();
@@ -124,13 +127,16 @@ export function center({lookup=resolveTXT,now=Date.now,storage,build=buildKit,le
         if(next.checks?.length&&next.checks.every(c=>c.passed))next.step=5;
       }else if(step===5&&action==='observe'){
         next.dna=await learn(site);
-      }else if((step===5&&action==='approve')||
-               (step===6&&server&&!current.active&&action==='reapprove')){
+      }else if((step===5&&action===(current.managed?'approveIngress':'approve'))||
+               (step===6&&server&&!current.active&&action===(current.managed?'reapproveIngress':'reapprove'))){
         requireInput(next.dna?.ok===true&&Array.isArray(next.dna.rules)&&next.dna.rules.length>0&&next.dna.rules.every(r=>r.passed===true),
           '请先完成并通过全部隔离验证。');
         if(server){
           proofFresh();
-          secrets.approval=approve(secrets.binding,secrets.privateKey,next.dna,now());
+          secrets.approval=approve(secrets.binding,secrets.privateKey,next.dna,now(),
+            current.managed?managedScope:undefined);
+          delete next.withdrawn;
+          delete next.withdrawalChecks;
           next.approval={expires:secrets.approval.body.expires};
         }
         next.approved=true;
@@ -139,9 +145,21 @@ export function center({lookup=resolveTXT,now=Date.now,storage,build=buildKit,le
         if(server){
           proofFresh();
           next.activationChecks=importReceipt('active');
+          secrets.activeAt=JSON.parse(input.receipt).body.at;
           next.checkedAt=now();
         }else next.events=await lab.probe();
         next.active=true;
+      }else if(step===6&&server&&current.managed&&next.active&&action==='withdrawn'){
+        next.withdrawalChecks=importReceipt('withdrawn');
+        requireInput(JSON.parse(input.receipt).body.at>secrets.activeAt,'请使用本次启用后生成的撤回收据。');
+        next.checkedAt=now();
+        next.withdrawn=true;
+        next.active=false;
+        next.approved=false;
+        delete next.activationChecks;
+        delete next.approval;
+        delete secrets.approval;
+        delete secrets.activeAt;
       }else if(step===6&&!server&&next.active&&action==='probe'){
         requireInput(next.events.blocked<4,'本轮拦截演示已完成，重新开始可再次体验。');
         next.events=await lab.probe();

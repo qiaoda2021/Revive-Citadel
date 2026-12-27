@@ -110,6 +110,8 @@ function service(ctx, role, tag) {
   ].join('\n');
 }
 
+export function nginxConfig(site) { return nginx(context(site)); }
+
 function nginx(ctx) {
   const host = ctx.site.origin.slice(8);
   const scope = '    if ($scheme != https) { return 403; }\n    if ($host != ' + host + ') { return 403; }';
@@ -357,6 +359,18 @@ export function workflow(host) {
       directory(host, '/run', true);
       directory(host, wants);
       unlock = host.directoryLock('/opt');
+      if (action === 'doctor') {
+        title = '店铺、服务账号与数据库目录';
+        directory(host, '/opt/revive', true);
+        accounts(host, ctx);
+        shop(host, ctx);
+        state(host, ctx, false);
+        pass('已核对专用账号、店铺代码、原密钥属性和双库权限。未打开业务库。');
+        title = '待安装版本';
+        runtime(host, options.source);
+        pass('安装包匹配。安装时会重新检查写入锁、数据完整性和服务状态。');
+        return { ok: true, checks };
+      }
       const files = runtime(host, options.source);
       pass('已核对本机系统、站点格式和安装包文件。');
       title = '已安装版本和单元归属';
@@ -415,6 +429,6 @@ export function workflow(host) {
       return { ok: false, checks };
     } finally { unlock?.(); }
   }
-  return Object.fromEntries(['install', 'inspect', 'activate', 'rollback']
+  return Object.fromEntries(['doctor', 'install', 'inspect', 'activate', 'rollback']
     .map(action => [action, args => run(action, args)]));
 }
