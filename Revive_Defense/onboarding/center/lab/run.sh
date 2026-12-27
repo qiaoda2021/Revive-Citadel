@@ -23,7 +23,13 @@ stage() {
   printf 'Revive lab · %s\n' "$step" >&3
 }
 absent() {
-  [[ ! -e $1 && ! -L $1 ]]
+  if [[ -e $1 || -L $1 ]]; then
+    if (( checked )); then
+      printf 'Unexpected retained path %s\n' "$1" >&3
+      stat -c '%F %u:%g %a' -- "$1" >&3
+    fi
+    return 1
+  fi
 }
 unit_value() {
   systemctl show --property="$2" --value "$1"
@@ -53,6 +59,12 @@ cleanup() {
   if (( status && checked )); then
     # Whitelist status fields before stopping anything. Never dump status,
     # journal entries, process arguments or environment variables.
+    for path in "/run/revive-$id-origin" "/run/revive-$id-entry" "/run/$id-control"; do
+      if [[ -d $path ]]; then
+        printf 'Remaining runtime directory %s\n' "$path" >&3
+        stat -c '%F %u:%g %a' "$path"/{http,policy}.sock >&3
+      fi
+    done
     for unit in nginx.service "$store" "$agent"; do
       printf '%s\n' "$unit" >&3
       systemctl show --property=LoadState,ActiveState,SubState,Result,NRestarts,ExecMainCode,ExecMainStatus "$unit" |
@@ -278,6 +290,7 @@ client recover
 
 stage 'withdrawal, maintenance route and retained data'
 connect withdraw "--confirm-$id"
+stage 'verify withdrawn units and runtime paths'
 unregistered "$agent"
 unregistered "$store"
 absent "/run/revive-$id-origin"
@@ -291,4 +304,5 @@ cmp -s "$route" "$private/maintenance.conf"
 [[ $(stat -c '%u:%g:%a' "$route") == 0:0:600 ]]
 sha256sum --check --status "$private/retained.sha256"
 client paused
+stage 'offline data comparison'
 client final

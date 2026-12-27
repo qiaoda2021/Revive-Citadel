@@ -73,8 +73,19 @@ entries = os.listdir(pipe)
 if entries:
     require(entries == ["http.sock"])
     entry = os.stat("http.sock", dir_fd=pipe, follow_symlinks=False)
-    require(stat.S_ISSOCK(entry.st_mode) and entry.st_uid == uid and entry.st_gid == gid)
-elif action == "cleanup":
+    require(stat.S_ISSOCK(entry.st_mode) and entry.st_uid == uid and entry.st_gid == gid and entry.st_nlink == 1)
+    if action == "cleanup":
+        # A crash can leave the socket name behind. Never remove a live endpoint
+        # or an entry that changed while checking the private directory.
+        import errno, socket
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as probe:
+            probe.settimeout(1.0)
+            require(probe.connect_ex("/run/" + name + "/http.sock") == errno.ECONNREFUSED)
+        current = os.stat("http.sock", dir_fd=pipe, follow_symlinks=False)
+        require(os.path.samestat(entry, current) and current.st_nlink == 1)
+        os.unlink("http.sock", dir_fd=pipe)
+if action == "cleanup":
+    require(os.path.samestat(info, os.stat(name, dir_fd=base, follow_symlinks=False)))
     os.rmdir(name, dir_fd=base)
 `;
 
@@ -386,6 +397,8 @@ export function workflow(host) {
       if (action === 'rollback') {
         check(exists);
         withdraw(host, registered);
+        for (const item of items) absent(host, item);
+        check(!host.stat(ctx.control));
         pass('本站单元已解除，保留站点配置、凭据和两个数据库。');
         return { ok: true, checks };
       }
