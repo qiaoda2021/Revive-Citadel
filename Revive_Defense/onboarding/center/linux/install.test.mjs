@@ -298,6 +298,27 @@ test('错站点、单元篡改、外部覆盖或非本站链接均不能停服�
   assert.equal(log.some(line => line.startsWith('stop')), false);
 });
 
+test('停服后复核遗留端点，清理失败保留注册供核对后重试', async t => {
+  const { install, activate, rollback, host, active } = lab(t);
+  passed(await install(kit));
+  passed(await activate(approve));
+  let retained = true;
+  const original = host.stat;
+  host.stat = file => retained && file === '/run/revive-' + site.id + '-origin' ? {} : original(file);
+  host.cleanup = () => { throw Error('Unrecognized endpoint'); };
+  denied(await rollback(kit));
+  assert.equal(active.size, 0);
+  for (const unit of [store, agent]) assert.ok(host.stat(parent + unit));
+  host.cleanup = (script, id, role) => {
+    assert.equal(script, root + '/units/endpoint.py');
+    assert.equal(id, site.id);
+    assert.equal(role, 'store');
+    retained = false;
+  };
+  passed(await rollback(kit));
+  assert.equal(retained, false);
+});
+
 test('单元或开机链接仅写入第一项时失败，撤销已建项且保留配置', async t => {
   const { install, activate, host, active, links } = lab(t);
   passed(await install(kit));

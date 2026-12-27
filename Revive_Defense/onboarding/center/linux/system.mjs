@@ -166,6 +166,7 @@ export const system = {
     run('/usr/bin/flock', ['--version']);
   },
   account, offline, probe, directoryLock,
+  cleanup: (script, site, role) => run('/usr/bin/python3', ['-IB', script, site, role, 'cleanup']),
   stat: path => lstatSync(path, { throwIfNoEntry: false }),
   read: path => readFileSync(path),
   mkdir(path, mode) {

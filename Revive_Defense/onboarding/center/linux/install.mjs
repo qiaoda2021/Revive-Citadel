@@ -307,7 +307,7 @@ function running(host, ctx) {
 
 // Check both registrations before stopping either one. In particular a unit
 // from another package, a shadowing file or a drop-in must not be stopped.
-function withdraw(host, items) {
+function withdraw(host, ctx, items) {
   for (const item of items) {
     owned(host, item);
     loaded(host, item);
@@ -317,6 +317,18 @@ function withdraw(host, items) {
     if (ActiveState !== 'inactive') host.stop(item.unit);
     const stopped = loaded(host, item);
     check(stopped.ActiveState === 'inactive' && stopped.MainPID === '0');
+  }
+  // Check from the host after systemd has released the process mount namespace.
+  // Retain the registered units for a retry if a foreign or live entry remains.
+  for (const role of roles) {
+    const item = ctx[role];
+    if (items.includes(item) && host.stat(item.pipe)) {
+      owned(host, item);
+      const script = ctx.root + '/units/endpoint.py';
+      check(trusted(host, script, 0o444).toString() === endpoint);
+      host.cleanup(script, ctx.site.id, role);
+      check(!host.stat(item.pipe));
+    }
   }
   for (const item of items.toReversed()) {
     if (owned(host, item)) host.remove(item.link);
@@ -352,7 +364,7 @@ async function enable(host, ctx, front) {
   } catch (error) {
     if (items.length) {
       host.reload();
-      withdraw(host, items);
+      withdraw(host, ctx, items);
     }
     throw error;
   }
@@ -396,7 +408,7 @@ export function workflow(host) {
       }
       if (action === 'rollback') {
         check(exists);
-        withdraw(host, registered);
+        withdraw(host, ctx, registered);
         for (const item of items) absent(host, item);
         check(!host.stat(ctx.control));
         pass('本站单元已解除，保留站点配置、凭据和两个数据库。');
