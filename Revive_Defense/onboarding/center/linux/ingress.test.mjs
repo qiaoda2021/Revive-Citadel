@@ -296,3 +296,25 @@ test('撤回失败保持维护配置，复跑可恢复文件和已加载入口�
   assert.equal(a.log.filter(item => item === 'pause').length, 1);
   assert.equal(a.log.at(-1), 'tls');
 });
+
+test('已有启用文件只在确认仍处于维护时补做重载，恢复接流失败则退回维护', async t => {
+  const interrupted = lab(t, active);
+  interrupted.state.loaded = paused;
+  await interrupted.switchIngress(site, interrupted.verify);
+  assert.equal(interrupted.state.loaded, active);
+  assert.equal(interrupted.log.filter(event => event === 'reload').length, 1);
+  assert.ok(!interrupted.log.includes('switch'));
+
+  const broken = lab(t, active);
+  broken.state.loaded = paused;
+  await assert.rejects(broken.switchIngress(site, async () => false));
+  assert.equal(broken.state.loaded, paused);
+  assert.equal(broken.disk(), paused);
+  assert.deepEqual(broken.log.slice(-4), ['pause', 'check', 'reload', 'tls']);
+
+  const live = lab(t, active);
+  await assert.rejects(live.switchIngress(site, async () => false));
+  assert.equal(live.disk(), active);
+  assert.equal(live.state.loaded, active);
+  assert.ok(!live.log.includes('reload'));
+});

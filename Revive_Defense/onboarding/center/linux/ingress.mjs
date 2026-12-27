@@ -189,18 +189,22 @@ export function ingressWorkflow({ io, platform, lock, spawn, send, wait }) {
       const before = current(ctx);
       if (enable || before.active) installed(ctx);
       command(false);
-      if (Boolean(before.active) === enable) {
-        // Recover a process interruption between the rename and the reload.
-        try { await probe(verify); }
-        catch { await apply(ctx, before, verify); }
-        current(ctx, before);
-        return;
+      const unchanged = Boolean(before.active) === enable;
+      if (unchanged) {
+        let confirmed = false;
+        try { await probe(verify); confirmed = true; } catch { /* Check for an interrupted reload below. */ }
+        if (confirmed) {
+          if (current(ctx, before).active) installed(ctx);
+          return;
+        }
       }
       if (enable) {
+        // A previous run may have stopped between rename and reload. Never
+        // restart traffic blindly if a live store just failed verification.
         await probe(paused);
         installed(ctx);
       }
-      const next = replace(ctx, before, enable ? ctx.active : ctx.paused);
+      const next = unchanged ? before : replace(ctx, before, enable ? ctx.active : ctx.paused);
       try { await apply(ctx, next, verify); }
       catch {
         // A failed pause must never reopen traffic. For a failed cutover,

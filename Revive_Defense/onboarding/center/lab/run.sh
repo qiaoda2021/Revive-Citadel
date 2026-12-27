@@ -42,6 +42,7 @@ owned_unit() {
 }
 checked=0
 mounted=0
+opt_restore=
 nginx_started=0
 deploying=0
 failed_line=
@@ -71,6 +72,10 @@ cleanup() {
   fi
   if (( mounted )); then
     [[ $main -ef $private/nginx.conf ]] && umount "$main" || status=1
+  fi
+  if [[ -n $opt_restore ]]; then
+    read -r uid gid mode <<<"$opt_restore"
+    chown "$uid:$gid" /opt && chmod "$mode" /opt || status=1
   fi
   if (( status )); then
     printf 'Revive lab failed during %s (run.sh line %s)\n' "$step" "${failed_line:-$line}" >&3
@@ -125,8 +130,17 @@ checked=1
 
 stage 'private kit and disposable TLS identity'
 mkdir -m 0700 "$private" "$private/kit" /etc/revive-shops "/etc/revive-shops/$id" /etc/nginx/revive-sites
+# Hosted tool caches may live under a group-writable /opt. Match the real
+# installer contract on this VM only, without changing any child permissions.
+[[ -d /opt && ! -L /opt ]]
+opt_restore=$(stat -c '%u %g %a' /opt)
+printf 'Runner /opt before fixture: %s\n' "$opt_restore" >&3
+chown 0:0 /opt
+chmod 0755 /opt
 mkdir -m 0755 /opt/revive /opt/revive-shops "$shop"
 install -m 0755 "$2" "$node"
+stat -c '%n %u %g %a' /opt /opt/revive "$node" >&3
+"$node" --version >&3
 install -m 0600 "$1/kit.tgz" "$private/kit.tgz"
 python3 -IB - "$private/kit.tgz" "$kit" <<'PY'
 import sys, tarfile
