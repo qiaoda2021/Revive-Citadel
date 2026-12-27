@@ -47,6 +47,8 @@ async function createLab({ipv4=false}={}){
   const files=verify(join(__dirname,'../..'),true);
   const {workspace}=await import('../../Citadel_Workbench/live/server.mjs');
   const assets=consoleAssets(files);
+  // Use the same document and embedded CSP as the public site. No arbitrary files.
+  const homepage=readFileSync(join(__dirname,'../../Citadel_Deploy_35/bundle/index.html'));
   const site=ipv4?exampleIP:domain;
   const {cert,key,pin}=credentials(isolated,site,ipv4);
   const proxySecret=token(),secret=token();
@@ -55,6 +57,11 @@ async function createLab({ipv4=false}={}){
     if(!authority||req.headers.host!==authority||req.headersDistinct.host?.length!==1||
        (ipv4?!!req.socket.servername:req.socket.servername!==site)||
        !child?.connected||!agentPort)return res.writeHead(503).end();
+    if(req.method==='GET'&&(req.url==='/'||req.url==='/?lang=zh')){
+      res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store',
+        'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});
+      return res.end(homepage);
+    }
     if(req.method==='GET'&&assets.has(req.url)){
       const [type,bytes]=assets.get(req.url);
       res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store',
