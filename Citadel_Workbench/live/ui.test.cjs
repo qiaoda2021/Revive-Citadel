@@ -23,7 +23,7 @@ test('Edge · 店主和顾客，动态总览、下单退货、规则审批、检
  const fill=(p,key,value)=>p.locator('[name="'+key+'"]').fill(value);
  const proof=join(__dirname,'proof');
  mkdirSync(proof,{recursive:true});
- const shot=async(p,file)=>{await p.mouse.move(1,1);await p.screenshot({path:join(proof,file+'.png'),fullPage:true})};
+ const shot=async(p,file)=>{await p.mouse.move(1,1);await p.screenshot({path:join(proof,file+'.png'),fullPage:file!=='approval',animations:'disabled'})};
  const fit=async(p)=>{
    assert.deepEqual(await p.evaluate(()=>[document.documentElement,...document.querySelectorAll('main,.card,dialog[open],.bar,.row,footer')].filter(n=>n.scrollWidth>n.clientWidth+1).map(n=>n.className||n.tagName)),[],p.url());
  };
@@ -57,6 +57,16 @@ test('Edge · 店主和顾客，动态总览、下单退货、规则审批、检
  await a.waitForSelector('#result textarea');assert.doesNotMatch(await a.inputValue('#result textarea'),/@/);
  await nav(a,'send');await a.check('[value="email"]');await btn(a,'开始检查');await a.waitForSelector('#result .block');
  await nav(a,'traffic');await btn(a,'6 小时');await a.waitForFunction(()=>document.querySelectorAll('.chart g').length===6);
+ const trend=a.getByRole('slider',{name:'按小时查看请求'});
+ await trend.focus();
+ for(const [key,hour] of [['Home',1],['ArrowLeft',1],['ArrowRight',2],['End',6],['ArrowDown',5]]){
+   await trend.press(key);
+   assert.equal(await trend.getAttribute('aria-valuenow'),String(hour));
+   assert.equal(await a.locator('.chart g').nth(hour-1).getAttribute('class'),'current');
+   assert.match(await trend.getAttribute('aria-valuetext'),/请求 \d+ 次，拒绝 \d+ 次/);
+ }
+ await trend.click({position:{x:7,y:50}});
+ assert.equal(await trend.getAttribute('aria-valuenow'),'1');
  await nav(a,'history');const [download]=await Promise.all([a.waitForEvent('download'),a.getByText('导出报告').click()]);
  assert.match(download.suggestedFilename(),/json$/);
  for(const w of [320,390,768,1024]){
