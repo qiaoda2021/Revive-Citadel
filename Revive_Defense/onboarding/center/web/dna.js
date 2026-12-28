@@ -110,9 +110,22 @@ const dnaWorkspace = (() => {
 
   function refresh() {
     run(async call => {
-      resetDetail();
+      // A list response is not a rebase: keep the inputs and their original base.
+      if (candidate) invalidate('已保留草稿。请重新验证后再确认。');
+      const selected = (candidate || record)?.source.site;
+      const previous = sites.find(entry => entry.site.id === selected?.id);
       ({ sites, samples } = await call({ action: 'list' }));
-      listSites();
+      listSites(selected);
+      const head = sites.find(entry => entry.site.id === selected?.id);
+      if (candidate && ((head?.version || 0) !== candidate.base || (head && head.site.origin !== selected.origin)))
+        invalidate('站点版本已变化。请先复制未保存的修改，再重新读取档案并核对差异。');
+      if (record && head?.version > previous?.version) {
+        write('version', '历史版本 v' + record.version);
+        show('edit', false);
+        show('restore', false);
+        show('history', false);
+        write('meta', '此站点已有更新。请重新读取档案后再编辑或恢复。');
+      }
       write('example', format(samples[0]));
       for (const [index, sample] of samples.entries()) {
         const button = el('sample-' + index);
@@ -304,7 +317,7 @@ const dnaWorkspace = (() => {
 
   function load(sample, file) {
     run(async call => {
-      resetDetail();
+      if (candidate) invalidate('已保留草稿。请重新验证后再确认。');
       let source = sample;
       if (file) {
         if (!file.size || file.size > 32768 || !/\.json$/i.test(file.name))
@@ -313,7 +326,10 @@ const dnaWorkspace = (() => {
         catch { throw new UserError('无法读取配置，请检查 JSON 格式。'); }
       }
       const base = sites.find(entry => entry.site.id === source?.site?.id)?.version || 0;
-      reviewed(await call({ action: 'preview', source, base }));
+      const result = await call({ action: 'preview', source, base });
+      if (file && candidate && !result.report.ok)
+        throw new UserError('导入的配置未通过隔离验证，已保留原草稿。');
+      reviewed(result);
     });
   }
 

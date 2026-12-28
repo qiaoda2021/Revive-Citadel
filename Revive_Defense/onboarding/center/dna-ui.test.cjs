@@ -78,6 +78,28 @@ for(const width of [1440,390,320])test('SiteDNA 档案 · 双店铺、编辑、�
   const note='开学季促销前先请店主确认';
   await page.fill('#dna-note-priceGuard',note);
   assert.equal(await page.isVisible('#dna-confirm:enabled'),false);
+  const retained=async()=>{
+    await view('候选版本 v2',first);
+    assert.equal(await page.inputValue('#dna-note-priceGuard'),note);
+    assert.equal(await page.inputValue('#dna-threshold'),'35');
+    assert.equal(await page.isChecked('#dna-ack'),false);
+    assert.ok(await page.isDisabled('#dna-confirm'));
+  };
+  await act('list','#dna-refresh');
+  await retained();
+  await act('preview','#dna-preview');
+  await click('#dna-ack:enabled');
+  await page.waitForSelector('#dna-confirm:enabled');
+  for(const content of ['{','{}']){
+    await upload(content);
+    await page.waitForSelector('#dna-error');
+    await retained();
+  }
+  const invalidOther=structuredClone(samples[1]);
+  invalidOther.entities.orders=invalidOther.entities.orders.filter(field=>field!=='uid');
+  await request('preview',()=>upload(JSON.stringify(invalidOther)));
+  await page.locator('#dna-error').filter({hasText:'未通过隔离验证'}).waitFor();
+  await retained();
   const amended=await act('preview','#dna-preview');
   assert.equal(amended.report.ok,true);
   assert.equal(amended.source.settings.maxPriceDrop,35);
@@ -179,6 +201,12 @@ test('两个标签页修改同一站点，拒绝旧草稿，重读历史不会�
   await view(b,'当前版本 v2');
   await save(a);
   await a.locator('#dna-error').filter({hasText:'版本已变化'}).waitFor();
+  await a.click('#dna-refresh');
+  await a.locator(site).filter({hasText:'v2'}).waitFor();
+  assert.equal(await a.inputValue('#dna-threshold'),'33');
+  assert.ok(await a.isDisabled('#dna-confirm'));
+  await a.click('#dna-preview');
+  await a.locator('#dna-error').filter({hasText:'版本已变化'}).waitFor();
   await a.click(site);
   await view(a,'当前版本 v2');
   assert.match(await a.innerText(site),/v2/);
@@ -188,4 +216,12 @@ test('两个标签页修改同一站点，拒绝旧草稿，重读历史不会�
   await a.click('#dna-sample-0');
   await view(a,'候选版本 v3');
   assert.match(await a.innerText('#dna-changes'),/29%/);
+  await save(a);
+  await view(a,'当前版本 v3');
+  await b.click('#dna-refresh');
+  await view(b,'历史版本 v2');
+  assert.ok(!await b.isVisible('#dna-edit')&&!await b.isVisible('#dna-history'));
+  await b.click(site);
+  await view(b,'当前版本 v3');
+  assert.ok(await b.isVisible('#dna-edit')&&await b.isVisible('#dna-history'));
 });
