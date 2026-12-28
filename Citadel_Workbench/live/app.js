@@ -19,7 +19,9 @@ function toast(text){
 }
 const iconPaths={
   back:'M20 12H4m6-6-6 6 6 6',
-  home:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  next:'M9 5l7 7-7 7',refresh:'M20 6v5h-5M4 18v-5h5M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4',
+  logo:'M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8.5 11.5l2.4 2.4 4.7-5',
+  home:'M5 3h3q2 0 2 2v3q0 2-2 2H5q-2 0-2-2V5q0-2 2-2ZM16 3h3q2 0 2 2v3q0 2-2 2h-3q-2 0-2-2V5q0-2 2-2ZM5 14h3q2 0 2 2v3q0 2-2 2H5q-2 0-2-2v-3q0-2 2-2ZM16 14h3q2 0 2 2v3q0 2-2 2h-3q-2 0-2-2v-3q0-2 2-2Z',
   risks:'M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM12 7v5m0 4h.01',
   traffic:'M2 12h4l3-9 5 18 4-12 2 3h2',
   memory:'M3 3c11 0 6 18 18 18M21 3C9 3 14 21 3 21M6 4h12M9 8h6M9 16h6M6 20h12',
@@ -30,7 +32,7 @@ const iconPaths={
   orders:'M4 5h16v16H4zM8 3h8v5H8zM8 12h8M8 16h5',
   customers:'M15 9a4 4 0 1 1-8 0 4 4 0 0 1 8 0M3 21v-2q0-5 8-5t8 5v2',
   settings:'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
-  menu:'M3 6h18M3 12h18M3 18h18',close:'M6 6l12 12M18 6 6 18',
+  menu:'M5 11a1 1 0 1 0 0 2 1 1 0 1 0 0-2M12 11a1 1 0 1 0 0 2 1 1 0 1 0 0-2M19 11a1 1 0 1 0 0 2 1 1 0 1 0 0-2',close:'M6 6l12 12M18 6 6 18',
   scan:'M3 8V3h5m8 0h5v5m0 8v5h-5M8 21H3v-5M2 12h20',
   arrow:'M4 12h16m-6-6 6 6-6 6',download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
   done:'M4 12l5 5L20 6',exit:'M10 4H4v16h6M9 12h12m-5-5 5 5-5 5'
@@ -41,16 +43,24 @@ function backToSite(){
   if(session?.online===false||(!session&&location.protocol!=='https:'))return '';
   return '<a class="site-link" href="/?lang=zh">'+icon('back')+'返回官网</a>';
 }
-const brand='<div class="brand"><span>'+icon('risks')+'</span>Revive</div>';
+const brand='<div class="brand"><span>'+icon('logo')+'</span>Revive</div>';
 const button=(a,t,v='',cls='')=>'<button type="button" class="'+cls+'" data-a="'+a+'" data-v="'+esc(v)+'">'+t+'</button>';
-const link=(p,t,cls='')=>'<a class="'+cls+'" href="#'+p+'">'+t+'</a>';
+const link=(p,t,cls='')=>'<a class="'+cls+'" href="#'+p+'"'+(cls==='selected'?' aria-current="page"':'')+'>'+t+'</a>';
 const tag=(t,cls='')=>'<span class="tag '+cls+'">'+esc(t)+'</span>';
 const labels={ready:'待批准',open:'可加强',failed:'验证失败',active:'已生效',pass:'通过',review:'请复核',block:'建议阻断',placed:'已下单',requested:'退货待处理',returned:'已退货',declined:'退货已拒绝'};
 const badge=s=>tag(labels[s],s);
 const names={home:'安全总览',risks:'风险与修复',traffic:'访问防护',memory:'业务记忆',history:'操作记录',check:'内容检查',send:'发送前检查',shop:'商品管理',orders:'订单与退货',customers:'顾客',settings:'系统设置'};
 function nav(){
   const rows=keys=>keys.map(k=>link(k,icon(k)+(k==='shop'&&!owner()?'浏览商品':names[k]),k===page?'selected':'')).join('');
-  return brand+'<nav>'+(owner()?rows(['home'])+'<small>网站防护</small>'+rows(['risks','traffic','memory','history'])+'<small>内容安全</small>'+rows(['check','send'])+'<small>Revive 商城</small>'+rows(['shop','orders','customers','settings']):rows(['shop','orders']))+'</nav>';
+  return brand+'<nav aria-label="工作台导航">'+(owner()?rows(['home'])+'<small>网站防护</small>'+rows(['risks','traffic','memory','history'])+'<small>内容安全</small>'+rows(['check','send'])+'<small>Revive 商城</small>'+rows(['shop','orders','customers','settings']):rows(['shop','orders']))+'</nav>';
+}
+// Compact navigation shares the same routes and role restrictions as the sidebar.
+function compactNav(){
+  const tabs=owner()?{home:'总览',risks:'规则',traffic:'防护',orders:'订单'}:{shop:'商品',orders:'订单'};
+  const items=Object.entries(tabs).map(([key,title])=>
+    link(key,icon(key)+title,key===page?'selected':'')).join('');
+  return '<div class="dock"><nav aria-label="快捷导航">'+items+'</nav>'+
+    '<button type="button" class="menu" data-a="nav" aria-label="菜单" aria-haspopup="dialog" aria-controls="drawer">'+icon('menu')+'</button></div>';
 }
 const empty=txt=>'<p class="empty">'+txt+'</p>';
 const heading=(title,sub='',actions='')=>'<header><div><h1>'+title+'</h1>'+(sub?'<p>'+sub+'</p>':'')+'</div><div class="actions">'+actions+'</div></header>';
@@ -63,24 +73,125 @@ function login(register=false){
   const first=session.setup&&(!session.online||target()==='setup');
   const mode=first?'setup':register?'register':'login';
   const title=first?'设置店主账号':register?'注册顾客账号':'登录 Revive';
-  return '<div class="welcome"><div class="intro"><div class="intro-top">'+brand+backToSite()+'</div>'+helix()+'<div><small>REVIVE  /  '+(session.online?'ONLINE':'LOCAL')+'</small><h1>守好每一笔订单</h1><p>管理商品、处理退货，在副本中验证每一条新规则。</p></div></div>'+
-    '<main><form id="'+mode+'" class="auth"><small>'+(session.online?'Revive 商城':'本机商城 · SQLite')+'</small><h1>'+title+'</h1>'+
+  return '<div class="welcome"><div class="intro"><div class="intro-top">'+brand+backToSite()+'</div>'+
+    ribbons+shield('brand')+'<div class="welcome-copy"><h2>守好每一笔订单。</h2><p>管理商品与退货，在副本中验证新规则。</p></div></div>'+
+    '<main><form id="'+mode+'" class="auth"><small>'+(session.online?'Revive 商城':'Revive 本机商城')+'</small><h1>'+title+'</h1>'+
     (first?'<p>'+(session.online?'请使用服务器生成的一次性初始化码。':'首次使用，请从 Revive 启动窗口复制一次性初始化码。')+'只有店主能管理商城和批准规则。</p><label>初始化码<input required name="key" autocomplete="off" type="password"></label>':'')+
     '<label>用户名<input name="name" required minlength="2" maxlength="32" autocomplete="username"></label>'+
     '<label>密码<input name="password" required minlength="12" maxlength="128" type="password" placeholder="至少 12 位" autocomplete="'+(mode==='login'?'current-password':'new-password')+'"></label>'+
     '<button class="main">'+title+icon('arrow')+'</button><p class="error" role="alert"></p>'+
     (first?(session.online?link('login','返回登录','text'):''):link(register?'login':'register',register?'已有账号，返回登录':'注册顾客账号','text'))+'</form></main></div>';
 }
-function helix(){
-  let svg='<svg class="helix" viewBox="0 0 210 270" aria-hidden="true"><g transform="rotate(27 105 135)">';
-  for(let i=-10;i<81;i++){
-    const a=i*.105,y=i*4,x=52*Math.cos(a);
-    const dot=(d,r,c)=>'<circle cx="'+(105+d)+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>';
-    if(i%2===0)svg+='<path d="M'+(105+x)+' '+y+'h'+(-2*x)+'" stroke="#70e0ed" opacity=".4" stroke-dasharray="1 3"/>';
-    svg+=dot(x,2.7+1.4*Math.sin(a),'#4eeed6')+dot(-x,2.7-1.4*Math.sin(a),'#7dafff');
-  }
-  return svg+'</g></svg>';
+// Decorative artwork is entirely local. The status glyph follows the last
+// inspection, never the number of optional rules a merchant has enabled.
+function shield(mark){
+  const symbol={
+    pass:'M66 109L92 135L144 80',
+    alert:'M104 74V113M104 143V144',
+    pending:'M104 78V111L126 125',
+    brand:'M69 143V79H108A24 24 0 0 1 108 127H92M111 127L133 149'
+  }[mark];
+  return `<svg class="shield" aria-hidden="true" viewBox="0 0 290 260">
+    <defs>
+      <linearGradient id="rv-edge" x1="0" x2=".25" y2="1">
+        <stop stop-color="#4e8de1"/><stop offset=".12" stop-color="#d8efff"/>
+        <stop offset=".21" stop-color="#f9ffff"/><stop offset=".24" stop-color="#b2d9ff"/>
+        <stop offset=".37" stop-color="#619aff"/><stop offset=".62" stop-color="#3875e6"/>
+        <stop offset=".73" stop-color="#9bc8ff"/><stop offset=".88" stop-color="#4089fc"/>
+        <stop offset="1" stop-color="#1152c2"/>
+      </linearGradient>
+      <linearGradient id="rv-rim" x1=".15" x2=".85" y2="1">
+        <stop stop-color="#fff"/><stop offset=".19" stop-color="#bee7ff"/>
+        <stop offset=".35" stop-color="#ecffff"/><stop offset=".61" stop-color="#6caaff"/>
+        <stop offset=".79" stop-color="#d4eaff"/><stop offset="1" stop-color="#7eabff"/>
+      </linearGradient>
+      <linearGradient id="rv-face" x1=".25" x2=".77" y2="1">
+        <stop stop-color="#83d9ff"/><stop offset=".26" stop-color="#439dff"/>
+        <stop offset=".62" stop-color="#126cff"/><stop offset="1" stop-color="#3543de"/>
+      </linearGradient>
+      <radialGradient id="rv-reflect" cx=".08" cy=".95" r=".84">
+        <stop stop-color="#bdfaff"/><stop offset=".42" stop-color="#4fcdff" stop-opacity=".95"/>
+        <stop offset=".9" stop-color="#138dff" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="rv-light" x1=".2" x2=".9" y2=".6">
+        <stop stop-color="#fff" stop-opacity=".69"/><stop offset=".49" stop-color="#e7fcff" stop-opacity=".14"/>
+        <stop offset="1" stop-color="#caedff" stop-opacity=".05"/>
+      </linearGradient>
+      <linearGradient id="rv-check" x2=".2" y2="1">
+        <stop stop-color="#fff"/><stop offset=".65" stop-color="#fff"/><stop offset="1" stop-color="#cceaff"/>
+      </linearGradient>
+      <radialGradient id="rv-shadow">
+        <stop stop-color="#2257dd" stop-opacity=".37"/><stop offset="1" stop-color="#7299ff" stop-opacity="0"/>
+      </radialGradient>
+      <path id="rv-shape" d="M99 12Q105 9 111 12L178 38Q188 42 188 53V96C188 153 156 193 110 215Q104 218 98 215C49 191 20 149 20 94V53Q20 43 30 39Z"/>
+      <clipPath id="rv-clip"><use href="#rv-shape"/></clipPath>
+    </defs>
+    <ellipse cx="150" cy="239" rx="123" ry="15" fill="url(#rv-shadow)"/>
+    <g transform="matrix(.94 -.075 .018 1 35 7)">
+      <use href="#rv-shape" transform="translate(14 4)" fill="url(#rv-edge)" stroke="#649cf0" stroke-width="1"/>
+      <use href="#rv-shape" transform="translate(10 3)" fill="url(#rv-edge)" stroke="white" stroke-opacity=".68" stroke-width="1.4"/>
+      <use href="#rv-shape" transform="translate(4 2)" fill="url(#rv-edge)" stroke="#518ce9" stroke-opacity=".5"/>
+      <use href="#rv-shape" fill="url(#rv-rim)" stroke="white" stroke-width="2"/>
+      <use href="#rv-shape" transform="translate(5 6) scale(.95 .95)" fill="url(#rv-edge)" stroke="#5999f9" stroke-width=".7"/>
+      <g transform="translate(9.4 10.5) scale(.91 .9)">
+        <use href="#rv-shape" fill="url(#rv-face)" stroke="#b9e2ff" stroke-width="2"/>
+        <use href="#rv-shape" fill="url(#rv-reflect)"/>
+        <g clip-path="url(#rv-clip)">
+          <path d="M0 0H213V35Q158 106 0 109Z" fill="url(#rv-light)"/>
+          <path d="M30 174Q144 162 200 77V232H30Z" fill="#155ff5" opacity=".21"/>
+          <path d="M40 186Q171 159 184 72Q186 166 104 211Z" fill="url(#rv-light)" opacity=".5"/>
+          <path d="M28 112V57Q28 48 35 45L100 18" fill="none" stroke="white" stroke-width="2" opacity=".55"/>
+        </g>
+      </g>
+      <g fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="17">
+        <path d="${symbol}" stroke="#1948cf" opacity=".35" transform="translate(2 5)"/>
+        <path d="${symbol}" stroke="#96c9ff" transform="translate(1 2.5)"/>
+        <path d="${symbol}" stroke="url(#rv-check)"/>
+      </g>
+    </g>
+  </svg>`;
 }
+
+const ribbons=`<svg class="ribbons" viewBox="0 0 760 260" preserveAspectRatio="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="rv-wave" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="white" stop-opacity=".84"/><stop offset=".48" stop-color="white" stop-opacity=".14"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <path d="M0 124C310 14 430 348 760 46V280H0Z" fill="url(#rv-wave)" opacity=".65"/>
+  <path d="M0 238C319 243 405 19 760 134V280H0Z" fill="url(#rv-wave)" opacity=".72"/>
+  <path d="M0 104C259 -6 435 384 760 75M0 185C307 249 422 31 760 146" stroke="white" fill="none" opacity=".7"/>
+  <path d="M0 163C162 42 520 385 760 105V290H0Z" fill="url(#rv-wave)" opacity=".56"/>
+</svg>`;
+
+function helix(){
+  const nodes=[],rungs=[];
+  for(let i=0;i<54;i++){
+    const phase=i*.145-.5,y=i*5-12,x=43*Math.cos(phase);
+    if(i%2===0)rungs.push('<path d="M'+(90-x)+' '+y+'h'+(x*2)+'"/>');
+    for(const side of [-1,1]){
+      const z=side*Math.sin(phase);
+      nodes.push({z,cx:90+side*x,y,fill:side===1?'violet':'blue'});
+    }
+  }
+  return `<svg class="helix" viewBox="0 0 180 240" aria-hidden="true">
+    <defs>
+      <radialGradient id="rv-violet" cx=".29" cy=".19" r=".87">
+        <stop stop-color="#faf6ff"/><stop offset=".5" stop-color="#b298ff"/><stop offset="1" stop-color="#7656ee"/>
+      </radialGradient>
+      <radialGradient id="rv-blue" cx=".3" cy=".18" r=".86">
+        <stop stop-color="#ecffff"/><stop offset=".5" stop-color="#62c8ff"/><stop offset="1" stop-color="#3177fc"/>
+      </radialGradient>
+    </defs>
+    <g transform="rotate(32 90 120)">
+      <g stroke="#798aff" stroke-width="1.9" stroke-dasharray="1 4" opacity=".6">${rungs.join('')}</g>
+      ${nodes.sort((a,b)=>a.z-b.z).map(({cx,y,z,fill})=>
+        '<circle cx="'+cx.toFixed(1)+'" cy="'+y+'" r="'+(4.9+z*1.4).toFixed(1)+'" opacity="'+(.81+z*.19).toFixed(2)+'" fill="url(#rv-'+fill+')"/>').join('')}
+    </g>
+  </svg>`;
+}
+
 function table(cols,rows,blank='暂无记录'){
   return rows.length?'<div class="list"><div class="row th">'+cols.map(c=>'<span>'+c+'</span>').join('')+'</div>'+
   rows.map(row=>'<div class="row">'+row.map((v,i)=>'<div data-col="'+cols[i]+'">'+v+'</div>').join('')+'</div>').join('')+'</div>':empty(blank);
@@ -89,21 +200,42 @@ const report=()=>'<a class="button" href="'+apiRoot+'report?hours='+hours+'" dow
 function tests(list){
   return list.map(c=>'<div class="test">'+tag(c.ok?'通过':'失败',c.ok?'pass':'failed')+'<div><b>'+esc(c.name)+'</b><p>'+esc(c.detail)+'</p></div></div>').join('');
 }
+function inspection(){
+  const run=state.lastRun;
+  const total=run?.checks.length??0;
+  const failed=run?.checks.filter(c=>!c.ok).length??0;
+  const mark=!total||run.version!==state.version?'pending':failed?'alert':'pass';
+  const title=!total?'等待首次巡检':mark==='pending'?'新规则待巡检':
+    failed?failed+' 项检查需要复核':total+' 项检查全部通过';
+  const note=!total?'启动巡检，验证商城的业务规则。':
+    mark==='pending'?'当前规则为 v'+state.version+'，上次巡检对应 v'+run.version+'。':
+    date(run.at)+' · 规则 v'+run.version;
+  const summary=mark==='pending'?'巡检状态':failed?'需要关注':'最近巡检';
+  return '<section class="card inspection '+mark+'">'+ribbons+shield(mark)+
+    '<div class="inspection-copy"><div class="status">'+summary+'</div>'+
+    '<h2>'+title+'</h2><p>'+note+'</p><div class="actions">'+
+    button('patrol',icon('scan')+'立即巡检','','main')+
+    (run?button('run',(mark==='pending'?'查看上次巡检':'查看详情')+icon('next'),'','text'):'')+'</div></div></section>';
+}
+
 function home(){
-  const run=state.lastRun, ok=run?.checks.every(x=>x.ok), rules=state.rules;
+  const rules=state.rules;
   const open=rules.filter(r=>r.status!=='active'),next=open.find(r=>r.status==='ready')||open[0];
   const active=rules.length-open.length;
-  const stat=(p,k,n,label)=>link(p,'<div>'+icon(k)+label+'</div><strong>'+n+'</strong>'+icon('arrow'),'card stat');
-  return heading('安全总览','最近巡检 · '+(run?date(run.at):'尚未完成'),link('traffic',icon('traffic')+'实时拦截','button')+report()+button('patrol',icon('scan')+'立即巡检','','main'))+
-  '<div class="stats">'+stat('risks','risks',open.length,'待评估规则')+stat('memory','memory',active,'已启用规则')+
-  stat('traffic','traffic',state.trend.reduce((n,b)=>n+b.n,0),'24 小时请求')+stat('history','check',state.count,'内容与发送检查')+'</div>'+
-  '<div class="duo"><section class="card task"><div class="line"><h2>下一步</h2>'+(next?badge(next.status):tag('全部已启用','active'))+'</div>'+
-  '<h3>'+(next?next.title:'查看最近的巡检结果')+'</h3><p>'+(next?next.impact:'规则运行在Revive 商城，巡检每 15 分钟执行一次。')+'</p>'+
-  '<div class="actions">'+(next?button('rule',next.status==='ready'?'审阅并批准':'查看规则'+icon('arrow'),next.id,'main'):'')+
-  button('run',ok?'巡检通过 · '+run.checks.length+' 项':'查看巡检异常','',ok?'text':'warn')+'</div></section>'+
-  '<section class="card dna">'+helix()+'<b>'+icon('memory')+'SiteDNA</b><h3>规则版本 v'+state.version+'</h3><p>发布前在副本中验证，<br>保留每次变更记录。</p>'+link('memory','查看业务记忆 '+icon('arrow'),'button')+'</section></div>'+
-  '<section class="card"><div class="line"><h2>商城动态</h2>'+link('orders','全部订单 '+icon('arrow'),'text')+'</div>'+
-  (shop.products.length?ordersTable(shop.orders.slice(0,5)):empty('还没有商品。'+link('shop','添加第一件商品','text')))+'</section>';
+  const stat=(p,k,n,label)=>link(p,'<div><span>'+icon(k)+'</span>'+label+'</div><strong>'+
+    n.toLocaleString('zh-CN')+'</strong>'+icon('next'),'card stat');
+  return heading('安全总览','',link('traffic',icon('traffic')+'实时拦截','button')+report())+
+    inspection()+
+    '<div class="stats">'+stat('risks','risks',open.length,'待评估规则')+stat('memory','memory',active,'已启用规则')+
+    stat('traffic','traffic',state.trend.reduce((n,b)=>n+b.n,0),'24 小时请求')+stat('history','check',state.count,'内容与发送检查')+'</div>'+
+    '<div class="duo"><section class="card task"><div class="line"><h2>下一步</h2>'+(next?badge(next.status):tag('全部已启用','active'))+'</div>'+
+    '<h3>'+(next?next.title:'查看已启用的规则')+'</h3><p>'+(next?next.impact:'当前规则均已启用。可在业务记忆中查看每次变更。')+'</p>'+
+    '<div class="actions">'+(next?button('rule',(next.status==='ready'?'审阅并批准':'查看规则')+icon('next'),next.id,'text'):
+      link('risks','查看全部规则'+icon('next'),'text'))+'</div></section>'+
+    '<section class="card dna">'+helix()+'<h2>SiteDNA</h2><h3>规则版本 v'+state.version+'</h3><p>在副本中验证，保留每次变更。</p>'+
+    link('memory','查看业务记忆'+icon('next'),'text')+'</section></div>'+
+    '<section class="card"><div class="line"><h2>商城动态</h2>'+link('orders','全部订单'+icon('next'),'text')+'</div>'+
+    (shop.products.length?ordersTable(shop.orders.slice(0,5)):empty('还没有商品。'+link('shop','添加第一件商品','text')))+'</section>';
 }
 function rulesPage(){
   return heading('风险与修复','下列是当前配置可加强的地方。它们不代表已发生安全事件。',button('patrol','立即巡检','','main'))+
@@ -111,7 +243,7 @@ function rulesPage(){
 }
 const match=(s,status='')=>(!filter||filter===status)&&s.toLowerCase().includes(query.trim().toLowerCase());
 function search(options){
-  return '<div class="line filters"><select aria-label="筛选" id="filter">'+options.map(([v,t])=>'<option value="'+v+'" '+(v===filter?'selected':'')+'>'+t+'</option>').join('')+'</select><input type="search" id="search" aria-label="搜索" placeholder="搜索" value="'+esc(query)+'"></div>';
+  return '<div class="line filters"><select aria-label="筛选" id="filter">'+options.map(([v,t])=>'<option value="'+v+'" '+(v===filter?'selected':'')+'>'+t+'</option>').join('')+'</select><input type="search" id="search" aria-label="搜索" placeholder="'+({risks:'搜索保护规则',shop:'搜索商品名称',orders:'搜索商品、顾客或订单号'})[page]+'" value="'+esc(query)+'"></div>';
 }
 function ruleRows(){
   return table(['保护规则','涉及功能','当前状态','操作'],state.rules.filter(r=>match(r.area+r.title,r.status)).map(r=>[
@@ -201,22 +333,72 @@ async function refreshFeed(){
   }finally{if(epoch===feedEpoch)delete panel.dataset.loading}
 }
 function traffic(){
-  return heading('访问防护','Revive 防御层 · 仅店主可见',['6','24'].map(v=>button('hours',v+' 小时',v,+v===hours?'main':'')).join(''))+
+  const period=[6,24].map(v=>'<button type="button" data-a="hours" data-v="'+v+'" aria-pressed="'+(v===hours)+'">'+v+' 小时</button>').join('');
+  return heading('访问防护','Revive 防御层 · 仅店主可见','<div class="period" role="group" aria-label="统计时段">'+period+'</div>')+
     '<section class="card" id="defense-feed"><div class="line"><h2>'+icon('risks')+'实时拦截</h2><div class="feed-status">正在同步…</div></div>'+
     '<div class="feed-metrics"></div><p class="feed-caption"></p><div class="feed-list" tabindex="0" role="region" aria-label="最近拦截记录"></div></section>'+
     '<div id="business">'+businessTraffic()+'</div>';
 }
-function businessTraffic(){
+function hourInfo(index){
+  const item=state.trend[index];
+  const end=index===state.trend.length-1?state.now:state.trend[index+1].at;
+  const clock=ms=>new Date(ms).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
+  const start=new Date(item.at).toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'});
+  return {time:start+' '+clock(item.at)+' – '+clock(end),requests:'请求 '+item.n+' 次',denied:'拒绝 '+item.denied+' 次'};
+}
+function showHour(chart,index){
+  if(!chart.isConnected||index<0||index>=state.trend.length)return;
+  const {time,requests,denied}=hourInfo(index);
+  const detail=chart.previousElementSibling;
+  detail.children[0].textContent=time;
+  detail.children[1].textContent=requests;
+  detail.children[2].textContent=denied;
+  chart.querySelector('.current')?.classList.remove('current');
+  chart.querySelectorAll('g')[index].classList.add('current');
+  chart.setAttribute('aria-valuenow',index+1);
+  chart.setAttribute('aria-valuetext',[time,requests,denied].join('，'));
+}
+function businessSummary(){
   const total=state.trend.reduce((n,x)=>n+x.n,0),bad=state.trend.reduce((n,x)=>n+x.denied,0);
+  return '<h2>商城与账号 · '+total+' 次请求</h2>'+tag('业务拒绝 '+bad+' 次','ready');
+}
+function businessBars(){
   const high=Math.max(1,...state.trend.map(x=>x.n));
-  const times=state.trend.map(x=>date(x.at));
-  const bars=state.trend.map((x,i)=>{
+  return state.trend.map((x,i)=>{
     const h=Math.round(130*x.n/high),d=Math.round(130*x.denied/high);
-    return '<g><title>'+times[i]+' · '+x.n+' 次，拒绝 '+x.denied+' 次</title><rect fill="#dce9ed" x="'+(i*28+4)+'" y="10" width="20" height="130" rx="3"/><rect fill="#099b8b" x="'+(i*28+4)+'" y="'+(140-h)+'" width="20" height="'+h+'" rx="2"/><rect fill="#c15b30" x="'+(i*28+4)+'" y="'+(140-d)+'" width="20" height="'+d+'"/></g>';
+    const left=i*28+4;
+    return '<g'+(i===state.trend.length-1?' class="current"':'')+'>'+
+      '<rect class="slot" x="'+left+'" y="10" width="20" height="130" rx="4"/>'+
+      '<rect class="requests" x="'+left+'" y="'+(140-h)+'" width="20" height="'+h+'" rx="3"/>'+
+      '<rect class="rejections" x="'+left+'" y="'+(140-d)+'" width="20" height="'+d+'"/></g>';
   }).join('');
-  return '<section class="card"><div class="line"><h2>商城与账号 · '+total+' 次请求</h2>'+tag('业务拒绝 '+bad+' 次','ready')+'</div>'+
-    '<svg class="chart" viewBox="0 0 '+(state.hours*28)+' 152" preserveAspectRatio="none" role="img" aria-label="每小时请求趋势">'+bars+'</svg><div class="line"><small>'+times[0]+'</small><small>'+date(state.now)+'</small></div><p>每格一小时。橙色表示权限或限频拒绝（401、403、429）。</p></section>'+
-    '<section class="card"><h2>最近业务请求 · 最多 100 条</h2><p>工作台自动刷新不计入。业务拒绝和服务错误单独显示。</p>'+table(['时间','接口','状态码','结果'],state.traffic.map(r=>[date(r.at),esc(r.endpoint),r.status,r.status<400?tag('成功','pass'):r.status>=500?tag('服务错误','failed'):[401,403,429].includes(r.status)?tag('业务拒绝','ready'):tag('请求未完成')]))+'</section>';
+}
+function businessRange(){
+  return '<small>'+date(state.trend[0].at)+'</small><small>'+date(state.now)+'</small>';
+}
+function businessRequests(){
+  return '<h2>最近业务请求 · 最多 100 条</h2><p>工作台自动刷新不计入。业务拒绝和服务错误单独显示。</p>'+table(['时间','接口','状态码','结果'],state.traffic.map(r=>[date(r.at),esc(r.endpoint),r.status,r.status<400?tag('成功','pass'):r.status>=500?tag('服务错误','failed'):[401,403,429].includes(r.status)?tag('业务拒绝','ready'):tag('请求未完成')]));
+}
+function refreshBusiness(chart){
+  // Keep the slider itself mounted. The buckets roll with the current time,
+  // so preserve the selected position within the same reporting window.
+  const selected=Number(chart.getAttribute('aria-valuenow'))-1;
+  $('#business-summary').innerHTML=businessSummary();
+  chart.innerHTML=businessBars();
+  showHour(chart,selected);
+  $('#business-range').innerHTML=businessRange();
+  $('#business-requests').innerHTML=businessRequests();
+}
+function businessTraffic(){
+  const {time,requests,denied}=hourInfo(state.trend.length-1);
+  return '<section class="card"><div id="business-summary" class="line">'+businessSummary()+'</div>'+
+    '<div class="hour-detail"><time>'+time+'</time><span>'+requests+'</span><span>'+denied+'</span></div>'+
+    '<svg class="chart" viewBox="0 0 '+(state.hours*28)+' 152" preserveAspectRatio="none" tabindex="0" role="slider" '+
+    'aria-label="按小时查看请求" aria-valuemin="1" aria-valuemax="'+state.hours+'" aria-valuenow="'+state.hours+'" '+
+    'aria-valuetext="'+[time,requests,denied].join('，')+'">'+businessBars()+'</svg>'+
+    '<div id="business-range" class="line">'+businessRange()+'</div>'+
+    '<p>每格一小时。点按或用方向键查看，橙色为权限或限频拒绝（401、403、429）。</p></section>'+
+    '<section class="card" id="business-requests">'+businessRequests()+'</section>';
 }
 function historyPage(){
   return heading('操作记录','最近 100 条操作和 50 次内容检查。JSON 报告包含全部操作和检查。',report()+button('txt','导出 TXT'))+
@@ -250,7 +432,7 @@ function settingsForm(c){
     '<label>官方接口地址<input readonly value="'+esc(c.url)+'"></label>'+
     '<div class="line"><label for="ai-key">API 密钥</label><a class="text" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener noreferrer">获取密钥 ↗</a></div>'+
     '<input id="ai-key" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="'+(c.configured?'已保存，留空沿用原密钥':'请输入 DeepSeek API 密钥')+'" '+(c.configured?'':'required')+'>'+
-    '<label class="inline"><input name="enabled" type="checkbox" '+(!c.configured||c.enabled?'checked':'')+'>启用 AI 复核</label>'+
+    '<label class="inline"><input name="enabled" type="checkbox" role="switch" '+(!c.configured||c.enabled?'checked':'')+'>启用 AI 复核</label>'+
     '<p>测试连接会调用一次付费模型，不保存设置。保存后立即生效，不会自动测试。</p>'+
     '<div class="actions"><button class="main" value="save">保存配置</button><button value="test">测试连接</button>'+
     (c.configured?button('removeAI','删除配置','','warn'):'')+'</div></fieldset>'+
@@ -284,7 +466,7 @@ function productRows(){
 }
 function editProduct(v){
   const p=shop.products.find(x=>x.id===+v);
-  modal(p?'编辑商品':'新增商品','<form id="product" data-id="'+v+'"><label>商品名称<input name="name" required maxlength="80" value="'+esc(p?.name)+'"></label><label>价格（元）<input name="price" type="number" min="0.01" max="1000000" step="0.01" value="'+(p?(p.cents/100).toFixed(2):'')+'" required></label><label>库存（件）<input name="stock" type="number" min="0" max="1000000" value="'+(p?.stock??'')+'" required></label><label class="inline"><input name="active" type="checkbox" '+(p&&!p.active?'':'checked')+'>上架销售</label><footer><button class="main">保存商品</button></footer></form>');
+  modal(p?'编辑商品':'新增商品','<form id="product" data-id="'+v+'"><label>商品名称<input name="name" required maxlength="80" value="'+esc(p?.name)+'"></label><label>价格（元）<input name="price" type="number" min="0.01" max="1000000" step="0.01" value="'+(p?(p.cents/100).toFixed(2):'')+'" required></label><label>库存（件）<input name="stock" type="number" min="0" max="1000000" value="'+(p?.stock??'')+'" required></label><label class="inline"><input name="active" type="checkbox" role="switch" '+(p&&!p.active?'':'checked')+'>上架销售</label><footer><button class="main">保存商品</button></footer></form>');
 }
 function ordersTable(rows){
   return table(['商品与订单','金额','订单状态','操作'],rows.map(o=>[
@@ -305,7 +487,7 @@ function orderDetail(v){
      !owner()&&o.status==='placed'?'<form id="return" data-id="'+v+'"><label>退货说明<textarea name="reason" maxlength="500" required placeholder="请勿填写联系方式"></textarea></label><button>申请退货</button></form>':''));
 }
 function customers(){
-  return heading('顾客','仅显示Revive 商城注册的顾客账号。')+'<section class="card">'+table(['用户名','编号','累计订单','退货待处理'],shop.customers.map(u=>{
+  return heading('顾客','仅显示 Revive 商城注册的顾客账号。')+'<section class="card">'+table(['用户名','编号','累计订单','退货待处理'],shop.customers.map(u=>{
     const orders=shop.orders.filter(o=>o.uid===u.id);
     return [esc(u.name),'#'+u.id,orders.length,orders.filter(o=>o.status==='requested').length];
   }))+'</section>';
@@ -341,12 +523,17 @@ async function render(quiet=false,nextHours=hours){
     admin&&!['shop','orders','customers','send','check','settings'].includes(p)?api('state?hours='+nextHours):null,
     ['home','shop','orders','customers'].includes(p)?api(p==='home'?'shop?view=overview':'shop'):null]);
   if(seq!==serial || (quiet&&(dialog.open||busy||document.activeElement.matches('button,input,select,textarea,a'))))return;
+  const chart=quiet&&page==='traffic'&&p===page&&hours===nextHours&&$('#business .chart');
   page=p;session=s;state=data;shop=store;hours=nextHours;
   if(!quiet)dialog.close();
-  if(quiet&&p==='traffic'&&$('#business')){$('#business').innerHTML=businessTraffic();return}
+  if(chart){refreshBusiness(chart);return}
   const content=pages[p]();
   if(quiet&&$('main')&&$('.shell')){$('main').innerHTML=content;return}
-  app.innerHTML='<div class="shell"><aside>'+nav()+'</aside><div class="body"><div class="bar"><div>'+button('nav',icon('menu')+'<span class="sr">菜单</span>','','menu plain')+backToSite()+'<b>Revive 商城</b>'+tag(s.online?'在线服务':'本机服务','active')+'</div><div><small>'+ (admin?'店主':'顾客')+' · '+esc(s.user.name)+'</small>'+button('refresh','刷新','','text')+button('logout',icon('exit')+'退出','','plain')+'</div></div><main>'+content+'</main></div></div>';
+  app.innerHTML='<div class="shell"><aside>'+nav()+'</aside><div class="body">'+
+    '<div class="bar"><div>'+(backToSite()||icon('shop'))+'<b>Revive 商城</b>'+tag(s.online?'在线服务':'本机服务','active')+'</div>'+
+    '<div><small>'+(admin?'店主':'顾客')+' · '+esc(s.user.name)+'</small>'+
+    '<div class="tools">'+button('refresh',icon('refresh')+'刷新','','text')+button('logout',icon('exit')+'退出','','plain')+'</div></div></div>'+
+    compactNav()+'<main>'+content+'</main></div></div>';
   document.title=names[p]+' · Revive';
   if(p==='traffic')refreshFeed();
   if(p==='settings'){
@@ -445,10 +632,31 @@ async function click(a,v){
     }
   }
 }
+function readChart(event){
+  const chart=event.target.closest('.chart');
+  if(!chart||!state?.trend)return;
+  const bounds=chart.getBoundingClientRect();
+  const index=Math.floor((event.clientX-bounds.left)*state.trend.length/bounds.width);
+  if(index+1!==Number(chart.getAttribute('aria-valuenow')))showHour(chart,index);
+}
+document.addEventListener('pointermove',event=>{
+  if(event.pointerType==='mouse')readChart(event);
+});
+document.addEventListener('pointerdown',readChart);
+document.addEventListener('keydown',event=>{
+  const chart=event.target;
+  if(!chart.matches('.chart')||!state?.trend)return;
+  const i=Number(chart.getAttribute('aria-valuenow'))-1;
+  const positions={Home:0,End:state.trend.length-1,ArrowLeft:i-1,ArrowRight:i+1,ArrowDown:i-1,ArrowUp:i+1};
+  if(!Object.hasOwn(positions,event.key))return;
+  event.preventDefault();
+  showHour(chart,positions[event.key]);
+});
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');
   if(b)lock(()=>click(b.dataset.a,b.dataset.v));
   if(e.target.closest('dialog a'))dialog.close();
+  if(e.target.closest('.dock a[aria-current="page"]'))window.scrollTo(0,0);
 });
 document.addEventListener('submit',e=>{
   e.preventDefault();

@@ -13,6 +13,18 @@
 5. 回到店主窗口点“刷新”。在“订单与退货”检查说明并处理申请。在“访问防护”查看本次请求。“安全总览”和“操作记录”等页面每 15 秒尝试刷新，编辑时可手动刷新。
 6. 关闭启动窗口或按 Ctrl+C 停止。重启双击同一脚本。不要把本地数据库、密码、密钥或初始化码发到聊天里。
 
+## 界面和导航
+
+网页沿用 HTML、CSS 和原生 JavaScript，视觉参考 Apple 的[材质](https://developer.apple.com/design/human-interface-guidelines/materials)、[字体](https://developer.apple.com/design/human-interface-guidelines/typography)和[按钮](https://developer.apple.com/design/human-interface-guidelines/buttons)设计指南。界面跟随系统浅色或深色外观，支持浏览器字号缩放。在浏览器支持相应偏好时，调低透明度、增强对比度或减少动态效果会同步简化界面。图标和插画均在本地绘制。
+
+宽屏通过侧栏切换页面。在手机和平板上，店主可从底栏打开总览、规则、防护或订单，点右侧圆形菜单按钮可查看所有页面。顾客的快捷入口只有商品与订单。商品上架和 AI 复核开关在保存表单后生效。
+
+## 查看巡检与拦截
+
+店主登录后，安全总览显示最近一次巡检的时间、规则版本和通过情况。点击「查看详情」可逐项核对。若版本已经变化，页面会提示重新巡检。待评估的规则是可选配置，数量不代表攻击次数。
+
+在「访问防护」里切换 6 小时或 24 小时。点按或悬停在图表上可查看对应时段的请求和业务拒绝数。键盘用户可按 Tab 聚焦图表，再用方向键逐小时查看，用 Home 和 End 跳到两端。实际防御层的拦截记录单独显示，只有接入防御代理的实例才会提供。
+
 ## 验证实际规则
 
 在“风险与修复”中开启“防止商品误降价”。先点“在副本中验证”，查看结果，批准并确认。把 100 元商品直接改为 49 元会被拒绝。回到“业务记忆”撤回最新规则再试，价格修改应生效。旧订单始终保留成交价。只有单次下调超过 50% 的变更被拦截。
@@ -42,6 +54,6 @@ $env:NODE_PATH = "$HOME\revive-tools\node_modules"
 node --test *.test.mjs *.test.cjs
 ~~~
 
-[首次设置](proof/setup.png) · [桌面总览](proof/home.png) · [规则审批](proof/approval.png) · [窄屏总览](proof/phone.png)
+[登录页](proof/login.png) · [首次设置](proof/setup.png) · [桌面总览](proof/home.png) · [深色外观](proof/home-dark.png) · [规则审批](proof/approval.png) · [窄屏总览](proof/phone.png) · [访问防护](proof/traffic.png)
 
 本机和公网版都记录订单和退货库存，不收款、不退款、不发货。工作台只管理对应实例的商城和三种规则，未提供对外部站点的自动代码修复。当前未同步旧云端账号、数据库或全站服务器日志。原演示的英文界面、模拟事件、协作演练等继续保留在旧版中。
