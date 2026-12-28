@@ -35,7 +35,7 @@ export async function startCenter(options={}){
   const expires=Date.now()+300000;
   let until=0;
   const pending=new Set();
-  const state=()=>({...flow.read(),token});
+  const state=()=>({...flow.read(),windows:process.platform==='win32',token});
   async function serve(req,res){
     const respond=(status,data)=>res.writeHead(status,{...headers,'Content-Type':'application/json; charset=utf-8'})
       .end(JSON.stringify(data));
@@ -49,8 +49,33 @@ export async function startCenter(options={}){
       const {bytes,mime}=assets.get(path);
       return res.writeHead(200,{...headers,'Content-Type':mime}).end(bytes);
     }
-    if(!['/api/state','/api/action','/api/unlock','/api/kit','/api/guide','/api/approval'].includes(path))
+    if(!['/api/state','/api/action','/api/unlock','/api/kit','/api/guide','/api/approval','/api/report'].includes(path))
       return respond(404,{});
+    // The local pipe can submit only an authenticated receipt for the exact
+    // current step. No browser credentials, credentials in URLs or state responses.
+    if(path==='/api/report'){
+      const s=flow.read();
+      if(!session||Date.now()>=until||!post||req.headers.origin!==undefined||
+        req.headers['sec-fetch-site']!==undefined||req.headers['x-revive-delivery']!=='1'||
+        s.mode!=='server'||!s.kit?.guided||s.id!==req.headers['x-revive-site']||
+        String(s.revision)!==req.headers['x-revive-revision'])return respond(403,{});
+      const action=s.step===3?'install':s.step!==6?null:
+        s.active&&s.managed?'withdrawn':s.approved&&!s.active?'activate':null;
+      if(!action)return respond(409,{});
+      try{
+        const receipt=JSON.stringify(await json(req));
+        const check=req.headers['x-revive-check'];
+        if(check!==undefined){
+          const allowed=s.step===3?'doctor':s.active?'withdraw':s.managed?'deploy':'verify';
+          if(check!==allowed||receipt!=='{}'||(!s.active&&!(Date.now()<s.verifiedUntil))||
+            (s.step===6&&!s.active&&!(Date.now()<s.approval?.expires))||
+            s.revision!==flow.read().revision)return respond(409,{});
+          return res.writeHead(204,headers).end();
+        }
+        await flow.apply({action,revision:s.revision,receipt});
+        return res.writeHead(204,headers).end();
+      }catch{return respond(409,{})}
+    }
     if((post&&req.headers.origin!==origin)||(!post&&req.method!=='GET')||
        (req.headers['sec-fetch-site']&&req.headers['sec-fetch-site']!=='same-origin'))return denied();
     try{
