@@ -227,6 +227,34 @@ for(const width of [1440,390])test('自动接流与撤回 · 测试收据通过�
   assert.ok(await page.isVisible('#withdraw-result'));
 });
 
+test('恢复续验中的自动店铺，保留撤回收据导入且不允许直接重新批准',async t=>{
+  const {center}=await import('./state.mjs');
+  const {receipt}=await import('./proof.mjs');
+  let saved,txt,binding,clock=Date.now()-8*86400000;
+  const storage={close(){},load:()=>saved,save:data=>{saved=structuredClone(data)}};
+  const checks=[{title:'预检',detail:'模拟',passed:true}];
+  const flow=center({storage,now:()=>clock,lookup:()=>[[txt]],learn:()=>({ok:true,rules:checks}),
+    build:b=>{binding=b;return Buffer.from('test')}});
+  const step=(action,fields={})=>flow.apply({action,revision:flow.read().revision,...fields});
+  txt=(await step('add',{mode:'server',name:'测试店',origin:'shop.merchant.cn'})).challenge.value;
+  await step('verify');
+  await step('build');
+  await step('install',{receipt:JSON.stringify(receipt(binding,'ready',checks,null,clock))});
+  for(const action of ['check','observe','approveIngress'])await step(action);
+  clock=Date.now();
+  await step('renew');
+  await flow.close();
+  const {page,next,ready,click}=await start(t,320,{storage},'verify');
+  await click('#cancel-renew');
+  await ready('withdrawn');
+  assert.ok(!await page.isVisible('#approval-link')&&!await page.isVisible('#reapprove'));
+  await page.setInputFiles('#receipt',{name:'withdrawn.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify(receipt(binding,'withdrawn',checks)))});
+  await next('withdrawn');
+  await page.getByRole('heading',{name:'已撤回接流'}).waitFor();
+  assert.ok(await page.isVisible('#renew')&&!await page.isVisible('#next'));
+});
+
 test('恢复旧版安装进度时仅显示原目录手动命令和文件导入',async t=>{
   const {center}=await import('./state.mjs');
   const {receipt}=await import('./proof.mjs');

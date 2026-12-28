@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { posix } from 'node:path';
 
 // These pins also bind the installer to the version that passed the release drill.
-const release = 'c985b7188c7a763a4057f2a60e2eea717535722d9e73b2b478dc43435b69855f';
+const release = 'c58b8b3c6fd36cd9fe1166cfb4c44396eedc313ac6649635441ebca9726c4ee4';
 const shopPin = 'bb30207d9343b1d00581471a1324270393cea26ab1bdf364019899010a9701b5';
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const roles = ['store', 'agent'];
@@ -381,7 +381,7 @@ export function workflow(host, requireMaintenance) {
     const pass = detail => checks.push({ title, detail, passed: true });
     try {
       const ctx = context(options.site);
-      host.platform();
+      host.platform(action);
       directory(host, '/opt', true);
       directory(host, '/run', true);
       directory(host, wants);
