@@ -6,10 +6,13 @@ import {join} from 'node:path';
 import {random} from './proof.mjs';
 import {center,InputError} from './state.mjs';
 import {openVault} from './vault.mjs';
+import {archive,ArchiveError} from './dna/archive.mjs';
+import {BlueprintError} from './dna/blueprint.mjs';
 
-const assets=new Map(['index.html','app.css','app.js'].map((name,i)=>[
-  i===0?'/':'/'+name,{bytes:readFileSync(new URL('./web/'+name,import.meta.url)),
-    mime:['text/html','text/css','text/javascript'][i]+'; charset=utf-8'}
+const mime={html:'text/html',css:'text/css',js:'text/javascript'};
+const assets=new Map(['index.html','app.css','app.js','dna.js','dna.css'].map(name=>[
+  name==='index.html'?'/':'/'+name,{bytes:readFileSync(new URL('./web/'+name,import.meta.url)),
+    mime:mime[name.split('.').at(-1)]+'; charset=utf-8'}
 ]));
 const headers={
   'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
@@ -31,6 +34,7 @@ async function json(req){
 
 export async function startCenter(options={}){
   const flow=center(options);
+  const dna=archive(options);
   let ticket=random(),session,origin,token;
   const expires=Date.now()+300000;
   let until=0;
@@ -49,7 +53,7 @@ export async function startCenter(options={}){
       const {bytes,mime}=assets.get(path);
       return res.writeHead(200,{...headers,'Content-Type':mime}).end(bytes);
     }
-    if(!['/api/state','/api/action','/api/unlock','/api/kit','/api/guide','/api/approval','/api/report'].includes(path))
+    if(!['/api/state','/api/action','/api/unlock','/api/kit','/api/guide','/api/approval','/api/report','/api/dna'].includes(path))
       return respond(404,{});
     // The local pipe can submit only an authenticated receipt for the exact
     // current step. No browser credentials, credentials in URLs or state responses.
@@ -98,11 +102,19 @@ export async function startCenter(options={}){
         return res.writeHead(200,{...headers,'Content-Type':'application/octet-stream',
           'Content-Disposition':'attachment; filename="'+file.name+'"'}).end(file.bytes);
       }
-      if(!post||path!=='/api/action'||req.headers['x-revive-token']!==token)return denied();
+      if(!post||!['/api/action','/api/dna'].includes(path)||req.headers['x-revive-token']!==token)return denied();
       const data=await json(req);
+      if(path==='/api/dna'){
+        if(Date.now()>=until)return denied();
+        return respond(200,dna.apply(data));
+      }
       await flow.apply(data);
       return respond(200,{state:state()});
     }catch(error){
+      if(path==='/api/dna'){
+        const expected=error instanceof ArchiveError||error instanceof BlueprintError||error instanceof InputError;
+        return respond(expected?409:500,{error:expected?error.message:'无法读取或保存档案，请检查本机存储后重试。'});
+      }
       if(path==='/api/unlock')return respond(400,{error:'请使用本次启动器提供的完整链接。'});
       const rejected=error instanceof InputError;
       return respond(rejected?409:500,{error:rejected?error.message:
@@ -124,6 +136,7 @@ export async function startCenter(options={}){
       server.closeAllConnections();
       await stopped;
       await Promise.allSettled(pending);
+      dna.close();
       await flow.close();
     })();
   }};

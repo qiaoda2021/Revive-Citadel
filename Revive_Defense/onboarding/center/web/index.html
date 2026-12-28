@@ -7,6 +7,8 @@
   <meta name="referrer" content="no-referrer">
   <title>店铺接入中心 · Revive</title>
   <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/dna.css">
+  <script src="/dna.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
@@ -17,6 +19,12 @@
         Revive
       </div>
       <span class="product">店铺接入中心</span>
+      <button id="dna-open" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3c0 11 14 7 14 18M19 3c0 11-14 7-14 18M6 6h12M6 18h12M9 9h6M9 15h6"/></svg>SiteDNA 档案
+      </button>
+      <button id="dna-back" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5-7 7 7 7M3 12h18"/></svg>返回接入向导
+      </button>
       <button id="reset" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 3 8M3 4v7h7"/></svg>重新开始
       </button>
@@ -191,6 +199,7 @@
         </section>
 
         <section data-step="5" hidden>
+          <p class="dna-link"><button id="dna-shortcut" hidden>查看 SiteDNA 档案</button>本机档案独立保存，不替代本步验证与批准。</p>
           <div class="notice" id="dna-intro"><h2>SiteDNA 是店铺的业务规则清单</h2><p>用它记录哪些业务行为需要保持不变。请核对每条规则的适用范围和检查结果，再决定是否批准。</p></div>
           <div id="dna-result" hidden>
             <h2 id="dna-summary"></h2>
@@ -269,6 +278,78 @@
         </div>
       </article>
     </div>
+
+    <section id="dna-workspace" aria-labelledby="dna-title" hidden>
+      <div class="heading">
+        <h1 id="dna-title" tabindex="-1">SiteDNA 档案</h1>
+        <span class="dna-tag">仅保存在本机</span>
+      </div>
+      <p>使用虚构场景验证声明的业务规则。不会访问真实店铺、发布策略或批准接入。重置向导不删除已保存的档案。</p>
+      <p id="dna-error" role="alert" hidden></p>
+      <p id="dna-status" role="status"></p>
+      <div id="dna-body">
+        <section class="dna-sources dna-card" aria-label="选择站点或配置">
+          <div class="heading"><h2>我的站点</h2><button id="dna-refresh">刷新列表</button></div>
+          <div id="dna-sites"></div>
+          <label for="dna-file">导入业务配置</label>
+          <input type="file" id="dna-file" accept=".json,application/json" aria-describedby="dna-file-hint">
+          <p class="hint" id="dna-file-hint">仅导入有权使用的结构配置 JSON，不含订单、账号或密钥。同一站点再次导入可查看变化。</p>
+          <h2>试用虚构示例</h2>
+          <button id="dna-sample-0" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5v9l-9 5-9-5V8l9-5ZM3 8l9 5 9-5m-9 5v9M8 5l9 5"/></svg>
+            <span>纸鹤文具店<small>实物商品 · 库存与退货</small></span>
+          </button>
+          <button id="dna-sample-1" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1Zm0 0v14M5 9h4m6 0h4"/></svg>
+            <span>数字书店<small>数字商品 · 不管理库存</small></span>
+          </button>
+          <details id="dna-template">
+            <summary>查看配置示例</summary>
+            <pre id="dna-example"></pre>
+          </details>
+        </section>
+
+        <section id="dna-start" class="dna-card">
+          <div class="dna-cover">
+            <svg viewBox="0 0 280 100" aria-hidden="true">
+              <path d="M0 48C54-69 117 169 175 48S287 53 310 60"/>
+              <path d="M0 48C54 165 117-73 175 48S287 43 310 36"/>
+              <path d="M13 26v44m15-59v74m15-71v68m15-56v44m15-34v24m30-30v36m15-50v64m15-69v74m15-70v66m15-52v38m25-43v48m15-61v74m15-72v70m15-62v54m15-39v24"/>
+            </svg>
+            <h2>记录每家店的业务规则</h2>
+            <p>先选一份示例，或直接导入站点配置。</p>
+          </div>
+          <ol>
+            <li><strong>生成候选规则</strong><p>根据店铺声明的字段和设置，找出需要保持不变的业务行为。</p></li>
+            <li><strong>核对隔离验证结果</strong><p>可调整选用的规则、添加备注，修改后需要重新验证。</p></li>
+            <li><strong>确认后保存新版本</strong><p>查看每次变化，或把历史版本重新验证后恢复为新版。</p></li>
+          </ol>
+        </section>
+
+        <article id="dna-detail" class="dna-card" aria-labelledby="dna-site" hidden>
+          <div class="heading"><h2 id="dna-site" tabindex="-1"></h2><strong id="dna-version" class="dna-tag"></strong></div>
+          <p id="dna-meta"></p>
+          <div id="dna-history" class="dna-buttons" role="group" aria-label="版本历史"></div>
+          <div id="dna-view" class="dna-buttons">
+            <button id="dna-edit" class="primary">编辑规则</button>
+            <button id="dna-restore" class="primary">预览恢复为新版</button>
+            <button id="dna-retest">重新复验</button>
+          </div>
+          <details id="dna-structure"><summary>查看业务结构与配置</summary><pre id="dna-config"></pre></details>
+          <div id="dna-report" role="status"></div>
+          <div id="dna-rules"></div>
+          <section id="dna-changes" aria-label="版本差异"></section>
+          <section id="dna-review">
+            <p id="dna-hint"></p>
+            <label class="dna-check"><input id="dna-ack" type="checkbox" autocomplete="off" disabled>我已核对站点、规则和版本差异，确认保存到本机。</label>
+            <div class="dna-buttons">
+              <button id="dna-preview">重新验证</button>
+              <button id="dna-confirm" class="primary" disabled>确认保存</button>
+            </div>
+          </section>
+        </article>
+      </div>
+    </section>
   </main>
 
   <dialog id="reset-dialog" aria-labelledby="reset-title">

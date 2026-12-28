@@ -1,5 +1,9 @@
 # Revive 店铺接入中心
 
+**只想建立业务档案？** 双击 [start.cmd](start.cmd)，点击顶栏的 **SiteDNA 档案**。选择「纸鹤文具店」或「数字书店」，也可以[导入自己的结构配置](dna/README.md)。不用先安装代理或验证域名。档案只保存在本机，不替代下方第 5 步的验证和批准。
+
+[桌面版差异预览](evidence/dna-1440.png) · [手机版差异预览](evidence/dna-390.png)
+
 Windows 用户双击 [start.cmd](start.cmd)，选择 **本机演练**。浏览器会打开虚构的纸鹤文具店接入向导。到第六步点 **开启演练防护**，可以看到第一条本机拦截，再点 **再测试一次** 看计数变化。每轮最多 4 次，重新开始会关闭这家临时店铺。
 
 ![添加店铺](evidence/start-1440.png)
@@ -53,6 +57,7 @@ node Revive_Defense/onboarding/center/server.mjs
 - 续验域名会保留站点和已生成的安装包。收据过期可在核对服务现状后，按原包说明重新生成。遇到错误先确认服务状态，勿重复提交顾客交易。
 - 自动接流后若未收到启用收据，域名续验期间也可点击「暂停续验，返回导入撤回收据」，核验同轮撤回。重启向导后仍可操作。暂停会作废本次 TXT 验证值，重新批准前必须重新验证域名。
 - **重新开始**会清空本机进度及签名私钥，无法继续为原站点签发批准。已下载文件和服务器配置仍保留。先让管理员留好原安装包与交接记录。撤销服务需单独按安装说明操作。
+- **SiteDNA 档案**按站点独立保存。「重新开始」不会删除已确认的版本。不要在备注中填写个人信息或密钥。
 
 ## 复验
 
@@ -60,7 +65,7 @@ node Revive_Defense/onboarding/center/server.mjs
 
 ~~~sh
 node --test Revive_Defense/onboarding-center.test.mjs
-node --test Revive_Defense/onboarding/center/ui.test.cjs
+node --test Revive_Defense/onboarding/center/ui.test.cjs Revive_Defense/onboarding/center/dna-ui.test.cjs
 ~~~
 
 Linux 非特权测试另查目录锁与单元语法。上述测试对 DNS、服务账号和远端操作使用替身。Windows 桌面测试运行 PowerShell 回传命令，以虚构收据代替远端 SSH 输出。
