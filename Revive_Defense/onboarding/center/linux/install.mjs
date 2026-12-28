@@ -381,7 +381,7 @@ export function workflow(host, requireMaintenance) {
     const pass = detail => checks.push({ title, detail, passed: true });
     try {
       const ctx = context(options.site);
-      host.platform();
+      host.platform(action);
       directory(host, '/opt', true);
       directory(host, '/run', true);
       directory(host, wants);
