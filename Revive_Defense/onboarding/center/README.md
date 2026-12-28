@@ -55,7 +55,7 @@ node Revive_Defense/onboarding/center/server.mjs
 
 ## 复验
 
-在仓库根目录运行。第一组使用 Node 24、tar 和 OpenSSL。Windows 的 TLS 用例使用 Git for Windows 附带的 OpenSSL。第二组还需 Edge 和 Playwright。
+在仓库根目录运行。第一组使用 Node 24、tar 和 OpenSSL。Windows 的 TLS 用例优先使用环境变量 `REVIVE_OPENSSL` 指定的本地绝对路径；未指定时依次查找 Git for Windows 默认安装位置和 `PATH` 中可信的本地盘符目录下的 `openssl.exe`。第二组还需 Edge 和 Playwright。
 
 ~~~sh
 node --test Revive_Defense/onboarding-center.test.mjs

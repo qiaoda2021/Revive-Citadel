@@ -10,6 +10,7 @@ import {randomUUID} from 'node:crypto';
 import {workspace} from '../../../Citadel_Workbench/live/server.mjs';
 import {startAgent} from '../../standalone/agent.mjs';
 import {isolated} from '../../staging/run.mjs';
+import windowsOpenSSL from '../../staging/windows-openssl.cjs';
 import {random} from './proof.mjs';
 import {verifyIngress} from './connect.mjs';
 
@@ -18,7 +19,7 @@ const site={origin:'https://'+domain,id:'rv-abc012def345'};
 
 function fixture(){
   return isolated(dir=>{
-    const exe=process.platform==='win32'?'C:/Program Files/Git/usr/bin/openssl.exe':'/usr/bin/openssl';
+    const exe=process.platform==='win32'?windowsOpenSSL():'/usr/bin/openssl';
     const file=join(dir,'ephemeral.key');
     const cert=execFileSync(exe,['req','-x509','-newkey','ec','-pkeyopt','ec_paramgen_curve:prime256v1',
       '-nodes','-days','1','-keyout',file,'-subj','/CN='+domain,'-addext','subjectAltName=DNS:'+domain],

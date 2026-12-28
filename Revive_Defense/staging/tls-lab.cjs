@@ -16,7 +16,7 @@ const consolePath='/revive?v=console';
 
 function credentials(isolated,site,ipv4){
   return isolated(dir=>{
-    const exe=process.platform==='win32'?'C:/Program Files/Git/usr/bin/openssl.exe':'openssl';
+    const exe=process.platform==='win32'?require('./windows-openssl.cjs')():'openssl';
     const file=join(dir,'ephemeral.key');
     const cert=execFileSync(exe,['req','-x509','-newkey','ec','-pkeyopt','ec_paramgen_curve:prime256v1',
       '-nodes','-days','1','-keyout',file,'-subj','/CN='+site,'-addext','subjectAltName='+(ipv4?'IP:':'DNS:')+site],
