@@ -1,0 +1,10 @@
+{
+  "site": { "id": "paper-crane", "origin": "https://paper-crane.example.test" },
+  "entities": {
+    "orders": ["id", "uid", "product", "cents"],
+    "products": ["id", "cents", "stock"],
+    "favorites": ["uid", "product"],
+    "returns": ["order", "status"]
+  },
+  "settings": { "maxPriceDrop": 50 }
+}

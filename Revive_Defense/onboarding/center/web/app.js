@@ -36,6 +36,7 @@ function clearShop() {
 
 function gate(locked) {
   state = null;
+  if (typeof dnaWorkspace !== 'undefined') dnaWorkspace.clear();
   clearTimeout(expiryTimer);
   resetDialog.close();
   file.value = '';
@@ -329,8 +330,14 @@ function render(data, initial = false) {
   const { step, mode, challenge, kit, checks, dna } = state;
   const demo = mode === 'demo';
   visible('gate', false);
-  visible('wizard', true);
-  visible('reset', true);
+  // Receipts can still arrive while the owner is reviewing a local archive.
+  const inWizard = byId('dna-workspace').hidden;
+  visible('wizard', inWizard);
+  visible('reset', inWizard);
+  if (typeof dnaWorkspace !== 'undefined') {
+    visible('dna-open', inWizard);
+    visible('dna-shortcut', true);
+  }
   visible('current-store', step !== 1);
   visible('site-id-line', step > 1 && !demo);
   text('site-id', demo ? '' : state.id);
@@ -414,7 +421,7 @@ function render(data, initial = false) {
       break;
   }
   showExpiry();
-  if (!initial) {
+  if (!initial && inWizard) {
     byId('step-title').focus({ preventScroll: true });
     if (previous?.step !== step || !previous?.active) {
       window.scrollTo({ top: 0, behavior: 'instant' });
@@ -442,6 +449,7 @@ function setBusy(value, label = '') {
   busy = value;
   byId('panel').inert = value;
   byId('reset').disabled = value;
+  byId('dna-open').disabled = value;
   if (value) {
     message();
     text('status', label + '…');

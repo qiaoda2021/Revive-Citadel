@@ -52,6 +52,11 @@ header { background: #0b2335; color: #d4e5ef }
 #reset { background: transparent; color: #d5e5eb; margin-left: auto; padding: 0 4px; font-weight: 400; border: none }
 #reset:hover { color: #8cebdc }
 #reset svg { width: 16px }
+#dna-open, #dna-back { margin-left: auto; color: #8cebdc; border-color: #426476; background: transparent; min-height: 38px; padding: 0 12px }
+#dna-open:hover, #dna-back:hover { background: #184357; color: white }
+#dna-open:not([hidden]) ~ #reset { margin-left: 0 }
+.dna-link { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 12px; margin-bottom: 15px; font-size: 13px }
+#dna-shortcut { color: var(--teal); font-size: 13px; min-height: 36px }
 main { padding: clamp(30px, 5vh, 62px) 0 48px }
 #wizard { display: grid; grid-template-columns: 264px minmax(0, 1fr); gap: 24px; align-items: start }
 aside, #panel, #gate, dialog { border-radius: 20px; box-shadow: 0 8px 32px #15304808 }
@@ -204,6 +209,8 @@ dialog::backdrop { background: #09223589 }
   .copy-block button { min-height: 40px }
 }
 @media (max-width: 550px) {
+  .top .product { display: none }
+  #dna-open, #dna-back { padding: 0 7px; font-size: 13px }
   #panel { padding: 20px 17px }
   .heading { gap: 6px }
   #mode-label { font-size: 12px; padding: 4px 8px; gap: 5px }
@@ -229,6 +236,7 @@ dialog::backdrop { background: #09223589 }
   #server-activation h2, #kit h2 { font-size: 16px }
 }
 @media (max-width: 355px) {
+  #dna-open svg, #dna-back svg { display: none }
   .top { gap: 7px }
   .product { padding-left: 7px; font-size: 12px }
   #reset svg { display: none }

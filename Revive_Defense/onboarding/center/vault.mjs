@@ -3,6 +3,7 @@ import {homedir} from 'node:os';
 import {lstatSync,mkdirSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {join} from 'node:path';
+import {historyStore} from './dna/archive.mjs';
 
 function privateDir(dir){
   if(process.platform==='win32'){
@@ -50,6 +51,7 @@ export function openVault(home=homedir()){
     db.exec('PRAGMA trusted_schema=OFF; PRAGMA journal_mode=DELETE; PRAGMA locking_mode=EXCLUSIVE; PRAGMA secure_delete=ON;'+
       'BEGIN EXCLUSIVE; CREATE TABLE IF NOT EXISTS progress(id INTEGER PRIMARY KEY CHECK(id=1),data TEXT NOT NULL) STRICT; COMMIT');
     return {
+      dna:historyStore(db),
       load(){
         const data=db.prepare('SELECT data FROM progress WHERE id=1').get()?.data;
         return data?JSON.parse(data):null;

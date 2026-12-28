@@ -1,0 +1,8 @@
+{
+  "site": { "id": "digital-books", "origin": "https://books.example.test" },
+  "entities": {
+    "orders": ["id", "uid", "product", "cents"],
+    "products": ["id", "cents"]
+  },
+  "settings": { "maxPriceDrop": 30 }
+}
