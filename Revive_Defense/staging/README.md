@@ -16,7 +16,7 @@ node Revive_Defense/staging/run.mjs rehearse --candidate
 node --test Revive_Defense/staging/tls.test.cjs
 ~~~
 
-双击 [preview.cmd](preview.cmd) 可在 Windows 启动本机 HTTPS 预览。使用本机 Edge、Playwright、Node 24.22.1 与 Git for Windows 自带的 OpenSSL。浏览器测试和预览单独使用一次性证书。Node 检查证书、主机名与 TLS 连接。临时 Edge 进程仅为本次公钥设置例外，系统信任列表不变。仅供个人设备本机隔离验证，不用于提供公网服务。
+双击 [preview.cmd](preview.cmd) 可在 Windows 启动本机 HTTPS 预览。使用本机 Edge、Playwright、Node 24.22.1 与 OpenSSL。可将环境变量 `REVIVE_OPENSSL` 设为可信 `openssl.exe` 的本地绝对路径；未指定时依次查找 Git for Windows 默认安装位置和 `PATH` 中的本地盘符目录。浏览器测试和预览单独使用一次性证书。Node 检查证书、主机名与 TLS 连接。临时 Edge 进程仅为本次公钥设置例外，系统信任列表不变。仅供个人设备本机隔离验证，不用于提供公网服务。
 
 交互预览默认使用虚构域名。[TLS 自动验收](tls.test.cjs) 还覆盖固定 IPv4 入口。浏览器将文档示例 IP 作为站点标识，本地测试服务接收连接，直接交给同一进程的 TLS 服务。测试不绑定系统 443 端口，不修改系统代理或 hosts 文件，不向示例地址建立连接。预期结果见[最新验收记录](CHECKLIST.md)。
 
