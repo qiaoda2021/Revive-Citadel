@@ -104,7 +104,8 @@ function clearAnalysis() {
 }
 function showAnalysis() {
   const { local, reviewed, canReview, pending, stale, message } = snapshot;
-  const result = reviewed || local;
+  // The comparison window rolls even when the reviewed event set is unchanged.
+  const result = reviewed ? { ...reviewed, evidence: local.evidence } : local;
   const badge = byId('analysis-source');
   badge.textContent = sources[result.source];
   badge.dataset.source = result.source;

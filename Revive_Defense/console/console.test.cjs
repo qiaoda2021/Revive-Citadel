@@ -254,8 +254,11 @@ test('Edge · 分析按需出现，只有主动复核发送最少字段，同一
   await page.getByText(aiResult.impact).waitFor();
   assert.deepEqual(posts, [{ method: 'POST', origin: base, type: 'application/json', user: '7',
     body: { hours: 24, latestId: 31, total: 1 } }]);
+  state.analysis = { ...local, evidence: '前一时段的统计已滚动。' };
   await update(true);
   assert.equal(await page.locator('#analysis-next').textContent(), aiResult.next);
+  assert.equal(await page.locator('#analysis-source').getAttribute('data-source'), 'ai');
+  assert.equal(await page.locator('#analysis-evidence').textContent(), state.analysis.evidence);
   assert.equal(calls.filter(x => x.startsWith('POST')).length, 1);
   state.id++;
   await update();
@@ -305,6 +308,11 @@ test('Edge 手机 · 复核限额、过期、服务异常和本地回退，纯�
     await page.getByText(result.next).waitFor();
     assert.equal(await page.locator('#analysis-source').textContent(), '本地分析');
     assert.match(await status.textContent(), /未完成/);
+    state.analysis = { ...local, evidence: '新统计依据 ' + source };
+    await update();
+    assert.equal(await page.locator('#analysis-next').textContent(), result.next);
+    assert.equal(await page.locator('#analysis-source').getAttribute('data-source'), source);
+    assert.equal(await page.locator('#analysis-evidence').textContent(), state.analysis.evidence);
   }
   assert.equal(posts.length, 6);
 });
