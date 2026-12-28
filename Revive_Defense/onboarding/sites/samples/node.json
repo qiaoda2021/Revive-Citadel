@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "kind": "node",
+  "site": { "id": "atlas-node", "origin": "https://node.example.test" },
+  "routes": [
+    { "method": "GET", "path": "/", "access": "public" },
+    { "method": "GET", "path": "/account", "access": "member" },
+    { "method": "GET", "path": "/catalog", "access": "public" },
+    { "method": "POST", "path": "/orders", "access": "member" },
+    { "method": "POST", "path": "/publish", "access": "owner" }
+  ]
+}
