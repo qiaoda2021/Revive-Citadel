@@ -5,10 +5,12 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, lstatSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
+import { operate } from '../connect.mjs';
+import { newBinding, approve as signApproval, managedScope } from '../proof.mjs';
 import { workflow } from './install.mjs';
 import { system, unitStatus } from './system.mjs';
 
-const site = { id: 'rv-abcdef012345', origin: 'https://store.example.test' };
+const site = { id: 'rv-abcdef012345', origin: 'https://store.revive.example.edu' };
 const kit = { site, source: '/root/kit/runtime' };
 const approve = { ...kit, persist: true };
 const root = '/opt/revive-sites/' + site.id;
@@ -44,7 +46,7 @@ for (const name of ['app.css', 'app.js', 'index.html', 'auth.mjs', 'checks.mjs',
   'server.mjs', 'settings.mjs', 'shop.mjs'])
   data.set(shop + '/' + name, readFileSync(join(project, 'Citadel_Workbench/live', name)));
 
-function lab(t) {
+function lab(t, requireMaintenance = async () => {}) {
   const dir = mkdtempSync(join(tmpdir(), 'revive-install-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const path = name => {
@@ -78,6 +80,10 @@ function lab(t) {
     write(name, bytes, mode) {
       writeFileSync(path(name), bytes, { flag: 'wx' });
       meta.set(name, { mode });
+    },
+    replace(name, bytes) {
+      assert.equal(name, root + '/credentials/approval-state');
+      writeFileSync(path(name), bytes);
     },
     link(target, name) {
       host.write(name, target, 0o777);
@@ -130,7 +136,11 @@ function lab(t) {
     meta.set(dirnameUnix(name), { uid, gid: uid, mode: 0o700 });
   }
   t.after(() => assert.ok(!locked));
-  return { ...workflow(host), host, path, log, active, meta, links, put };
+  const actions = workflow(host, target => {
+    assert.equal(locked, true);
+    return requireMaintenance(target);
+  });
+  return { ...actions, host, path, log, active, meta, links, put };
 }
 
 const dirnameUnix = name => name.slice(0, name.lastIndexOf('/'));
@@ -226,6 +236,167 @@ test('只有明确持久化才启动，验证探测两项活动单元，回退�
   passed(await install(kit));
 });
 
+test('维护未生效时不启动，失败清理须再次确认维护，重试不影响在线服务', async t => {
+  let paused = false, probes = 0;
+  const { install, activate, rollback, host, log, active, links } = lab(t, async target => {
+    probes++;
+    assert.deepEqual(target, site);
+    if (!paused) throw Error('TLS failed');
+  });
+  const managed = { ...approve, generation: 0 };
+  passed(await install(managed));
+  denied(await activate(managed));
+  assert.equal(probes, 1);
+  assert.ok(!log.some(line => line.startsWith('start')));
+  for (const name of [store, agent]) assert.equal(host.stat(parent + name), undefined);
+  assert.equal(links.size, 0);
+  paused = true;
+  assert.equal((await activate(managed)).started, true);
+  paused = false;
+  assert.equal((await activate(managed)).started, false);
+  assert.equal(probes, 2);
+  const abort = () => rollback({ ...managed, failedStart: true });
+  denied(await abort());
+  assert.equal(active.size, 2);
+  assert.equal(links.size, 2);
+  paused = true;
+  passed(await abort());
+  assert.equal(active.size, 0);
+  assert.equal(links.size, 0);
+  assert.equal((await activate(managed)).started, true);
+});
+
+// Exercise the CLI and the installer together, with no real units or network.
+function managedLab(t, requireMaintenance) {
+  const fixture = lab(t, requireMaintenance);
+  const { binding, privateKey } = newBinding(site);
+  const check = { title: '模拟验收', detail: '测试', passed: true };
+  const approval = signApproval(binding, privateKey, { ok: true, rules: [check] }, Date.now(), managedScope);
+  const records = [];
+  const ops = { checkIngress() {}, pauseIngress() {}, switchIngress: (_, verify) => verify() };
+  for (const method of ['install', 'activate', 'inspect', 'rollback'])
+    ops[method] = args => fixture[method]({ ...args, source: kit.source });
+  const invoke = action => operate(action, binding, ops, {
+    confirmation: '--confirm-' + site.id, approval, probe: async () => check,
+    record: kind => records.push(kind)
+  });
+  return { ...fixture, invoke, records };
+}
+
+test('登记开机启动后查询中断会清理本次服务，原批准可重试，在线重试不误停', async t => {
+  const { host, links, active, invoke, records, log } = managedLab(t, async () => {});
+  const unit = host.unit;
+  let queries = 0;
+  host.unit = name => {
+    if (links.size === 2 && ++queries === 3) throw Error('systemctl interrupted');
+    return unit(name);
+  };
+  await assert.rejects(invoke('deploy'));
+  assert.deepEqual(records, []);
+  assert.equal(active.size, 0);
+  assert.equal(links.size, 0);
+  for (const name of [store, agent]) assert.equal(host.stat(parent + name), undefined);
+  await invoke('deploy');
+  assert.deepEqual(records, ['active']);
+  queries = 0;
+  await assert.rejects(invoke('deploy'));
+  assert.deepEqual(records, ['active']);
+  assert.equal(active.size, 2);
+  assert.equal(links.size, 2);
+  assert.equal(log.filter(line => line.startsWith('stop ')).length, 2);
+});
+
+test('撤回在入口操作后持锁复验，失败不关闭轮次、不停服务、不签收，修复后可重复撤回', async t => {
+  let paused = true;
+  const { host, invoke, records, active, links, log } = managedLab(t, async () => {
+    if (!paused) throw Error('maintenance changed');
+  });
+  const generation = () => JSON.parse(host.read(root + '/credentials/approval-state'));
+  await invoke('deploy');
+  paused = false;
+  await assert.rejects(invoke('withdraw'));
+  assert.deepEqual(generation(), { generation: 0, open: true });
+  assert.deepEqual(records, ['active']);
+  assert.equal(active.size, 2);
+  assert.equal(links.size, 2);
+  assert.ok(!log.some(line => line.startsWith('stop ')));
+  paused = true;
+  await invoke('withdraw');
+  await invoke('withdraw');
+  assert.deepEqual(records, ['active', 'withdrawn', 'withdrawn']);
+  assert.equal(active.size, 0);
+  assert.equal(links.size, 0);
+  assert.deepEqual(generation(), { generation: 1, open: false });
+});
+
+test('停服后维护状态变化时不签收，修复后补发原轮次收据', async t => {
+  let drift = false;
+  const { invoke, records, active, host } = managedLab(t, async () => {
+    if (drift && !active.size) throw Error('lost maintenance');
+  });
+  await invoke('deploy');
+  drift = true;
+  await assert.rejects(invoke('withdraw'));
+  assert.deepEqual(records, ['active']);
+  assert.equal(active.size, 0);
+  drift = false;
+  await invoke('withdraw');
+  assert.deepEqual(records, ['active', 'withdrawn']);
+  assert.deepEqual(JSON.parse(host.read(root + '/credentials/approval-state')), { generation: 1, open: false });
+});
+
+test('撤回后旧批准和手工启动均失效，重复撤回不推进轮次', async t => {
+  const { install, activate, inspect, rollback, active, host } = lab(t);
+  const managed = { ...approve, generation: 0 };
+  passed(await install(kit));
+  passed(await activate(managed));
+  passed(await activate(managed));
+  denied(await rollback(kit));
+  const stop = () => rollback({ ...kit, managed: true });
+  assert.equal((await stop()).revokedGeneration, 0);
+  assert.equal((await stop()).revokedGeneration, 0);
+  assert.equal((await activate(managed)).revoked, true);
+  assert.equal((await activate(approve)).revoked, true);
+  assert.equal((await inspect({ ...managed, active: true })).revoked, true);
+  assert.equal(active.size, 0);
+  const next = { ...approve, generation: 1 };
+  passed(await activate(next));
+  assert.ok(host.stat(root + '/credentials/approval-state'));
+  assert.equal((await stop()).revokedGeneration, 1);
+  assert.equal((await activate(next)).revoked, true);
+  assert.equal(active.size, 0);
+});
+
+test('两次都在安装和启动之间中断，撤回只签发当轮收据', async t => {
+  const { install, activate, rollback, active } = lab(t);
+  const stop = () => rollback({ ...kit, managed: true });
+  assert.equal((await install({ ...kit, generation: 1 })).revoked, true);
+  for (const generation of [0, 1]) {
+    passed(await install({ ...kit, generation }));
+    assert.equal((await stop()).revokedGeneration, generation);
+    assert.equal((await stop()).revokedGeneration, generation);
+    assert.equal((await activate({ ...approve, generation })).revoked, true);
+    assert.equal(active.size, 0);
+  }
+});
+
+test('单元删除后重载中断，拒绝误报成功，核对并重载后可补回当次收据', async t => {
+  const { install, activate, rollback, host, active } = lab(t);
+  const stop = () => rollback({ ...kit, managed: true });
+  passed(await install({ ...kit, generation: 0 }));
+  passed(await activate({ ...approve, generation: 0 }));
+  const unit = host.unit;
+  host.reload = () => {
+    host.unit = name => ({ ...unit(name), LoadState: 'loaded', NeedDaemonReload: 'yes', FragmentPath: parent + name });
+    throw Error('reload interrupted');
+  };
+  denied(await stop());
+  assert.equal(active.size, 0);
+  denied(await stop());
+  host.unit = unit;
+  assert.equal((await stop()).revokedGeneration, 0);
+});
+
 test('版本、目录、账号、数据库或权限不符合要求时不准备服务', async t => {
   const { install, host, meta, path, put } = lab(t);
   for (const id of ['../other', 'rv-123', 'rv-0123456789abc'])
@@ -296,6 +467,27 @@ test('错站点、单元篡改、外部覆盖或非本站链接均不能停服�
   denied(await rollback(kit));
   assert.equal(active.size, 2);
   assert.equal(log.some(line => line.startsWith('stop')), false);
+});
+
+test('停服后复核遗留端点，清理失败保留注册供核对后重试', async t => {
+  const { install, activate, rollback, host, active } = lab(t);
+  passed(await install(kit));
+  passed(await activate(approve));
+  let retained = true;
+  const original = host.stat;
+  host.stat = file => retained && file === '/run/revive-' + site.id + '-origin' ? {} : original(file);
+  host.cleanup = () => { throw Error('Unrecognized endpoint'); };
+  denied(await rollback(kit));
+  assert.equal(active.size, 0);
+  for (const unit of [store, agent]) assert.ok(host.stat(parent + unit));
+  host.cleanup = (script, id, role) => {
+    assert.equal(script, root + '/units/endpoint.py');
+    assert.equal(id, site.id);
+    assert.equal(role, 'store');
+    retained = false;
+  };
+  passed(await rollback(kit));
+  assert.equal(retained, false);
 });
 
 test('单元或开机链接仅写入第一项时失败，撤销已建项且保留配置', async t => {

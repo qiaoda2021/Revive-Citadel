@@ -9,6 +9,7 @@ import {startCenter} from './server.mjs';
 import {center,InputError} from './state.mjs';
 import {openVault} from './vault.mjs';
 import {digest,receipt,release} from './proof.mjs';
+import {supportsGuided} from './kit.mjs';
 import {operate} from './connect.mjs';
 
 const day=86400000;
@@ -108,10 +109,13 @@ test('真实打包、私有档案重启、批准更新、模拟安装与入口�
   const {name,bytes}=flow.file('kit');
   assert.equal(name,'revive-'+id+'.tgz');
   assert.equal(digest(bytes),state.kit.sha256);
+  assert.equal(state.kit.guided,true);
+  assert.equal(supportsGuided(bytes),true);
+  assert.ok(flow.file('guide').bytes.includes('connect.mjs doctor'));
   const manifest=unpack(bytes,'runtime/SHA256SUMS');
   assert.equal(digest(manifest),release);
   const inventory=['binding.json','connect.mjs','proof.mjs','linux/index.mjs','linux/install.mjs',
-    'linux/README.md','linux/system.mjs','runtime/SHA256SUMS'];
+    'linux/README.md','linux/ingress.mjs','linux/doctor.mjs','linux/system.mjs','runtime/SHA256SUMS'];
   for(const line of manifest.toString().trimEnd().split('\n')){
     const [hash,path]=line.split('  ');
     inventory.push('runtime/'+path);
@@ -153,6 +157,43 @@ test('真实打包、私有档案重启、批准更新、模拟安装与入口�
   flow=open();
   assert.equal(flow.read().step,1);
   assert.equal(flow.file('kit'),undefined);
+});
+
+test('同一运行版本的旧档案沿用原包、签名和手动清单，拒绝自动预检收据',async t=>{
+  const {mkdirSync,writeFileSync}=await import('node:fs');
+  const dir=mkdtempSync(join(tmpdir(),'revive-old-kit-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  mkdirSync(join(dir,'linux'));
+  writeFileSync(join(dir,'connect.mjs'),"const commands=['inspect','install','activate','verify','rollback'];");
+  writeFileSync(join(dir,'linux/README.md'),'旧版 <id> 手动 inspect install activate verify rollback');
+  const tar=process.platform==='win32'?join(process.env.SystemRoot,'System32','tar.exe'):'/usr/bin/tar';
+  const bytes=execFileSync(tar,['-czf','-','--','connect.mjs','linux/README.md'],{cwd:dir,windowsHide:true});
+  let saved,txt;
+  const storage={close(){},load:()=>structuredClone(saved),save:data=>{saved=structuredClone(data)}};
+  let flow=center({storage,lookup:()=>[[txt]],build:()=>bytes});
+  txt=(await step(flow,'add',shop)).challenge.value;
+  await step(flow,'verify');
+  await step(flow,'build');
+  delete saved.current.kit.guided;
+  const {binding,privateKey}=saved.privateData;
+  await flow.close();
+  flow=center({storage});
+  t.after(()=>flow.close());
+  assert.equal(flow.read().kit.guided,false);
+  assert.deepEqual(flow.file('kit').bytes,bytes);
+  const guide=flow.file('guide').bytes.toString();
+  assert.ok(guide.includes('旧版 '+binding.site.id)&&guide.includes(digest(bytes)));
+  assert.doesNotMatch(guide,/doctor|--report|deploy/);
+  const submit=(action,kind,approval)=>step(flow,action,{receipt:JSON.stringify(receipt(binding,kind,checks,approval))});
+  await assert.rejects(submit('install','ready'),InputError);
+  await submit('install','install');
+  await step(flow,'check');
+  await step(flow,'observe');
+  await step(flow,'approve');
+  assert.equal(saved.privateData.privateKey,privateKey);
+  const approval=JSON.parse(flow.file('approval').bytes);
+  assert.equal(approval.body.scope,'start-private-services');
+  assert.equal((await submit('activate','active',approval)).active,true);
 });
 
 test('本机一次性解锁、来源限制、写入令牌与错误响应隔离',async t=>{

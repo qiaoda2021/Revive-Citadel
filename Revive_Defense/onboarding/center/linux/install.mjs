@@ -3,7 +3,7 @@ import { posix } from 'node:path';
 
 // These pins also bind the installer to the version that passed the release drill.
 const release = 'c985b7188c7a763a4057f2a60e2eea717535722d9e73b2b478dc43435b69855f';
-const shopPin = 'f3278795afc3505fd2d4da02f34bc0686ce67e5d35d19b859436938958f26df4';
+const shopPin = 'bb30207d9343b1d00581471a1324270393cea26ab1bdf364019899010a9701b5';
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const roles = ['store', 'agent'];
 const base = '/opt/revive-sites';
@@ -73,8 +73,19 @@ entries = os.listdir(pipe)
 if entries:
     require(entries == ["http.sock"])
     entry = os.stat("http.sock", dir_fd=pipe, follow_symlinks=False)
-    require(stat.S_ISSOCK(entry.st_mode) and entry.st_uid == uid and entry.st_gid == gid)
-elif action == "cleanup":
+    require(stat.S_ISSOCK(entry.st_mode) and entry.st_uid == uid and entry.st_gid == gid and entry.st_nlink == 1)
+    if action == "cleanup":
+        # A crash can leave the socket name behind. Never remove a live endpoint
+        # or an entry that changed while checking the private directory.
+        import errno, socket
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as probe:
+            probe.settimeout(1.0)
+            require(probe.connect_ex("/run/" + name + "/http.sock") == errno.ECONNREFUSED)
+        current = os.stat("http.sock", dir_fd=pipe, follow_symlinks=False)
+        require(os.path.samestat(entry, current) and current.st_nlink == 1)
+        os.unlink("http.sock", dir_fd=pipe)
+if action == "cleanup":
+    require(os.path.samestat(info, os.stat(name, dir_fd=base, follow_symlinks=False)))
     os.rmdir(name, dir_fd=base)
 `;
 
@@ -109,6 +120,8 @@ function service(ctx, role, tag) {
     'WantedBy=multi-user.target', ''
   ].join('\n');
 }
+
+export function nginxConfig(site) { return nginx(context(site)); }
 
 function nginx(ctx) {
   const host = ctx.site.origin.slice(8);
@@ -214,7 +227,7 @@ function state(host, ctx, offline) {
   }
 }
 
-function prepare(host, ctx, files) {
+function prepare(host, ctx, files, managed) {
   if (!host.stat(base)) host.mkdir(base, 0o755);
   directory(host, base, true);
   const { root } = ctx;
@@ -226,6 +239,7 @@ function prepare(host, ctx, files) {
   const link = key(), front = key();
   check(front !== link);
   const credentials = root + '/credentials/';
+  host.write(credentials + 'approval-state', JSON.stringify({ generation: 0, open: managed }), 0o600);
   host.write(credentials + 'site', JSON.stringify(ctx.site), 0o600);
   host.write(credentials + 'link', link, 0o600);
   host.write(credentials + 'front', front, 0o600);
@@ -244,6 +258,9 @@ function installed(host, ctx, files) {
   directory(host, root + '/credentials');
   check((host.stat(root + '/credentials').mode & 0o7777) === 0o700);
   const secret = name => trusted(host, root + '/credentials/' + name, 0o600).toString();
+  const { generation, open } = JSON.parse(secret('approval-state'));
+  check(Number.isSafeInteger(generation) && generation >= 0 && typeof open === 'boolean');
+  ctx.approval = { generation, open };
   const link = secret('link'), front = secret('front');
   check([link, front].every(key => /^[\w-]{43}$/.test(key)) && link !== front &&
     secret('site') === JSON.stringify(ctx.site) && secret('proxy.conf') === proxyHeader(front));
@@ -294,7 +311,7 @@ function running(host, ctx) {
 
 // Check both registrations before stopping either one. In particular a unit
 // from another package, a shadowing file or a drop-in must not be stopped.
-function withdraw(host, items) {
+function withdraw(host, ctx, items) {
   for (const item of items) {
     owned(host, item);
     loaded(host, item);
@@ -304,6 +321,18 @@ function withdraw(host, items) {
     if (ActiveState !== 'inactive') host.stop(item.unit);
     const stopped = loaded(host, item);
     check(stopped.ActiveState === 'inactive' && stopped.MainPID === '0');
+  }
+  // Check from the host after systemd has released the process mount namespace.
+  // Retain the registered units for a retry if a foreign or live entry remains.
+  for (const role of roles) {
+    const item = ctx[role];
+    if (items.includes(item) && host.stat(item.pipe)) {
+      owned(host, item);
+      const script = ctx.root + '/units/endpoint.py';
+      check(trusted(host, script, 0o444).toString() === endpoint);
+      host.cleanup(script, ctx.site.id, role);
+      check(!host.stat(item.pipe));
+    }
   }
   for (const item of items.toReversed()) {
     if (owned(host, item)) host.remove(item.link);
@@ -339,13 +368,13 @@ async function enable(host, ctx, front) {
   } catch (error) {
     if (items.length) {
       host.reload();
-      withdraw(host, items);
+      withdraw(host, ctx, items);
     }
     throw error;
   }
 }
 
-export function workflow(host) {
+export function workflow(host, requireMaintenance) {
   async function run(action, options) {
     let unlock, title = '服务器与安装包';
     const checks = [];
@@ -357,6 +386,18 @@ export function workflow(host) {
       directory(host, '/run', true);
       directory(host, wants);
       unlock = host.directoryLock('/opt');
+      if (action === 'doctor') {
+        title = '店铺、服务账号与数据库目录';
+        directory(host, '/opt/revive', true);
+        accounts(host, ctx);
+        shop(host, ctx);
+        state(host, ctx, false);
+        pass('已核对专用账号、店铺代码、原密钥属性和双库权限。未打开业务库。');
+        title = '待安装版本';
+        runtime(host, options.source);
+        pass('安装包匹配。安装时会重新检查写入锁、数据完整性和服务状态。');
+        return { ok: true, checks };
+      }
       const files = runtime(host, options.source);
       pass('已核对本机系统、站点格式和安装包文件。');
       title = '已安装版本和单元归属';
@@ -369,11 +410,51 @@ export function workflow(host) {
         if (registered.includes(item)) owned(host, item);
         else absent(host, item);
       }
+      // This state lives with the installed service, not the unpacked CLI.
+      // Close the current generation before shutdown, including interrupted retries.
+      const saveGeneration = (generation, open) => {
+        check(Number.isSafeInteger(generation) && generation >= 0);
+        host.replace(ctx.root + '/credentials/approval-state', JSON.stringify({ generation, open }));
+        ctx.approval = { generation, open };
+      };
+      if (!exists && options.generation !== undefined && options.generation !== 0)
+        return { ok: false, revoked: true, checks };
+      if (exists && (action === 'activate' || options.active || options.generation !== undefined)) {
+        const { generation, open } = ctx.approval;
+        if (options.generation !== undefined ? options.generation !== generation : open || generation !== 0)
+          return { ok: false, revoked: true, checks };
+        // Persist acceptance before deployment can be interrupted between
+        // install and activate. A subsequent withdrawal closes this generation.
+        if (!open && options.generation !== undefined && ['install', 'activate'].includes(action))
+          saveGeneration(generation, true);
+      }
       if (action === 'rollback') {
         check(exists);
-        withdraw(host, registered);
+        const { generation, open } = ctx.approval;
+        if (options.failedStart) {
+          // Only undo this deploy's new units. Keep the approval for a retry.
+          check(open && generation === options.generation && registered.length === 2);
+          await requireMaintenance(ctx.site);
+        } else if (options.managed) {
+          check(open || generation > 0);
+          // pauseIngress released its lock. Recheck before revoking or stopping.
+          title = '停服前核对三路维护入口';
+          await requireMaintenance(ctx.site);
+          title = '解除本站双服务';
+          if (open) saveGeneration(generation + 1, false);
+        } else check(!open && generation === 0);
+        withdraw(host, ctx, registered);
+        for (const item of items) absent(host, item);
+        check(!host.stat(ctx.control));
+        if (options.managed) {
+          // A stop can take time. Do not attest to a stale maintenance check.
+          title = '撤回签收前核对三路维护入口';
+          await requireMaintenance(ctx.site);
+          pass('会话接口、工作台和控制台均已进入本站维护状态。');
+          title = '解除本站双服务';
+        }
         pass('本站单元已解除，保留站点配置、凭据和两个数据库。');
-        return { ok: true, checks };
+        return { ok: true, checks, revokedGeneration: options.managed ? ctx.approval.generation - 1 : undefined };
       }
       check(action !== 'activate' || (exists && options.persist === true));
       const active = registered.length === 2;
@@ -395,7 +476,7 @@ export function workflow(host) {
         '两个库通过离线检查，店主已初始化。');
       title = '安装目录、凭据和服务模板';
       if (action === 'install' && !exists) {
-        prepare(host, ctx, files);
+        prepare(host, ctx, files, options.generation !== undefined);
         installed(host, ctx, files);
       }
       if (exists || action === 'install') {
@@ -404,17 +485,28 @@ export function workflow(host) {
       }
       if (active || action === 'activate') {
         title = '独立服务与私有连接';
-        if (!active) await enable(host, ctx, front);
-        else await host.probe(ctx, front);
-        running(host, ctx);
+        if (!active) {
+          if (options.generation !== undefined) {
+            title = '启动前核对本机 HTTPS 维护入口';
+            await requireMaintenance(ctx.site);
+            pass('已确认工作台、控制台和会话接口均在本站维护中。');
+            title = '独立服务与私有连接';
+          }
+          // enable checks running inside its own cleanup boundary. Further
+          // checks belong to deploy's inspect, which knows this pair is new.
+          await enable(host, ctx, front);
+        } else {
+          await host.probe(ctx, front);
+          running(host, ctx);
+        }
         pass('本站双服务已启用，私有链路返回正常访客会话。');
       }
-      return { ok: true, checks };
+      return { ok: true, checks, started: action === 'activate' && !active };
     } catch {
       checks.push({ title, detail: '核验未完成。请按安装说明检查本机状态，保持入口不变。', passed: false });
       return { ok: false, checks };
     } finally { unlock?.(); }
   }
-  return Object.fromEntries(['install', 'inspect', 'activate', 'rollback']
+  return Object.fromEntries(['doctor', 'install', 'inspect', 'activate', 'rollback']
     .map(action => [action, args => run(action, args)]));
 }

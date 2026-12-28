@@ -1,5 +1,9 @@
 * { box-sizing: border-box }
 [hidden] { display: none !important }
+details { margin: 18px 0 10px; border-top: 1px solid #d5e3ee; padding: 12px 0 0 }
+summary { color: #046c64; font-size: 14px; font-weight: 650; cursor: pointer; padding: 5px 0 }
+#withdraw-actions summary { color: #924513 }
+#relay p, details p { font-size: 14px; line-height: 1.7 }
 :root {
   --ink: #102b42;
   --muted: #526a7e;

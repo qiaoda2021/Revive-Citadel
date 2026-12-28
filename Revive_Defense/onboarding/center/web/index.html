@@ -162,13 +162,24 @@
               <button class="download" id="kit-link" data-download="kit">下载安装包</button>
               <span class="hint" id="kit-file"></span>
               <div class="copy-block"><strong>安装包校验值 · SHA-256</strong><div><code id="digest"></code><button data-copy="digest">复制摘要</button></div></div>
-              <h2>2　确认摘要一致后解压，进入安装目录</h2>
+              <div id="kit-commands">
+              <p id="legacy-kit" class="notice" hidden>这是旧版安装包。请使用原包内的说明和原解包目录，按手动流程操作并交回收据。</p>
+              <div id="guided-kit">
+              <h2>2　按管理员清单解压并预检</h2>
+              <p>先按包内说明准备账号、代码和两个数据库。运行预检可以提前查缺失的工具，无需停店。</p>
+              <div class="copy-block"><div><code id="doctor-command"></code><button data-copy="doctor-command">复制预检命令</button></div></div>
+              <p>成功后将 ready.json 交给店主，待批准后再安装和切流。自动模式只管理预留给本站的 Nginx 配置片段。</p>
+              </div>
+              <details id="manual-kit"><summary>沿用手动切流方式</summary>
               <p>按包内 linux/README.md 和上方站点编号准备环境。请先暂停这家店的相关路由，排空写入，停止旧写入服务，确认两个库已正常关闭。</p>
               <p class="hint">在仅允许 root 访问的安装目录中运行检查。只有检查通过后才能继续安装。</p>
-              <div class="copy-block"><div><code id="inspect-command">sudo /opt/revive/node connect.mjs inspect</code><button data-copy="inspect-command">复制检查命令</button></div></div>
-              <div class="copy-block"><div><code id="install-command">sudo /opt/revive/node connect.mjs install</code><button data-copy="install-command">复制命令</button></div></div>
-              <h2>3　取回服务器生成的收据</h2>
-              <p>安装收据有效期为 24 小时。请以命令输出的最新文件名为准。</p>
+              <div class="copy-block"><div><code id="inspect-command"></code><button data-copy="inspect-command">复制检查命令</button></div></div>
+              <div class="copy-block"><div><code id="install-command"></code><button data-copy="install-command">复制命令</button></div></div>
+              <p>使用此方式请提交 receipt.json，后面由管理员手动切换入口。</p>
+              </details>
+              <h2 id="receipt-heading">3　核对预检或安装收据</h2>
+              <p>收据有效期为 24 小时。请以命令输出的最新文件名为准。</p>
+              </div>
             </div>
           </div>
         </section>
@@ -203,13 +214,21 @@
             </div>
             <p class="hint">重新批准后，请使用新的批准文件重新验证，旧启用收据将不再匹配。</p>
             <div id="activation-instructions">
+              <div id="deploy-actions" hidden>
+                <h2>2　准备入口，在维护窗口一条命令启用</h2>
+                <p>按清单预置本站维护片段，核对备份，暂停并排空旧入口，停止旧写入服务。下面的命令会安装和启动双服务、切换入口并核对 HTTPS。</p>
+                <div class="copy-block"><div><code id="deploy-command"></code><button data-copy="deploy-command">复制启用命令</button></div></div>
+                <p>检查通过后会生成 active.json。回传中断时，先核对实际状态，勿重复切流。若已紧急撤回，可直接导入 withdrawn.json。</p>
+              </div>
+              <div id="manual-actions">
               <h2>2　启动系统服务，手动切换店铺流量</h2>
               <p>确认旧写入服务已停止。管理员执行以下命令后，系统会注册、启动服务并设为开机自启。已有服务正在运行时，请先核对状态，勿重复启用。</p>
-              <div class="copy-block"><div><code id="activate-command">sudo /opt/revive/node connect.mjs activate</code><button data-copy="activate-command">复制启用命令</button></div></div>
+              <div class="copy-block"><div><code id="activate-command"></code><button data-copy="activate-command">复制启用命令</button></div></div>
               <p>管理员还需按 linux/README.md 手动调整 Nginx，仅切换已授权的店铺路由。检查配置并平滑重载，确认顾客访问正常后再验证。</p>
               <h2>3　验证入口并取回启用收据</h2>
-              <div class="copy-block"><div><code id="verify-command">sudo /opt/revive/node connect.mjs verify</code><button data-copy="verify-command">复制验证命令</button></div></div>
+              <div class="copy-block"><div><code id="verify-command"></code><button data-copy="verify-command">复制验证命令</button></div></div>
               <p>请在批准文件和收据都有效时导入命令输出的最新收据。两者有效期均为 24 小时。</p>
+              </div>
             </div>
           </div>
           <div id="success" hidden>
@@ -219,8 +238,23 @@
           </div>
           <p id="console-hint" class="notice" hidden>请在本店域名下打开 /revive，以店主身份登录。随后访问 /revive/security/ 查看最近的拦截记录。</p>
           <div id="activation-checks"></div>
+          <details id="withdraw-actions" hidden>
+            <summary>撤回本站接流</summary>
+            <p>请先安排维护并排空在途请求。撤回将切到维护页，核验后停用双服务并保留数据。顾客暂时无法交易，恢复原服务仍需管理员核对数据并手动处理。</p>
+            <div class="copy-block"><div><code id="withdraw-command"></code><button data-copy="withdraw-command">复制撤回命令</button></div></div>
+          </details>
+          <div id="withdraw-result" class="notice" hidden>
+            <h2>本站撤回收据已核对</h2>
+            <p>撤回时入口已进入维护，服务注册已解除。请由管理员确认旧服务是否恢复。再次启用前请复核当前数据与维护准备。</p>
+          </div>
         </section>
 
+        <details id="relay" hidden>
+          <summary>通过已有 SSH 连接自动回传结果</summary>
+          <p>可选。请先按清单核对 SSH 别名、主机指纹、安装目录和 sudo 权限。管理员在运行接入中心的电脑上打开 <strong id="relay-shell"></strong>，从项目根目录执行命令。核对本机进度后，命令会在服务器执行所示操作并回传收据。</p>
+          <div class="copy-block"><div><code id="relay-command"></code><button data-copy="relay-command">复制命令</button></div></div>
+          <p class="hint">请保留当前页面。每条命令只对应本店的当前步骤。已在服务器执行过时，直接导入原收据。</p>
+        </details>
         <div id="upload" hidden>
           <label for="receipt" id="file-label"></label>
           <input type="file" id="receipt" accept=".json,application/json">

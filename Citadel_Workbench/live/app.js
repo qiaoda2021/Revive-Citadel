@@ -18,6 +18,7 @@ function toast(text){
   clearTimeout(timeout);timeout=setTimeout(()=>el.hidden=true,4000);
 }
 const iconPaths={
+  back:'M20 12H4m6-6-6 6 6 6',
   next:'M9 5l7 7-7 7',refresh:'M20 6v5h-5M4 18v-5h5M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4',
   logo:'M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8.5 11.5l2.4 2.4 4.7-5',
   home:'M5 3h3q2 0 2 2v3q0 2-2 2H5q-2 0-2-2V5q0-2 2-2ZM16 3h3q2 0 2 2v3q0 2-2 2h-3q-2 0-2-2V5q0-2 2-2ZM5 14h3q2 0 2 2v3q0 2-2 2H5q-2 0-2-2v-3q0-2 2-2ZM16 14h3q2 0 2 2v3q0 2-2 2h-3q-2 0-2-2v-3q0-2 2-2Z',
@@ -37,6 +38,11 @@ const iconPaths={
   done:'M4 12l5 5L20 6',exit:'M10 4H4v16h6M9 12h12m-5-5 5 5-5 5'
 };
 const icon=name=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+iconPaths[name]+'"/></svg>';
+function backToSite(){
+  // The standalone offline store redirects / back to /revive.
+  if(session?.online===false||(!session&&location.protocol!=='https:'))return '';
+  return '<a class="site-link" href="/?lang=zh">'+icon('back')+'返回官网</a>';
+}
 const brand='<div class="brand"><span>'+icon('logo')+'</span>Revive</div>';
 const button=(a,t,v='',cls='')=>'<button type="button" class="'+cls+'" data-a="'+a+'" data-v="'+esc(v)+'">'+t+'</button>';
 const link=(p,t,cls='')=>'<a class="'+cls+'" href="#'+p+'"'+(cls==='selected'?' aria-current="page"':'')+'>'+t+'</a>';
@@ -67,7 +73,7 @@ function login(register=false){
   const first=session.setup&&(!session.online||target()==='setup');
   const mode=first?'setup':register?'register':'login';
   const title=first?'设置店主账号':register?'注册顾客账号':'登录 Revive';
-  return '<div class="welcome"><div class="intro">'+brand+
+  return '<div class="welcome"><div class="intro"><div class="intro-top">'+brand+backToSite()+'</div>'+
     ribbons+shield('brand')+'<div class="welcome-copy"><h2>守好每一笔订单。</h2><p>管理商品与退货，在副本中验证新规则。</p></div></div>'+
     '<main><form id="'+mode+'" class="auth"><small>'+(session.online?'Revive 商城':'Revive 本机商城')+'</small><h1>'+title+'</h1>'+
     (first?'<p>'+(session.online?'请使用服务器生成的一次性初始化码。':'首次使用，请从 Revive 启动窗口复制一次性初始化码。')+'只有店主能管理商城和批准规则。</p><label>初始化码<input required name="key" autocomplete="off" type="password"></label>':'')+
@@ -503,7 +509,7 @@ async function render(quiet=false,nextHours=hours){
   const content=pages[p]();
   if(quiet&&$('main')&&$('.shell')){$('main').innerHTML=content;return}
   app.innerHTML='<div class="shell"><aside>'+nav()+'</aside><div class="body">'+
-    '<div class="bar"><div>'+icon('shop')+'<b>Revive 商城</b>'+tag(s.online?'在线服务':'本机服务','active')+'</div>'+
+    '<div class="bar"><div>'+(backToSite()||icon('shop'))+'<b>Revive 商城</b>'+tag(s.online?'在线服务':'本机服务','active')+'</div>'+
     '<div><small>'+(admin?'店主':'顾客')+' · '+esc(s.user.name)+'</small>'+
     '<div class="tools">'+button('refresh',icon('refresh')+'刷新','','text')+button('logout',icon('exit')+'退出','','plain')+'</div></div></div>'+
     compactNav()+'<main>'+content+'</main></div></div>';
@@ -527,7 +533,7 @@ function error(e){
   const msg=e.status?e.message:'无法完成请求，请检查网络连接并刷新页面。';
   const area=dialog.open?$('#drawer .error'):$('#app .error');
   if(area){area.textContent=msg;area.scrollIntoView({block:'nearest'})}
-  else if(!$('.shell'))app.innerHTML='<main><h2>连接失败</h2><p>'+esc(msg)+'</p>'+button('refresh','重新连接')+'</main>';
+  else if(!$('.shell'))app.innerHTML='<main>'+backToSite()+'<h2>连接失败</h2><p>'+esc(msg)+'</p>'+button('refresh','重新连接')+'</main>';
   else toast(msg);
   if(!e.status)console.error(e);
 }

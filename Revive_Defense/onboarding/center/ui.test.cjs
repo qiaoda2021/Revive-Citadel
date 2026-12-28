@@ -4,10 +4,11 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
-const {execFileSync}=require('node:child_process');
+const {execFileSync,execFile}=require('node:child_process');
+const runFile=require('node:util').promisify(execFile);
 const {chromium}=require('playwright');
 
-async function start(t,width,options={}){
+async function start(t,width,options={},initialAction='add'){
   const {startCenter}=await import('./server.mjs');
   const app=await startCenter(options);
   t.after(()=>app.close());
@@ -39,7 +40,7 @@ async function start(t,width,options={}){
     await page.screenshot({path:join(process.env.REVIVE_CENTER_SHOTS,name+'-'+width+'.png'),animations:'disabled',fullPage:true});
   };
   await page.goto(app.url);
-  await ready('add');
+  await ready(initialAction);
   assert.equal(page.url(),app.origin+'/');
   return {page,click,ready,next,shot};
 }
@@ -133,12 +134,127 @@ test('复制标签页后重置换店，旧页不能下载新店文件，当前�
     assert.equal(readFileSync(await kit.path(),'utf8'),'fixture '+second+' https://second.merchant.cn');
   }finally{await kit.delete()}
   assert.deepEqual(oldDownloads,[]);
+  await old.bringToFront();
+  await old.waitForSelector('#kit-commands',{state:'hidden'});
+  assert.equal(await old.textContent('#relay-command'),'');
   await old.reload();
   await old.waitForSelector('#kit-link');
   assert.equal(await old.textContent('#site-id'),second);
   assert.equal(await old.textContent('#store-name'),'新店');
   assert.equal(await old.inputValue('#origin'),'');
   assert.ok(!(await old.textContent('body')).includes(first));
+});
+
+for(const width of [1440,390])test('自动接流与撤回 · 测试收据通过本机管道回传 · '+width,async t=>{
+  const {receive,check}=await import('./receive.mjs');
+  const {receipt,verifyApproval,managedScope}=await import('./proof.mjs');
+  let txt='',binding;
+  const {page,click,ready,next,shot}=await start(t,width,{lookup:()=>[[txt]],
+    build:b=>{binding=b;return Buffer.from('fixture')}});
+  const checks=[{title:'隔离演练',detail:'仅限测试环境',passed:true}];
+  const relay=async(kind,approval)=>{
+    const command=await page.textContent('#relay-command');
+    const [,port,id,revision,op]=command.match(/receive\.mjs (\d+) (rv-[0-9a-f]{12}) (\d+) --check (\w+)/);
+    assert.ok(command.includes('sudo -n /opt/revive/node /root/revive-kit-'+id+'/connect.mjs '+op));
+    await check(port,id,revision,op);
+    await assert.rejects(check(port,id,revision,op==='doctor'?'deploy':'doctor'));
+    await assert.rejects(check(port,id,String(Number(revision)-1),op));
+    assert.equal(id,binding.site.id);
+    const envelope=receipt(binding,kind,checks,approval);
+    const frame='REVIVE1 '+Buffer.from(JSON.stringify(envelope)).toString('base64url')+'\n';
+    await assert.rejects(receive(port,id,revision,['REVIVE1 e30\n']));
+    await assert.rejects(receive(port,id,String(Number(revision)-1),[frame]));
+    if(width===1440&&process.platform==='win32'){
+      // Run the displayed PowerShell pipeline with a synthetic frame and no network transport.
+      const script=command.replace('ssh -T ', 'Send-Fixture -T ');
+      assert.doesNotMatch(script,/\bssh\b/i);
+      const invoke=()=>runFile('powershell.exe',['-NoProfile','-NonInteractive','-Command',
+        'function Send-Fixture { Write-Output $env:TEST_FRAME; Write-Host "SENT" }; '+script],
+        {windowsHide:true,cwd:join(__dirname,'../../..'),env:{...process.env,TEST_FRAME:frame.trimEnd()}});
+      assert.match((await invoke()).stdout,/SENT/);
+      const stale=await invoke().catch(e=>e);
+      assert.doesNotMatch(stale.stdout,/SENT/);
+    }else await receive(port,id,revision,[frame.replace('\n','\r\n')]);
+    await assert.rejects(check(port,id,revision,op));
+    await assert.rejects(receive(port,id,revision,[frame]));
+  };
+  await click('label:has(#server)');
+  await page.fill('#name','纸鹤文具店');
+  await page.fill('#origin','shop.revive.example.edu');
+  await next('add');
+  await ready('verify');
+  txt=await page.textContent('#challenge-value');
+  await next('verify');
+  await next('build');
+  await ready('install');
+  await click('#relay summary');
+  assert.match(await page.textContent('#relay-command'),/doctor --report/);
+  assert.equal(await page.textContent('#doctor-command'),'sudo /opt/revive/node /root/revive-kit-'+binding.site.id+'/connect.mjs doctor');
+  await relay('ready');
+  await next('check');
+  await next('observe');
+  await ready('approveIngress');
+  await shot('permission');
+  await next('approveIngress');
+  await ready('activate');
+  assert.ok(await page.isVisible('#deploy-actions'));
+  assert.ok(!(await page.isVisible('#manual-actions')));
+  assert.ok((await page.textContent('#deploy-command')).endsWith('--confirm-'+binding.site.id));
+  await shot('guided');
+  const [file]=await Promise.all([page.waitForEvent('download'),click('#approval-link')]);
+  const approval=JSON.parse(readFileSync(await file.path(),'utf8'));
+  verifyApproval(binding,approval,Date.now(),managedScope);
+  await relay('active',approval);
+  await ready('withdrawn');
+  await click('#withdraw-actions summary');
+  assert.ok((await page.textContent('#withdraw-command')).endsWith('--confirm-'+binding.site.id));
+  await relay('withdrawn');
+  await ready('reapproveIngress');
+  assert.ok(await page.isVisible('#withdraw-result'));
+  assert.ok(!(await page.isVisible('#success')));
+  await next('reapproveIngress');
+  await ready('activate');
+  const [second]=await Promise.all([page.waitForEvent('download'),click('#approval-link')]);
+  const renewed=JSON.parse(readFileSync(await second.path(),'utf8'));
+  assert.equal(renewed.body.generation,1);
+  // A lost activation frame must not prevent registering a later withdrawal.
+  assert.ok(await page.isVisible('#withdraw-actions'));
+  assert.match(await page.textContent('#file-label'),/withdrawn/);
+  await page.setInputFiles('#receipt',{name:'withdrawn.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify(receipt(binding,'withdrawn',checks,renewed)))});
+  await next('activate');
+  await ready('reapproveIngress');
+  assert.ok(await page.isVisible('#withdraw-result'));
+});
+
+test('恢复旧版安装进度时仅显示原目录手动命令和文件导入',async t=>{
+  const {center}=await import('./state.mjs');
+  const {receipt}=await import('./proof.mjs');
+  let saved,txt,binding;
+  const storage={close(){},load:()=>saved,save:data=>{saved=structuredClone(data)}};
+  const flow=center({storage,lookup:()=>[[txt]],build:b=>{binding=b;return Buffer.from('legacy')}});
+  const step=(action,fields={})=>flow.apply({action,revision:flow.read().revision,...fields});
+  txt=(await step('add',{mode:'server',name:'旧店',origin:'shop.merchant.cn'})).challenge.value;
+  await step('verify');
+  await step('build');
+  await flow.close();
+  saved.current.kit.guided=false;
+  const {page,next,ready}=await start(t,320,{storage},'install');
+  assert.ok(await page.isVisible('#legacy-kit'));
+  assert.ok(await page.isVisible('#inspect-command'));
+  assert.equal(await page.textContent('#doctor-command'),'');
+  assert.doesNotMatch(await page.innerText('#wizard'),/ready\.json|doctor|SSH/);
+  const checks=[{title:'旧版',detail:'模拟安装',passed:true}];
+  await page.setInputFiles('#receipt',{name:'receipt.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify(receipt(binding,'install',checks)))});
+  for(const action of ['install','check','observe','approve'])await next(action);
+  await ready('activate');
+  await page.reload();
+  await ready('activate');
+  assert.equal(await page.textContent('#verify-command'),'sudo /opt/revive/node connect.mjs verify');
+  assert.equal(await page.textContent('#relay-command'),'');
+  assert.ok(!await page.isVisible('#relay'));
+  assert.ok(!await page.isVisible('#deploy-actions'));
 });
 
 test('手机自有服务器向导，离线替身验证域名及收据，真实安装包和签名批准文件',async t=>{

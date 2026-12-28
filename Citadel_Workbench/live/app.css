@@ -114,6 +114,12 @@ nav small{padding:20px 15px 5px;font-size:.8125rem;font-weight:550}
 .bar>div{gap:18px;min-width:0}
 .bar>div:first-child{gap:10px}
 .bar>div>svg{width:21px;height:21px}
+.site-link{
+  display:inline-flex;justify-self:start;align-items:center;justify-content:center;gap:5px;min-height:44px;
+  padding:5px 14px;border-radius:999px;font-size:.875rem;color:var(--blue);background:var(--panel);box-shadow:var(--lift)
+}
+.site-link svg{width:17px;height:17px}
+.site-link:hover{background:var(--selection)}
 .bar b{font-size:1rem;font-weight:600;letter-spacing:-.02em}
 .bar .tag.active{padding:0;background:transparent;color:var(--muted);gap:6px;font-weight:400}
 .bar small{display:flex;align-items:center;gap:9px;overflow-wrap:anywhere;max-width:32ch;font-size:.875rem}
@@ -298,7 +304,7 @@ footer{display:flex;justify-content:flex-end;bottom:0;margin:20px -26px -22px;bo
     linear-gradient(160deg,#e9f4ff,#dce8ff 60%,#f5f7fd 99%)
 }
 .intro .brand{padding:0;min-height:44px}
-.intro .intro-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.intro .intro-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .intro .shield{position:relative;inset:auto;align-self:center;width:90%;height:clamp(240px,48vh,510px);margin:25px 0}
 .intro .ribbons{width:120%;height:70%;top:13%;mask-image:none}
 .welcome-copy{text-align:center;margin-bottom:clamp(18px,5vh,66px)}
@@ -401,6 +407,7 @@ footer{display:flex;justify-content:flex-end;bottom:0;margin:20px -26px -22px;bo
   .welcome,.duo{grid-template-columns:minmax(0,1fr)}
   .welcome{grid-template-rows:140px 1fr;padding:10px}
   .intro{padding:20px 24px;justify-content:center;border-radius:22px}
+  .intro:has(.site-link) .shield{display:none}
   .welcome-copy{display:none}
   .intro .ribbons{top:0;height:130%}
   .intro .shield{position:absolute;right:0;width:40%;height:95%;top:4%;margin:0}
@@ -491,11 +498,11 @@ footer{display:flex;justify-content:flex-end;bottom:0;margin:20px -26px -22px;bo
   .row .tag{white-space:normal}
   .filters input{flex-basis:100%}
   .filters select{width:100%}
-  .welcome{grid-template-rows:110px 1fr}
+  .welcome{grid-template-rows:minmax(110px,auto) 1fr}
   .intro{padding:14px}
   .intro .brand{font-size:1.375rem}
   .intro .brand span{width:30px;height:30px}
-  .intro:has(.site-link) .shield{display:none}
+  .site-link{padding-inline:10px;font-size:.8125rem}
 }
 @media(max-width:360px){
   .bar>div,.bar>div:first-child{gap:6px}
