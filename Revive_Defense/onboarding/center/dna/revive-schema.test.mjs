@@ -67,6 +67,9 @@ test('拒绝不完整商城、未知表或列、同名视图和错误外键，�
   for(const sql of [
     'DROP TABLE favorites',
     'PRAGMA foreign_keys=OFF; DROP TABLE users',
+    ...['user_id INTEGER PRIMARY KEY','id INTEGER','id TEXT PRIMARY KEY',
+      'id INTEGER, PRIMARY KEY(id,name)','id INTEGER, PRIMARY KEY(name,id)']
+      .map(key=>'PRAGMA foreign_keys=OFF; DROP TABLE users; CREATE TABLE users(name TEXT,role TEXT,'+key+')'),
     'CREATE TABLE extra(value TEXT)',
     'ALTER TABLE orders ADD COLUMN other INTEGER',
     'ALTER TABLE orders RENAME COLUMN status TO other',

@@ -34,8 +34,8 @@ function fingerprint(file){
   return [info.dev,info.ino,info.size,info.mtimeNs,info.ctimeNs].join(':');
 }
 
-// Only the current Revive shop contract. The other known workbench tables
-// are allowed to coexist, but no column or row is requested from them.
+// Only the current Revive shop contract, including the users.id parent key.
+// No row data or column metadata from unrelated tables is requested.
 const tables={
   products:['id','name','cents','stock','active','version'],
   orders:['id','product','name','cents','uid','at','status','reason'],
@@ -55,12 +55,15 @@ function inspect(file){
     db.exec('PRAGMA trusted_schema=OFF; PRAGMA query_only=ON; PRAGMA temp_store=MEMORY');
     db.setAuthorizer((action,name,arg,schema)=>{
       const metadata=(name==='table_list'&&arg===null)||
+        (name==='table_xinfo'&&arg==='users')||
         (['table_xinfo','foreign_key_list'].includes(name)&&Object.hasOwn(tables,arg));
       return action===constants.SQLITE_PRAGMA&&schema==='main'&&metadata?
         constants.SQLITE_OK:constants.SQLITE_DENY;
     });
     const all=db.prepare('PRAGMA main.table_list').all();
     check(all.some(row=>row.name==='users')&&all.every(row=>row.type==='table'&&allowed.has(row.name)));
+    const keys=db.prepare('PRAGMA main.table_xinfo(users)').all().filter(c=>c.pk>0);
+    check(keys.length===1&&keys[0].name==='id'&&keys[0].type==='INTEGER'&&keys[0].hidden===0);
     for(const [table,names] of Object.entries(tables)){
       const info=all.find(row=>row.name===table);
       check(info?.strict===1&&info.wr===0&&info.ncol===names.length);
