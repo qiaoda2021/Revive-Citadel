@@ -8,7 +8,14 @@ import { dirname, join, resolve, sep } from 'node:path';
 import { operate } from '../connect.mjs';
 import { newBinding, approve as signApproval, managedScope } from '../proof.mjs';
 import { workflow } from './install.mjs';
-import { system, unitStatus } from './system.mjs';
+import { system, unitStatus, supportedUbuntu } from './system.mjs';
+
+test('安装与预检仅支持隔离演练使用的 Ubuntu 24.04', () => {
+  assert.equal(supportedUbuntu('VERSION_ID="24.04"\nID=ubuntu\n'), true);
+  for (const release of ['ID=ubuntu', 'ID=ubuntu\nVERSION_ID="22.04"', 'ID=ubuntu\nVERSION_ID="24.10"',
+    'ID=debian\nVERSION_ID="24.04"', 'ID=ubuntu\nVERSION_ID="24x04"'])
+    assert.equal(supportedUbuntu(release), false);
+});
 
 const site = { id: 'rv-abcdef012345', origin: 'https://store.revive.example.edu' };
 const kit = { site, source: '/root/kit/runtime' };
@@ -304,6 +311,20 @@ test('登记开机启动后查询中断会清理本次服务，原批准可重�
   assert.equal(active.size, 2);
   assert.equal(links.size, 2);
   assert.equal(log.filter(line => line.startsWith('stop ')).length, 2);
+});
+
+test('Ubuntu 升级后不能新部署，但已安装站点仍能完成撤回', async t => {
+  const { host, invoke, active, links } = managedLab(t);
+  await invoke('deploy');
+  host.platform = action => {
+    if (!supportedUbuntu('ID=ubuntu\nVERSION_ID="26.04"', action)) throw Error('unsupported');
+  };
+  await assert.rejects(invoke('deploy'));
+  assert.equal(active.size, 2);
+  await invoke('withdraw');
+  assert.equal(active.size, 0);
+  assert.equal(links.size, 0);
+  assert.equal(supportedUbuntu('ID=debian', 'rollback'), false);
 });
 
 test('撤回在入口操作后持锁复验，失败不关闭轮次、不停服务、不签收，修复后可重复撤回', async t => {

@@ -137,3 +137,36 @@ test('接入中心验证自动模式批准、撤回先后和重新签发，拒�
   await step('reapproveIngress');
   assert.equal((await step('withdrawn',delayed)).withdrawn,true);
 });
+
+test('丢失启用收据后可在 DNS 续验重启后返回登记撤回，重新批准仍需验证',async t=>{
+  let binding,txt,clock=Date.now(),saved;
+  const storage={load:()=>structuredClone(saved),save:data=>{saved=structuredClone(data)},close(){}};
+  const restart=()=>center({storage,now:()=>clock,lookup:()=>[[txt]],learn:()=>dna,
+    build:b=>{binding=b;return Buffer.from('test')}});
+  let flow=restart();
+  t.after(()=>flow.close());
+  const step=(action,data={})=>flow.apply({revision:flow.read().revision,action,...data});
+  const imported=(kind,generation=0)=>({receipt:JSON.stringify(receipt(binding,kind,[check],null,clock,generation))});
+  txt=(await step('add',{mode:'server',origin:site.origin,name:'测试店'})).challenge.value;
+  await assert.rejects(step('cancelRenew'));
+  await step('verify');
+  await step('build');
+  await step('install',imported('ready'));
+  for(const action of ['check','observe','approveIngress'])await step(action);
+  clock+=7*86400000;
+  assert.equal((await step('renew')).step,2);
+  await flow.close();
+  flow=restart();
+  await assert.rejects(step('verify'));
+  assert.equal((await step('cancelRenew')).step,6);
+  assert.equal(flow.file('approval'),undefined);
+  await assert.rejects(step('reapproveIngress'),/域名验证/);
+  await assert.rejects(step('activate'),/域名验证/);
+  await assert.rejects(step('withdrawn',imported('withdrawn',1)),/收据不匹配/);
+  assert.equal((await step('withdrawn',imported('withdrawn'))).withdrawn,true);
+  await assert.rejects(step('reapproveIngress'),/域名验证/);
+  txt=(await step('renew')).challenge.value;
+  assert.equal((await step('verify')).step,6);
+  await step('reapproveIngress');
+  assert.equal(JSON.parse(flow.file('approval').bytes).body.generation,1);
+});

@@ -153,10 +153,16 @@ async function probe(ctx, front) {
   await session(ctx.site, ctx.agent.pipe, front);
 }
 
+export function supportedUbuntu(release, action) {
+  // Keep an existing Ubuntu installation inspectable and removable after an OS upgrade.
+  return /^ID=ubuntu$/m.test(release) &&
+    (action === 'rollback' || action === 'inspect' || /^VERSION_ID="24\.04"$/m.test(release));
+}
+
 export const system = {
-  platform() {
+  platform(action) {
     requireTrue(process.platform === 'linux' && process.getuid() === 0 && process.geteuid() === 0 &&
-      process.versions.node.startsWith('24.') && /^ID=ubuntu$/m.test(readFileSync('/usr/lib/os-release', 'utf8')) &&
+      process.versions.node.startsWith('24.') && supportedUbuntu(readFileSync('/usr/lib/os-release', 'utf8'), action) &&
       Number(/^systemd (\d+)/.exec(run('/usr/bin/systemctl', ['--version']))?.[1]) >= 255);
   },
   prerequisites() {

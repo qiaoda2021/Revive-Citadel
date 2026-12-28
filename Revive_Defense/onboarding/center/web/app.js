@@ -11,6 +11,7 @@ const resetDialog = byId('reset-dialog');
 const sessionKey = 'revive.center.session';
 const pendingLabels = {
   add: '正在添加店铺', verify: '正在验证所有权', renew: '正在生成新记录',
+  cancelRenew: '正在返回撤回收据核验',
   build: '正在生成安装包', install: '正在连接代理', check: '正在核对环境',
   observe: '正在验证业务规则', approve: '正在记录批准', activate: '正在核验防护状态',
   approveIngress: '正在签发切流批准', reapproveIngress: '正在重新签发切流批准', withdrawn: '正在核对撤回结果',
@@ -135,6 +136,7 @@ const date = value => new Date(value).toLocaleString('zh-CN', { hour12: false })
 function showExpiry() {
   clearTimeout(expiryTimer);
   visible('renewal', false);
+  visible('cancel-renew', state?.step === 2 && state.mode === 'server' && state.managed && state.approved && !state.active);
   if (!state || state.mode !== 'server' || state.active || state.step < 2) return;
   const { step, challenge, verifiedUntil, approval } = state;
   const now = Date.now();

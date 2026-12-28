@@ -94,6 +94,14 @@ export function center({lookup=resolveTXT,now=Date.now,storage,build=buildKit,le
           delete next.verifiedUntil;
         }
         next.challenge=challenge(origin,now());
+      }else if(server&&step===2&&action==='cancelRenew'&&secrets.resume===6&&
+               current.managed&&current.approved&&!current.active){
+        // A delayed withdrawal is still valid. Never restore a fresh DNS proof.
+        next.step=6;
+        next.verified=false;
+        next.verifiedUntil=0;
+        delete next.challenge;
+        delete secrets.resume;
       }else if(step===2&&action==='verify'){
         if(server){
           const proof=current.challenge;
