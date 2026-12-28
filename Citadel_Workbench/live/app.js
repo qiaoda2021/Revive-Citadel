@@ -20,7 +20,7 @@ function toast(text){
 const iconPaths={
   next:'M9 5l7 7-7 7',refresh:'M20 6v5h-5M4 18v-5h5M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4',
   logo:'M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8.5 11.5l2.4 2.4 4.7-5',
-  home:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  home:'M5 3h3q2 0 2 2v3q0 2-2 2H5q-2 0-2-2V5q0-2 2-2ZM16 3h3q2 0 2 2v3q0 2-2 2h-3q-2 0-2-2V5q0-2 2-2ZM5 14h3q2 0 2 2v3q0 2-2 2H5q-2 0-2-2v-3q0-2 2-2ZM16 14h3q2 0 2 2v3q0 2-2 2h-3q-2 0-2-2v-3q0-2 2-2Z',
   risks:'M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM12 7v5m0 4h.01',
   traffic:'M2 12h4l3-9 5 18 4-12 2 3h2',
   memory:'M3 3c11 0 6 18 18 18M21 3C9 3 14 21 3 21M6 4h12M9 8h6M9 16h6M6 20h12',
@@ -31,7 +31,7 @@ const iconPaths={
   orders:'M4 5h16v16H4zM8 3h8v5H8zM8 12h8M8 16h5',
   customers:'M15 9a4 4 0 1 1-8 0 4 4 0 0 1 8 0M3 21v-2q0-5 8-5t8 5v2',
   settings:'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
-  menu:'M3 6h18M3 12h18M3 18h18',close:'M6 6l12 12M18 6 6 18',
+  menu:'M5 11a1 1 0 1 0 0 2 1 1 0 1 0 0-2M12 11a1 1 0 1 0 0 2 1 1 0 1 0 0-2M19 11a1 1 0 1 0 0 2 1 1 0 1 0 0-2',close:'M6 6l12 12M18 6 6 18',
   scan:'M3 8V3h5m8 0h5v5m0 8v5h-5M8 21H3v-5M2 12h20',
   arrow:'M4 12h16m-6-6 6 6-6 6',download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
   done:'M4 12l5 5L20 6',exit:'M10 4H4v16h6M9 12h12m-5-5 5 5-5 5'
@@ -47,6 +47,14 @@ const names={home:'安全总览',risks:'风险与修复',traffic:'访问防护',
 function nav(){
   const rows=keys=>keys.map(k=>link(k,icon(k)+(k==='shop'&&!owner()?'浏览商品':names[k]),k===page?'selected':'')).join('');
   return brand+'<nav aria-label="工作台导航">'+(owner()?rows(['home'])+'<small>网站防护</small>'+rows(['risks','traffic','memory','history'])+'<small>内容安全</small>'+rows(['check','send'])+'<small>Revive 商城</small>'+rows(['shop','orders','customers','settings']):rows(['shop','orders']))+'</nav>';
+}
+// Compact navigation shares the same routes and role restrictions as the sidebar.
+function compactNav(){
+  const tabs=owner()?{home:'总览',risks:'规则',traffic:'防护',orders:'订单'}:{shop:'商品',orders:'订单'};
+  const items=Object.entries(tabs).map(([key,title])=>
+    link(key,icon(key)+title,key===page?'selected':'')).join('');
+  return '<div class="dock"><nav aria-label="快捷导航">'+items+'</nav>'+
+    '<button type="button" class="menu" data-a="nav" aria-label="菜单" aria-haspopup="dialog" aria-controls="drawer">'+icon('menu')+'</button></div>';
 }
 const empty=txt=>'<p class="empty">'+txt+'</p>';
 const heading=(title,sub='',actions='')=>'<header><div><h1>'+title+'</h1>'+(sub?'<p>'+sub+'</p>':'')+'</div><div class="actions">'+actions+'</div></header>';
@@ -398,7 +406,7 @@ function settingsForm(c){
     '<label>官方接口地址<input readonly value="'+esc(c.url)+'"></label>'+
     '<div class="line"><label for="ai-key">API 密钥</label><a class="text" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener noreferrer">获取密钥 ↗</a></div>'+
     '<input id="ai-key" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="'+(c.configured?'已保存，留空沿用原密钥':'请输入 DeepSeek API 密钥')+'" '+(c.configured?'':'required')+'>'+
-    '<label class="inline"><input name="enabled" type="checkbox" '+(!c.configured||c.enabled?'checked':'')+'>启用 AI 复核</label>'+
+    '<label class="inline"><input name="enabled" type="checkbox" role="switch" '+(!c.configured||c.enabled?'checked':'')+'>启用 AI 复核</label>'+
     '<p>测试连接会调用一次付费模型，不保存设置。保存后立即生效，不会自动测试。</p>'+
     '<div class="actions"><button class="main" value="save">保存配置</button><button value="test">测试连接</button>'+
     (c.configured?button('removeAI','删除配置','','warn'):'')+'</div></fieldset>'+
@@ -432,7 +440,7 @@ function productRows(){
 }
 function editProduct(v){
   const p=shop.products.find(x=>x.id===+v);
-  modal(p?'编辑商品':'新增商品','<form id="product" data-id="'+v+'"><label>商品名称<input name="name" required maxlength="80" value="'+esc(p?.name)+'"></label><label>价格（元）<input name="price" type="number" min="0.01" max="1000000" step="0.01" value="'+(p?(p.cents/100).toFixed(2):'')+'" required></label><label>库存（件）<input name="stock" type="number" min="0" max="1000000" value="'+(p?.stock??'')+'" required></label><label class="inline"><input name="active" type="checkbox" '+(p&&!p.active?'':'checked')+'>上架销售</label><footer><button class="main">保存商品</button></footer></form>');
+  modal(p?'编辑商品':'新增商品','<form id="product" data-id="'+v+'"><label>商品名称<input name="name" required maxlength="80" value="'+esc(p?.name)+'"></label><label>价格（元）<input name="price" type="number" min="0.01" max="1000000" step="0.01" value="'+(p?(p.cents/100).toFixed(2):'')+'" required></label><label>库存（件）<input name="stock" type="number" min="0" max="1000000" value="'+(p?.stock??'')+'" required></label><label class="inline"><input name="active" type="checkbox" role="switch" '+(p&&!p.active?'':'checked')+'>上架销售</label><footer><button class="main">保存商品</button></footer></form>');
 }
 function ordersTable(rows){
   return table(['商品与订单','金额','订单状态','操作'],rows.map(o=>[
@@ -494,7 +502,11 @@ async function render(quiet=false,nextHours=hours){
   if(quiet&&p==='traffic'&&$('#business')){$('#business').innerHTML=businessTraffic();return}
   const content=pages[p]();
   if(quiet&&$('main')&&$('.shell')){$('main').innerHTML=content;return}
-  app.innerHTML='<div class="shell"><aside>'+nav()+'</aside><div class="body"><div class="bar"><div>'+button('nav',icon('menu')+'<span class="sr">菜单</span>','','menu plain')+'<b>Revive 商城</b>'+tag(s.online?'在线服务':'本机服务','active')+'</div><div><small>'+ (admin?'店主':'顾客')+' · '+esc(s.user.name)+'</small>'+button('refresh',icon('refresh')+'刷新','','text')+button('logout',icon('exit')+'退出','','plain')+'</div></div><main>'+content+'</main></div></div>';
+  app.innerHTML='<div class="shell"><aside>'+nav()+'</aside><div class="body">'+
+    '<div class="bar"><div>'+icon('shop')+'<b>Revive 商城</b>'+tag(s.online?'在线服务':'本机服务','active')+'</div>'+
+    '<div><small>'+(admin?'店主':'顾客')+' · '+esc(s.user.name)+'</small>'+
+    '<div class="tools">'+button('refresh',icon('refresh')+'刷新','','text')+button('logout',icon('exit')+'退出','','plain')+'</div></div></div>'+
+    compactNav()+'<main>'+content+'</main></div></div>';
   document.title=names[p]+' · Revive';
   if(p==='traffic')refreshFeed();
   if(p==='settings'){
@@ -617,6 +629,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');
   if(b)lock(()=>click(b.dataset.a,b.dataset.v));
   if(e.target.closest('dialog a'))dialog.close();
+  if(e.target.closest('.dock a[aria-current="page"]'))window.scrollTo(0,0);
 });
 document.addEventListener('submit',e=>{
   e.preventDefault();
