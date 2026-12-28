@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "kind": "static",
+  "site": {
+    "id": "atlas-pages",
+    "origin": "https://pages.example.test"
+  },
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/",
+      "access": "public",
+      "bytes": 515,
+      "sha256": "53fae1306db7cef651c4ed23b3d1f904e719b050f5217b3b95e515b9db809537"
+    },
+    {
+      "method": "GET",
+      "path": "/about.html",
+      "access": "public",
+      "bytes": 481,
+      "sha256": "3b849f8a95eb97593497fe4b2a06fd68b0a939f9e13d8e6ecc8f7c3845b68224"
+    },
+    {
+      "method": "GET",
+      "path": "/assets/site.css",
+      "access": "public",
+      "bytes": 233,
+      "sha256": "a4567ad36dad4f034a4b2cb64fb799981e96a9d266724f1261419bf6ebc2fd1e"
+    }
+  ]
+}

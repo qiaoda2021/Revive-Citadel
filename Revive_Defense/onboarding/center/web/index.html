@@ -49,6 +49,11 @@
           <li><b>5</b><span>建立 SiteDNA</span></li>
           <li><b>6</b><span>开启防护</span></li>
         </ol>
+        <button id="sites-open" type="button" aria-haspopup="dialog" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
+          <span><strong>通用网站接入</strong><small>静态站与 Node.js</small></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+        </button>
         <svg class="waves" viewBox="0 0 270 122" preserveAspectRatio="none" aria-hidden="true">
           <defs>
             <linearGradient id="flow"><stop stop-color="#2493a9"/><stop offset="1" stop-color="#56e4bd"/></linearGradient>
@@ -360,5 +365,94 @@
       <button id="confirm-reset">确认重新开始</button>
     </div>
   </dialog>
+
+  <link rel="stylesheet" href="/sites.css">
+  <dialog id="sites-dialog" aria-labelledby="sites-title" aria-describedby="sites-scope">
+    <div class="sites-bar">
+      <h2 id="sites-title" tabindex="-1" autofocus>通用网站接入</h2>
+      <button id="sites-close" aria-label="返回接入向导">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <p id="sites-scope">只在本机检查清单，不访问网站，也不会启用线上防护。关闭后清空本次内容。</p>
+    <p id="sites-error" role="alert" hidden></p>
+    <p id="sites-status" role="status"></p>
+    <div id="sites-body">
+      <section class="sites-source" aria-labelledby="sites-source-title">
+        <h3 id="sites-source-title">选择示例</h3>
+        <button id="sites-static" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 9h20M6 6.5h.1M9 6.5h.1M6 13h8M6 16h5"/></svg>
+          <span>静态站<small>页面与资源</small></span>
+        </button>
+        <button id="sites-node" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5ZM8 15V9l8 6V9"/></svg>
+          <span>Node.js<small>路由与权限</small></span>
+        </button>
+        <h3>或导入自己的清单</h3>
+        <label class="sites-picker">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>导入 JSON
+          <input id="sites-file" type="file" accept=".json,application/json" aria-describedby="sites-file-help">
+        </label>
+        <p id="sites-file-help">仅限站主授权的清单，每份不超过 22 KiB。请勿导入凭据、源码或业务记录。</p>
+        <details id="sites-guide">
+          <summary>如何准备清单？</summary>
+          <p>静态站：在仓库根目录运行以下示例。请替换为自己的发布目录、站点编号、域名及公开路径。输出文件须在发布目录外，且不能已存在。</p>
+          <code>node Revive_Defense/onboarding/sites/static.mjs ./Revive_Defense/onboarding/sites/samples/public atlas-pages https://pages.example.test ./my-pages.json / /about.html /assets/site.css</code>
+          <p>Node.js：按示例填写每条路由的方法、固定路径与访问角色。</p>
+          <code>Revive_Defense/onboarding/sites/samples/node.json</code>
+        </details>
+      </section>
+
+      <section id="sites-intro">
+        <svg viewBox="0 0 240 84" aria-hidden="true">
+          <path stroke-dasharray="4 6" d="M46 42h148"/>
+          <rect x="2" y="22" width="48" height="40" rx="8"/><path d="M2 35h48M10 29h1m6 0h1m-8 15h27m-27 8h16"/>
+          <path d="m120 2 33 19v42l-33 19-33-19V21Z"/><path d="m105 42 10 10 20-21"/>
+          <rect x="190" y="19" width="48" height="20" rx="6"/><rect x="190" y="45" width="48" height="20" rx="6"/>
+          <path d="M199 29h1m6 0h1m-8 26h1m6 0h1"/>
+        </svg>
+        <h3>谁能访问哪些页面？</h3>
+        <p>选择示例或导入清单，核对访问规则，再切换身份演练。所有结果都来自清单声明，不能证明网站实际按这些规则运行。</p>
+        <p>下载检查后的清单，下一次可用它对比变化。</p>
+      </section>
+
+      <section id="sites-detail" aria-labelledby="sites-site" hidden>
+        <div class="sites-line">
+          <h3 id="sites-site" tabindex="-1"></h3>
+          <button id="sites-download">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>下载清单
+          </button>
+        </div>
+        <p id="sites-summary"></p>
+        <div id="sites-rules"></div>
+        <section class="sites-exercise">
+          <h3>身份演练</h3>
+          <p>公开入口允许所有人访问。会员与站主权限独立，不互相继承。</p>
+          <div class="sites-choice">
+            <label>身份<select id="sites-role">
+              <option value="guest">访客</option>
+              <option value="member">会员</option>
+              <option value="owner">站主</option>
+            </select></label>
+            <label>访问路由<select id="sites-route"></select></label>
+            <button id="sites-trial" class="primary">演练访问</button>
+          </div>
+          <p id="sites-result" role="status" hidden></p>
+        </section>
+        <div class="sites-line">
+          <h3>与旧清单对比</h3>
+          <label class="sites-picker">选择旧清单<input id="sites-baseline" type="file" accept=".json,application/json"></label>
+        </div>
+        <p>选择此前下载的同站、同类型 JSON。清单不是授权文件，也不会成为线上策略。</p>
+        <div id="sites-changes" role="status"></div>
+        <details id="sites-json">
+          <summary>查看规范化清单</summary>
+          <pre id="sites-manifest"></pre>
+        </details>
+        <p id="sites-next"></p>
+      </section>
+    </div>
+  </dialog>
+  <script src="/sites.js" defer></script>
 </body>
 </html>

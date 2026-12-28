@@ -3,6 +3,8 @@ import {once} from 'node:events';
 import {spawn} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
+import {siteAction} from '../sites/lab.mjs';
+import {SiteError} from '../sites/contract.mjs';
 import {random} from './proof.mjs';
 import {center,InputError} from './state.mjs';
 import {openVault} from './vault.mjs';
@@ -21,6 +23,9 @@ const headers={
   'Permissions-Policy':'camera=(), microphone=(), geolocation=()'
 };
 const lifetime=8*3600000;
+for(const [name,type] of [['sites.css','text/css'],['sites.js','text/javascript']]){
+  assets.set('/'+name,{bytes:readFileSync(new URL('./web/'+name,import.meta.url)),mime:type+'; charset=utf-8'});
+}
 async function json(req){
   const length=Number(req.headers['content-length']);
   if(!Number.isSafeInteger(length)||length<=0||length>49152||req.headers['transfer-encoding']||
@@ -49,6 +54,24 @@ export async function startCenter(options={}){
        (req.headers.origin!==undefined&&req.headers.origin!==origin))return denied();
     const path=req.url;
     const post=req.method==='POST';
+    const browserRequest=(post?req.headers.origin===origin:req.method==='GET')&&
+      (!req.headers['sec-fetch-site']||req.headers['sec-fetch-site']==='same-origin');
+    const authenticated=()=>session&&Date.now()<until&&req.headers['x-revive-session']===session;
+    // A local, stateless lab. It cannot read onboarding state, accept a
+    // delivery receipt, resolve a site or activate a service.
+    if(path==='/api/sites'){
+      if(!post||!browserRequest)return denied();
+      if(!authenticated())return respond(401,{error:'请从启动器重新进入。'});
+      if(req.headers['x-revive-token']!==token)return denied();
+      try{
+        const input=await json(req);
+        if(!authenticated())return denied();
+        return respond(200,siteAction(input));
+      }catch(error){
+        const expected=error instanceof SiteError||error instanceof InputError;
+        return respond(expected?409:500,{error:expected?error.message:'本机清单检查未完成。'});
+      }
+    }
     if(req.method==='GET'&&assets.has(path)){
       const {bytes,mime}=assets.get(path);
       return res.writeHead(200,{...headers,'Content-Type':mime}).end(bytes);
@@ -80,8 +103,7 @@ export async function startCenter(options={}){
         return res.writeHead(204,headers).end();
       }catch{return respond(409,{})}
     }
-    if((post&&req.headers.origin!==origin)||(!post&&req.method!=='GET')||
-       (req.headers['sec-fetch-site']&&req.headers['sec-fetch-site']!=='same-origin'))return denied();
+    if(!browserRequest)return denied();
     try{
       if(post&&path==='/api/unlock'){
         const body=await json(req);
@@ -90,8 +112,7 @@ export async function startCenter(options={}){
         session=random();token=random();until=Date.now()+lifetime;
         return respond(200,{session});
       }
-      if(!session||Date.now()>=until||req.headers['x-revive-session']!==session)
-        return respond(401,{error:'请从启动器重新进入。'});
+      if(!authenticated())return respond(401,{error:'请从启动器重新进入。'});
       if(!post&&path==='/api/state')return respond(200,state());
       if(!post&&(path==='/api/kit'||path==='/api/guide'||path==='/api/approval')){
         const current=flow.read();
