@@ -3,7 +3,7 @@ import {Resolver} from 'node:dns/promises';
 import {site as sample} from '../stationery.mjs';
 import {observe} from './dna/index.mjs';
 import {confirmFixture,demoStore} from './demo.mjs';
-import {canonical,random,newBinding,readReceipt,approve,managedScope,digest,release} from './proof.mjs';
+import {canonical,random,newBinding,readReceipt,approve,managedScope,digest,release,previousRelease} from './proof.mjs';
 import {buildKit,guide,supportsGuided} from './kit.mjs';
 
 export class InputError extends Error {}
@@ -26,7 +26,14 @@ export function center({lookup=resolveTXT,now=Date.now,storage,build=buildKit,le
   const saved=storage?.load();
   let current=saved?.current??initial(), privateData=saved?.privateData??{};
   let lab,busy=false;
-  if(saved&&(current.mode!=='server'||privateData.release!==release))throw Error('本机档案版本不匹配。');
+  if(saved){
+    // A downloaded kit must keep its original binding. Before build there is no
+    // issued package, so use the current release on the next successful save.
+    if(current.mode!=='server'||![release,previousRelease].includes(privateData.release)||
+       (current.kit?(!privateData.kit||privateData.binding?.release!==privateData.release):
+         (privateData.kit||privateData.binding)))throw Error('本机档案版本不匹配。');
+    if(!current.kit)privateData={...privateData,release};
+  }
   function savedKit(){
     const bytes=Buffer.from(privateData.kit,'base64');
     requireInput(digest(bytes)===current.kit.sha256,'本机安装包校验失败，请保留档案并核对备份。');

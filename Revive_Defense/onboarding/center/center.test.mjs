@@ -8,7 +8,7 @@ import {join} from 'node:path';
 import {startCenter} from './server.mjs';
 import {center,InputError} from './state.mjs';
 import {openVault} from './vault.mjs';
-import {digest,receipt,release} from './proof.mjs';
+import {digest,receipt,release,previousRelease,validateBinding} from './proof.mjs';
 import {supportsGuided} from './kit.mjs';
 import {operate} from './connect.mjs';
 
@@ -159,7 +159,25 @@ test('真实打包、私有档案重启、批准更新、模拟安装与入口�
   assert.equal(flow.file('kit'),undefined);
 });
 
-test('同一运行版本的旧档案沿用原包、签名和手动清单，拒绝自动预检收据',async t=>{
+test('上一版未建包的档案继续使用新版构建，其他版本与不一致绑定不恢复',async t=>{
+  let saved,txt;
+  const storage={close(){},load:()=>structuredClone(saved),save:data=>{saved=structuredClone(data)}};
+  let flow=center({storage,lookup:()=>[[txt]]});
+  txt=(await step(flow,'add',shop)).challenge.value;
+  await step(flow,'verify');
+  await flow.close();
+  saved.privateData.release='unknown';
+  assert.throws(()=>center({storage}),/档案版本/);
+  saved.privateData.release=previousRelease;
+  flow=center({storage,build:b=>{assert.equal(b.release,release);return Buffer.from('new')}});
+  await step(flow,'build');
+  assert.equal(saved.privateData.release,release);
+  await flow.close();
+  saved.privateData.release=previousRelease;
+  assert.throws(()=>center({storage}),/档案版本/);
+});
+
+for(const version of [release,previousRelease])test('旧档案沿用原包、签名和手动清单，拒绝跨版本收据 '+version.slice(0,7),async t=>{
   const {mkdirSync,writeFileSync}=await import('node:fs');
   const dir=mkdtempSync(join(tmpdir(),'revive-old-kit-'));
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
@@ -175,7 +193,9 @@ test('同一运行版本的旧档案沿用原包、签名和手动清单，拒�
   await step(flow,'verify');
   await step(flow,'build');
   delete saved.current.kit.guided;
+  saved.privateData.release=saved.privateData.binding.release=version;
   const {binding,privateKey}=saved.privateData;
+  if(version===previousRelease)assert.throws(()=>validateBinding(binding));
   await flow.close();
   flow=center({storage});
   t.after(()=>flow.close());
@@ -185,6 +205,8 @@ test('同一运行版本的旧档案沿用原包、签名和手动清单，拒�
   assert.ok(guide.includes('旧版 '+binding.site.id)&&guide.includes(digest(bytes)));
   assert.doesNotMatch(guide,/doctor|--report|deploy/);
   const submit=(action,kind,approval)=>step(flow,action,{receipt:JSON.stringify(receipt(binding,kind,checks,approval))});
+  const other={...binding,release:version===release?previousRelease:release};
+  await assert.rejects(step(flow,'install',{receipt:JSON.stringify(receipt(other,'install',checks))}),InputError);
   await assert.rejects(submit('install','ready'),InputError);
   await submit('install','install');
   await step(flow,'check');
@@ -193,6 +215,8 @@ test('同一运行版本的旧档案沿用原包、签名和手动清单，拒�
   assert.equal(saved.privateData.privateKey,privateKey);
   const approval=JSON.parse(flow.file('approval').bytes);
   assert.equal(approval.body.scope,'start-private-services');
+  assert.equal(approval.body.release,version);
+  assert.throws(()=>receipt(other,'active',checks,approval));
   assert.equal((await submit('activate','active',approval)).active,true);
 });
 

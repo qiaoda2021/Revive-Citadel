@@ -2,7 +2,8 @@
 // setup session, not to an independently attested server or deployment.
 import {createPublicKey,createHash,createHmac,generateKeyPairSync,randomBytes,sign,verify,timingSafeEqual} from 'node:crypto';
 
-export const release='c985b7188c7a763a4057f2a60e2eea717535722d9e73b2b478dc43435b69855f';
+export const release='c58b8b3c6fd36cd9fe1166cfb4c44396eedc313ac6649635441ebca9726c4ee4';
+export const previousRelease='c985b7188c7a763a4057f2a60e2eea717535722d9e73b2b478dc43435b69855f';
 export const digest=data=>createHash('sha256').update(data).digest('hex');
 export const random=()=>randomBytes(32).toString('base64url');
 const bytes=data=>Buffer.from(JSON.stringify(data));
@@ -26,7 +27,12 @@ export function newBinding(site,now=Date.now()){
   return {privateKey,binding:{version:1,site,release,publicKey,receiptKey:random(),created:now}};
 }
 export function validateBinding(b){
-  required(b?.version===1&&b.release===release&&/^rv-[0-9a-f]{12}$/.test(b.site?.id)&&
+  // Only the current release may enter the kit builder or operator CLI.
+  required(b?.release===release);
+  return proofSite(b);
+}
+function proofSite(b){
+  required(b?.version===1&&[release,previousRelease].includes(b.release)&&/^rv-[0-9a-f]{12}$/.test(b.site?.id)&&
     Object.keys(b.site).length===2&&b.site.origin===canonical(b.site.origin)&&
     /^[\w-]{43}$/.test(b.receiptKey)&&typeof b.publicKey==='string'&&Number.isSafeInteger(b.created));
   required(typeof b.site.id==='string'&&typeof b.receiptKey==='string'&&b.created>=0&&
@@ -35,7 +41,7 @@ export function validateBinding(b){
   required(key.asymmetricKeyType==='ed25519'&&key.export({format:'pem',type:'spki'})===b.publicKey);
   return b.site;
 }
-const context=b=>({site:validateBinding(b),version:1,release,request:digest(b.publicKey)});
+const context=b=>({site:proofSite(b),version:1,release:b.release,request:digest(b.publicKey)});
 function validateChecks(list){
   required(Array.isArray(list)&&list.length>0&&list.length<=48);
   return list.map(item=>{
