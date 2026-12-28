@@ -358,27 +358,47 @@ function showHour(chart,index){
   chart.setAttribute('aria-valuenow',index+1);
   chart.setAttribute('aria-valuetext',[time,requests,denied].join('，'));
 }
-function businessTraffic(){
+function businessSummary(){
   const total=state.trend.reduce((n,x)=>n+x.n,0),bad=state.trend.reduce((n,x)=>n+x.denied,0);
+  return '<h2>商城与账号 · '+total+' 次请求</h2>'+tag('业务拒绝 '+bad+' 次','ready');
+}
+function businessBars(){
   const high=Math.max(1,...state.trend.map(x=>x.n));
-  const last=state.trend.length-1;
-  const {time,requests,denied}=hourInfo(last);
-  const bars=state.trend.map((x,i)=>{
+  return state.trend.map((x,i)=>{
     const h=Math.round(130*x.n/high),d=Math.round(130*x.denied/high);
     const left=i*28+4;
-    return '<g'+(i===last?' class="current"':'')+'>'+
+    return '<g'+(i===state.trend.length-1?' class="current"':'')+'>'+
       '<rect class="slot" x="'+left+'" y="10" width="20" height="130" rx="4"/>'+
       '<rect class="requests" x="'+left+'" y="'+(140-h)+'" width="20" height="'+h+'" rx="3"/>'+
       '<rect class="rejections" x="'+left+'" y="'+(140-d)+'" width="20" height="'+d+'"/></g>';
   }).join('');
-  return '<section class="card"><div class="line"><h2>商城与账号 · '+total+' 次请求</h2>'+tag('业务拒绝 '+bad+' 次','ready')+'</div>'+
+}
+function businessRange(){
+  return '<small>'+date(state.trend[0].at)+'</small><small>'+date(state.now)+'</small>';
+}
+function businessRequests(){
+  return '<h2>最近业务请求 · 最多 100 条</h2><p>工作台自动刷新不计入。业务拒绝和服务错误单独显示。</p>'+table(['时间','接口','状态码','结果'],state.traffic.map(r=>[date(r.at),esc(r.endpoint),r.status,r.status<400?tag('成功','pass'):r.status>=500?tag('服务错误','failed'):[401,403,429].includes(r.status)?tag('业务拒绝','ready'):tag('请求未完成')]));
+}
+function refreshBusiness(chart){
+  // Keep the slider itself mounted. The buckets roll with the current time,
+  // so preserve the selected position within the same reporting window.
+  const selected=Number(chart.getAttribute('aria-valuenow'))-1;
+  $('#business-summary').innerHTML=businessSummary();
+  chart.innerHTML=businessBars();
+  showHour(chart,selected);
+  $('#business-range').innerHTML=businessRange();
+  $('#business-requests').innerHTML=businessRequests();
+}
+function businessTraffic(){
+  const {time,requests,denied}=hourInfo(state.trend.length-1);
+  return '<section class="card"><div id="business-summary" class="line">'+businessSummary()+'</div>'+
     '<div class="hour-detail"><time>'+time+'</time><span>'+requests+'</span><span>'+denied+'</span></div>'+
     '<svg class="chart" viewBox="0 0 '+(state.hours*28)+' 152" preserveAspectRatio="none" tabindex="0" role="slider" '+
     'aria-label="按小时查看请求" aria-valuemin="1" aria-valuemax="'+state.hours+'" aria-valuenow="'+state.hours+'" '+
-    'aria-valuetext="'+[time,requests,denied].join('，')+'">'+bars+'</svg>'+
-    '<div class="line"><small>'+date(state.trend[0].at)+'</small><small>'+date(state.now)+'</small></div>'+
+    'aria-valuetext="'+[time,requests,denied].join('，')+'">'+businessBars()+'</svg>'+
+    '<div id="business-range" class="line">'+businessRange()+'</div>'+
     '<p>每格一小时。点按或用方向键查看，橙色为权限或限频拒绝（401、403、429）。</p></section>'+
-    '<section class="card"><h2>最近业务请求 · 最多 100 条</h2><p>工作台自动刷新不计入。业务拒绝和服务错误单独显示。</p>'+table(['时间','接口','状态码','结果'],state.traffic.map(r=>[date(r.at),esc(r.endpoint),r.status,r.status<400?tag('成功','pass'):r.status>=500?tag('服务错误','failed'):[401,403,429].includes(r.status)?tag('业务拒绝','ready'):tag('请求未完成')]))+'</section>';
+    '<section class="card" id="business-requests">'+businessRequests()+'</section>';
 }
 function historyPage(){
   return heading('操作记录','最近 100 条操作和 50 次内容检查。JSON 报告包含全部操作和检查。',report()+button('txt','导出 TXT'))+
@@ -502,10 +522,11 @@ async function render(quiet=false,nextHours=hours){
   const [data,store]=await Promise.all([
     admin&&!['shop','orders','customers','send','check','settings'].includes(p)?api('state?hours='+nextHours):null,
     ['home','shop','orders','customers'].includes(p)?api(p==='home'?'shop?view=overview':'shop'):null]);
-  if(seq!==serial || (quiet&&(dialog.open||busy||document.activeElement.matches('button,input,select,textarea,a,.chart'))))return;
+  if(seq!==serial || (quiet&&(dialog.open||busy||document.activeElement.matches('button,input,select,textarea,a'))))return;
+  const chart=quiet&&page==='traffic'&&p===page&&hours===nextHours&&$('#business .chart');
   page=p;session=s;state=data;shop=store;hours=nextHours;
   if(!quiet)dialog.close();
-  if(quiet&&p==='traffic'&&$('#business')){$('#business').innerHTML=businessTraffic();return}
+  if(chart){refreshBusiness(chart);return}
   const content=pages[p]();
   if(quiet&&$('main')&&$('.shell')){$('main').innerHTML=content;return}
   app.innerHTML='<div class="shell"><aside>'+nav()+'</aside><div class="body">'+

@@ -4,6 +4,61 @@ const assert=require('node:assert/strict');
 const {randomUUID}=require('node:crypto');
 const {chromium}=require('playwright');
 
+test('Edge · 触摸、键盘及悬停查看逐小时数据不阻塞业务刷新或重置选择',async t=>{
+  const {workspace}=await import('./server.mjs');
+  const {server,auth}=workspace({interval:0});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(()=>server.close());
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({channel:'msedge'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});
+  page.setDefaultTimeout(6000);
+  // Invoke the actual polling callback on demand, without a 15 s sleep.
+  await page.addInitScript(()=>{
+    const interval=window.setInterval.bind(window);
+    window.setInterval=(fn,ms,...args)=>{
+      if(ms===15000){window.pollBusiness=fn;return 0}
+      return interval(fn,ms,...args);
+    };
+  });
+  await page.goto(origin+'/revive#traffic');
+  await page.locator('#setup [name=key]').fill(auth.setupKey);
+  await page.locator('#setup [name=name]').fill('店主');
+  await page.locator('#setup [name=password]').fill(randomUUID());
+  await page.click('#setup button');
+  const chart=page.locator('.chart');
+  await chart.waitFor();
+  const poll=async(hour,focused)=>{
+    const rows=page.locator('#business .row:not(.th)');
+    const before=await rows.count();
+    assert.equal(await page.evaluate(async()=>(await fetch('/api/revive/shop')).status),200);
+    const [response]=await Promise.all([
+      page.waitForResponse(r=>r.url().includes('/api/revive/state?hours=')),
+      page.evaluate(()=>window.pollBusiness())
+    ]);
+    const {trend,traffic}=await response.json();
+    await page.waitForFunction(n=>document.querySelectorAll('#business .row:not(.th)').length>n,before);
+    assert.equal(await rows.count(),traffic.length);
+    assert.match(await rows.first().textContent(),/shop/);
+    assert.equal(await page.locator('#business h2').first().textContent(),'商城与账号 · '+trend.reduce((n,x)=>n+x.n,0)+' 次请求');
+    assert.equal(await chart.getAttribute('aria-valuenow'),String(hour));
+    assert.equal(await chart.evaluate(el=>el===document.activeElement),focused);
+    assert.equal(await page.locator('.hour-detail span').first().textContent(),'请求 '+trend[hour-1].n+' 次');
+    assert.equal(await chart.locator('g').nth(hour-1).getAttribute('class'),'current');
+  };
+  await chart.tap({position:{x:(await chart.boundingBox()).width-5,y:50}});
+  await poll(24,true);
+  await chart.press('ArrowLeft');
+  await poll(23,true);
+  await page.getByRole('button',{name:'6 小时'}).click();
+  await page.waitForSelector('.chart[aria-valuemax="6"]');
+  assert.equal(await chart.getAttribute('aria-valuenow'),'6');
+  await page.setViewportSize({width:1440,height:940});
+  await chart.hover({position:{x:8,y:48}});
+  await poll(1,false);
+});
+
 test('Edge · 长账号、键盘登录、菜单焦点和本机资源，覆盖手机、平板与桌面',async t=>{
   const {workspace}=await import('./server.mjs');
   const {server,auth}=workspace({interval:0});
