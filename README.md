@@ -4,6 +4,12 @@ Revive 是一套中文单店商城与安全工作台。店主可以管理商品�
 
 项目改动通过 [Pull Request 流程](CONTRIBUTING.md) 提交和审查。
 
+## 快速使用带防护的工作台
+
+Windows 双击 [Revive.cmd](Revive.cmd)；已有 Node.js 24 也可运行 `node Revive_Defense/ready/start.mjs`。程序先在隔离副本自检，再启动**仅限本机**的持久化工作台和标准防护。首次从窗口复制初始化码创建店主。新实例使用独立数据目录，不修改已有店铺。
+
+[Check.cmd](Check.cmd) 只做自检。[Connect.cmd](Connect.cmd) 打开已有网站的接入向导。请先读[使用、交接与回退说明](Revive_Defense/ready/README.md)。下面保留原来的普通工作台启动方式。
+
 ## 启动动态工作台
 
 1. 安装 Node.js 24。在 Windows 双击 [start.cmd](Citadel_Workbench/live/start.cmd)，或在仓库根目录运行 `node Citadel_Workbench/live/server.mjs`。

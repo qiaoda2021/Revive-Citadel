@@ -17,7 +17,7 @@ async function passwordHash(password,salt) {
   finally { deriving--; }
 }
 
-export function accounts(db, secure=false, initialKey='') {
+export function accounts(db, secure=false, initialKey='', protectedLocal=false) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS users(
       id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL, role TEXT NOT NULL,
@@ -30,10 +30,13 @@ export function accounts(db, secure=false, initialKey='') {
   `);
   const ownerExists = () => !!db.prepare("SELECT 1 FROM users WHERE role='owner'").get();
   let setup = ownerExists() ? '' : (initialKey || token());
-  const cookieName = secure ? '__Host-revive' : 'revive_local';
+  // Cookies on the same host share a namespace across ports. Starting the
+  // protected local store must not replace a legacy workspace login.
+  const cookieName = secure ? '__Host-revive' : protectedLocal ? 'revive_ready' : 'revive_local';
   const id = req => digest(req.headers.cookie?.split(/;\s*/).find(s=>s.startsWith(cookieName+'='))?.slice(cookieName.length+1) || '');
   function cookie(res,value,age) {
-    res.setHeader('Set-Cookie',cookieName+'='+value+'; Path=/; SameSite=Strict; HttpOnly; Max-Age='+age+(secure?'; Secure':''));
+    const path=!secure&&protectedLocal?'/api/revive/':'/';
+    res.setHeader('Set-Cookie',cookieName+'='+value+'; Path='+path+'; SameSite=Strict; HttpOnly; Max-Age='+age+(secure?'; Secure':''));
   }
   function current(req) {
     return db.prepare('SELECT id,name,role FROM users JOIN sessions ON uid=id WHERE digest=? AND expires>?').get(id(req),Date.now());

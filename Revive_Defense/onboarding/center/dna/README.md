@@ -1,6 +1,6 @@
 # SiteDNA 2.0 · 本机业务档案
 
-在[店铺接入中心](../README.md)顶部打开 **SiteDNA 档案**。这里可以管理多家店的业务规则。档案只记录本机声明和隔离场景的结果，不查询站点、不连接模型、不改变商城或代理。通过验证并不代表线上系统已经执行这些规则。
+在[店铺接入中心](../../../ready/README.md)顶部打开 **SiteDNA 档案**。这里可以管理多家店的业务规则。档案只记录本机声明和隔离场景的结果，不查询站点、不连接模型、不改变商城或代理。通过验证并不代表线上系统已经执行这些规则。
 
 ## 试一次变更和恢复
 
@@ -26,7 +26,7 @@
 
 管理员可以在本机用[离线导出工具](revive-schema.mjs)生成上述 JSON，无需手抄字段。仅适用于本人有权使用的、已关闭且没有其他程序修改的独立 Revive 商城 SQLite 备份。不要选择正在使用的库，不要为通过检查而删除附属文件。请使用 Node.js 24.22.1 或同系列较新版本。
 
-以下示例从仓库根目录运行。请把示例参数替换成备份路径、站点编号、HTTPS 来源和一个尚不存在的本地 JSON 文件路径。
+以下示例从项目根目录运行，Windows 便携版请将开头的 `node` 换成 `.\runtime\node.exe`。请把示例参数替换成备份路径、站点编号、HTTPS 来源和一个尚不存在的本地 JSON 文件路径。
 
 ~~~sh
 node Revive_Defense/onboarding/center/dna/revive-schema.mjs ./shop-copy.sqlite office-shop https://office.example.test ./office.json 35
@@ -40,7 +40,7 @@ node Revive_Defense/onboarding/center/dna/revive-schema.mjs ./shop-copy.sqlite o
 - [本地档案库](archive.mjs)在当前用户的 `.revive-onboarding/center.sqlite` 中增加 `dna_versions` 表。已确认的配置、规则、备注、差异及保存时报告会跨重启保留。未确认预览只存在于当前进程内。向导重置不删除档案，档案确认也不推进安装。
 - 该库依赖本机用户文件权限，未额外加密。解锁本机接入中心的操作者可以查看此用户的全部站点。关闭启动器后再进行私密备份，切勿提交或共享库文件。退回旧版程序时旧版忽略新增表，不要为了回退代码而替换进度库。
 
-在项目根目录使用 Node.js 24 运行测试。第二条还需 Edge 和 Playwright。
+在完整源码根目录使用 Node.js 24 运行测试。第二条还需 Edge 和 Playwright。
 
 ~~~sh
 node --test "Revive_Defense/onboarding/center/dna/*.test.mjs"
@@ -74,7 +74,7 @@ const result = await observe({id:'rv-0123456789ab',origin:'https://paper.example
 
 调用方负责按店铺关联观察结果并提交人工审核。本模块不保存档案、不批准、不修改防护策略，也不调用外部模型。
 
-在项目根目录使用 Node 24 验证。
+在完整源码根目录使用 Node 24 验证。
 
 ~~~powershell
 node --test Revive_Defense/onboarding/center/dna/dna.test.mjs

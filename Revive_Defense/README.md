@@ -1,5 +1,7 @@
 # Revive 防御程序
 
+**本机直接使用**　双击仓库根目录的 [Revive.cmd](../Revive.cmd) 启动独立的持久化商城和标准防护。新工作台总览可核对真实接入状态，访问防护页支持筛选最近明细。详见[启动、接入和回退](ready/README.md)。这不改变已有公网入口。
+
 **独立代理候选版**　[店主预览](console/README.md) 可查看拦截对顾客的影响和下一步建议。[第二家店的接入检查](onboarding/README.md) 使用虚构文具店，验证每位顾客只能看到自己的订单。[运行包与回退](runtime/README.md) 说明服务器端两个进程的权限和交接方法。新入口仍在隔离验收阶段。
 
 见[分步实施计划与验收记录](PLAN.md)。双击 [staging/preview.cmd](staging/preview.cmd) 查看独立店主控制台和本机 HTTPS 联调版。[standalone/start.cmd](standalone/start.cmd) 用于验证代理与店铺的独立进程及策略撤回。现有线上入口仍使用同进程防御，下面的上线记录和旧版实验入口继续保留。

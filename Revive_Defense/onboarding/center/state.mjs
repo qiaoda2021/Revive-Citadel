@@ -3,7 +3,7 @@ import {Resolver} from 'node:dns/promises';
 import {site as sample} from '../stationery.mjs';
 import {observe} from './dna/index.mjs';
 import {confirmFixture,demoStore} from './demo.mjs';
-import {canonical,random,newBinding,readReceipt,approve,managedScope,digest,release,previousRelease} from './proof.mjs';
+import {canonical,random,newBinding,readReceipt,approve,managedScope,digest,release,savedReleases} from './proof.mjs';
 import {buildKit,guide,supportsGuided} from './kit.mjs';
 
 export class InputError extends Error {}
@@ -29,7 +29,7 @@ export function center({lookup=resolveTXT,now=Date.now,storage,build=buildKit,le
   if(saved){
     // A downloaded kit must keep its original binding. Before build there is no
     // issued package, so use the current release on the next successful save.
-    if(current.mode!=='server'||![release,previousRelease].includes(privateData.release)||
+    if(current.mode!=='server'||!savedReleases.includes(privateData.release)||
        (current.kit?(!privateData.kit||privateData.binding?.release!==privateData.release):
          (privateData.kit||privateData.binding)))throw Error('本机档案版本不匹配。');
     if(!current.kit)privateData={...privateData,release};
