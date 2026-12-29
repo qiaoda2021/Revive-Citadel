@@ -9,7 +9,7 @@
     "Revive_Defense/console/app.js": "a565081413da2e74e4ed602d798abf1ea7dc851b122bea700c6cacd48b96f130",
     "Revive_Defense/console/app.css": "5d322c55b2d2921e76d2be1e9e2d3bedfdc0b536bb80f9a6da35aa09475ba011",
     "Revive_Defense/console/index.html": "4d5022bf5da25de84412835f6ca17ab8fdb5f1912a7c645ea8e96273a8e225cf",
-    "Revive_Defense/defend.mjs": "1e4bc42d933a5ae40b34d3ddff6222469ed0e57a81b8b070f7b779e256c360d6",
+    "Revive_Defense/defend.mjs": "331a8694a902fe8ebed404504144321f2d77f2c3e3aa9f13909dd5afdd4a2e13",
     "Revive_Defense/history.mjs": "4b9953eef1a901ecfdddf896d6197dc405993564482cd0ec357537c3292d6266",
     "Revive_Defense/policy.mjs": "a01a54c034ececbde004c08eca9f02b43d46e1963b1e2d5ded1916cca114adb6",
     "Revive_Defense/onboarding/profile.mjs": "3061c53baf0dff46a46ede017023d952de6e7639be251cc77953e2bd5ba34a48",
@@ -17,5 +17,6 @@
     "Revive_Defense/runtime/pipe.mjs": "a56c04e36ab039cba02c588328d6cb0fa6834df66655509acc04c82bbd9b0493",
     "Revive_Defense/runtime/start.mjs": "3fd0ea4619eb1041255e9b258ebd62e9d6a68251d15ffd89bf36b7d1a8f10614",
     "Revive_Defense/runtime/checkpoint.py": "6629c52a355410aacd4265fec301b4df386d63bbe2c854ed4c6b4159bf6556e4",
-    "Revive_Defense/runtime/review.mjs": "0fa6c8d7c8b3102f6b68de2cea9419c70a27f0a5e1f380fc4d48ec99415adc4c"
+    "Revive_Defense/runtime/review.mjs": "0fa6c8d7c8b3102f6b68de2cea9419c70a27f0a5e1f380fc4d48ec99415adc4c",
+    "Revive_Defense/defend.test.mjs": "2b1e700a5eae4b4e894c752209c938ffa18bbfc2ac2d3d45db2bc363065825a6"
 }
