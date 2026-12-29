@@ -7,6 +7,7 @@ import {siteAction} from '../sites/lab.mjs';
 import {SiteError} from '../sites/contract.mjs';
 import {random} from './proof.mjs';
 import {center,InputError} from './state.mjs';
+import {checkKit} from './kit.mjs';
 import {openVault} from './vault.mjs';
 import {archive,ArchiveError} from './dna/archive.mjs';
 import {BlueprintError} from './dna/blueprint.mjs';
@@ -40,7 +41,7 @@ async function json(req){
 export async function startCenter(options={}){
   const flow=center(options);
   const dna=archive(options);
-  let ticket=random(),session,origin,token;
+  let ticket=random(),session,origin,token,checking;
   const expires=Date.now()+300000;
   let until=0;
   const pending=new Set();
@@ -76,7 +77,7 @@ export async function startCenter(options={}){
       const {bytes,mime}=assets.get(path);
       return res.writeHead(200,{...headers,'Content-Type':mime}).end(bytes);
     }
-    if(!['/api/state','/api/action','/api/unlock','/api/kit','/api/guide','/api/approval','/api/report','/api/dna'].includes(path))
+    if(!['/api/state','/api/action','/api/unlock','/api/kit','/api/guide','/api/approval','/api/report','/api/dna','/api/kit-check'].includes(path))
       return respond(404,{});
     // The local pipe can submit only an authenticated receipt for the exact
     // current step. No browser credentials, credentials in URLs or state responses.
@@ -123,8 +124,22 @@ export async function startCenter(options={}){
         return res.writeHead(200,{...headers,'Content-Type':'application/octet-stream',
           'Content-Disposition':'attachment; filename="'+file.name+'"'}).end(file.bytes);
       }
-      if(!post||!['/api/action','/api/dna'].includes(path)||req.headers['x-revive-token']!==token)return denied();
+      if(!post||!['/api/action','/api/dna','/api/kit-check'].includes(path)||req.headers['x-revive-token']!==token)return denied();
       const data=await json(req);
+      if(path==='/api/kit-check'){
+        if(!authenticated())return denied();
+        if(!data||typeof data!=='object'||Array.isArray(data)||Object.keys(data).length)
+          throw new InputError('本机检查无需填写任何参数。');
+        const current=flow.read();
+        if(current.step!==1)throw new InputError('请在添加店铺前进行本机检查。');
+        // Concurrent tabs share a single run. Never use a preflight result to
+        // authorize a subsequent action or bypass any actual build checks.
+        checking??=checkKit().finally(()=>{checking=undefined});
+        const result=await checking;
+        if(!authenticated())return denied();
+        if(flow.read().revision!==current.revision)throw new InputError('接入进度已变化，请刷新页面。');
+        return respond(200,result);
+      }
       if(path==='/api/dna'){
         if(Date.now()>=until)return denied();
         return respond(200,dna.apply(data));
@@ -132,6 +147,10 @@ export async function startCenter(options={}){
       await flow.apply(data);
       return respond(200,{state:state()});
     }catch(error){
+      if(path==='/api/kit-check'){
+        const rejected=error instanceof InputError;
+        return respond(rejected?409:500,{error:rejected?error.message:'无法完成本机检查，请保留启动器窗口并重试。'});
+      }
       if(path==='/api/dna'){
         const expected=error instanceof ArchiveError||error instanceof BlueprintError||error instanceof InputError;
         return respond(expected?409:500,{error:expected?error.message:'无法读取或保存档案，请检查本机存储后重试。'});

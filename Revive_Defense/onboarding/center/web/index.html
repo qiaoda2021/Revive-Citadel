@@ -132,6 +132,20 @@
 
           <div id="server-fields" hidden>
             <p class="notice">仅支持本版本配套的 Revive 动态店铺。请先确认你能管理独立的 HTTPS 域名，并由管理员准备 Ubuntu 24.04、Node 24、Nginx、独立服务账号和分开的业务库与防护库。</p>
+            <section id="kit-check-panel" aria-labelledby="kit-check-title">
+              <div class="kit-check-row">
+                <div>
+                  <h2 id="kit-check-title">本机预检 <small>可选</small></h2>
+                  <p id="kit-check-hint">只在本机试打包，无需域名或密码，不连接店铺服务器。</p>
+                </div>
+                <button type="button" id="kit-check" aria-describedby="kit-check-hint" aria-controls="kit-check-details">检查本机打包环境</button>
+              </div>
+              <p id="kit-check-status" role="status"></p>
+              <details id="kit-check-details" hidden>
+                <summary>查看检查明细</summary>
+                <div id="kit-check-list"></div>
+              </details>
+            </section>
             <label for="name">店铺名称</label>
             <input type="text" id="name" name="name" placeholder="输入方便辨认的名称" maxlength="48" spellcheck="false" required>
             <label for="origin">店铺域名</label>
