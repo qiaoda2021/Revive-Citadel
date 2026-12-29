@@ -58,13 +58,14 @@ export async function openReady({memory=false,home=homedir()}={}){
   if(!memory&&process.env.CREDENTIALS_DIRECTORY)
     throw new StartupError('请在普通用户终端启动，不使用其他服务的凭据目录。');
   const previous=process.umask(0o077);
-  let app,holder;
+  let app,holder,historyFailed=false;
   try{
     try{
       if(!memory)holder=reserve(home);
       const file=name=>memory?':memory:':join(holder.dir,name);
       app=workspace({filename:file('store.sqlite'),ai:{},protectedLocal:true,...(memory?{interval:0}:{})});
-      protect(app,{historyFile:file('defense.sqlite'),requireHistory:true});
+      protect(app,{historyFile:file('defense.sqlite'),requireHistory:true,
+        onHistoryError(){historyFailed=true}});
     }finally{process.umask(previous)}
     const {server}=app;
     server.listen(0,'127.0.0.1');
@@ -89,6 +90,7 @@ export async function openReady({memory=false,home=homedir()}={}){
         const closed=new Promise(resolve=>server.close(resolve));
         server.closeAllConnections();
         await closed;
+        if(historyFailed)throw new StartupError('防护历史存储异常，部分拦截记录可能未能保存。请检查磁盘空间与数据目录权限，勿删除数据库。');
       }
     }finally{holder?.unlock()}
   }

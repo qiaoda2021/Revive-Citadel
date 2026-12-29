@@ -6,6 +6,8 @@ import {tmpdir} from 'node:os';
 import {execFileSync} from 'node:child_process';
 import {randomUUID,createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
+import {DatabaseSync} from 'node:sqlite';
+import {gunzipSync} from 'node:zlib';
 import {openReady} from './ready/workspace.mjs';
 import {selfCheck} from './ready/check.mjs';
 import {stage} from './ready/pack.mjs';
@@ -58,6 +60,26 @@ test('保护版首启、互斥、停机和重启：保留店铺和拦截，不�
   await next.close();
 });
 
+test('停机时拦截记录写入失败会报告错误，仍释放独占锁并允许重启',async t=>{
+  const home=temporary(t);
+  const app=await openReady({home});
+  const writer=new DatabaseSync(join(home,'.revive-ready','defense.sqlite'));
+  try{
+    writer.exec('BEGIN IMMEDIATE');
+    const response=await fetch(app.base+'/api/revive/state?hours=12');
+    assert.equal(response.status,400);
+    await response.text();
+    const closing=app.close();
+    assert.equal(app.close(),closing);
+    await assert.rejects(closing,/拦截记录.*未能保存/);
+  }finally{
+    writer.close();
+    await app.close().catch(()=>{});
+  }
+  const next=await openReady({home});
+  await next.close();
+});
+
 test('组装白名单版本，新目录无私有状态；九文件交接包匹配安装器，两个入口可离线启动',async t=>{
   const output=join(temporary(t),'交付 副本');
   const staged=stage(output);
@@ -81,10 +103,25 @@ test('组装白名单版本，新目录无私有状态；九文件交接包匹�
   const tar=process.platform==='win32'?join(process.env.SystemRoot,'System32','tar.exe'):'/usr/bin/tar';
   const files=execFileSync(tar,['-tzf','-'],{input:shop,windowsHide:true}).toString().trim().split(/\r?\n/);
   assert.deepEqual(files,['app.css','app.js','auth.mjs','checks.mjs','guard.mjs','index.html','server.mjs','settings.mjs','shop.mjs']);
+  const archive=gunzipSync(shop);
+  let offset=0;
   for(const file of files){
     const data=execFileSync(tar,['-xOzf','-','--',file],{input:shop,windowsHide:true});
     assert.equal(sha(data),sha(bytes('Citadel_Workbench/live/'+file)));
+    const header=archive.subarray(offset,offset+512);
+    const field=(start,end)=>header.toString('ascii',start,end).split('\0')[0].trim();
+    assert.equal(field(0,100),file);
+    assert.equal(field(156,157),'0');
+    assert.equal(header.toString('ascii',257,265),'ustar\0'+'00');
+    assert.equal(parseInt(field(100,108),8),0o644);
+    assert.equal(parseInt(field(108,116),8),0);
+    assert.equal(parseInt(field(116,124),8),0);
+    assert.equal(field(265,297),'root');
+    assert.equal(field(297,329),'root');
+    assert.equal(parseInt(field(124,136),8),data.length);
+    offset+=512+Math.ceil(data.length/512)*512;
   }
+  assert.ok(archive.length>=offset+1024&&archive.subarray(offset).every(byte=>byte===0));
   const {startCenter}=await import(pathToFileURL(join(output,'Revive_Defense/onboarding/center/server.mjs')));
   const center=await startCenter();
   t.after(()=>center.close());

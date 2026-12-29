@@ -37,7 +37,10 @@ async function main([mode='serve',...extra]){
     }
     const app=await openReady();
     const url=app.base+'/revive';
-    const stop=()=>app.close().catch(()=>{process.exitCode=1});
+    const stop=()=>app.close().catch(error=>{
+      console.error(error instanceof StartupError?error.message:'停机异常，请核对本机数据和拦截记录。');
+      process.exitCode=1;
+    });
     process.once('SIGINT',stop);
     process.once('SIGTERM',stop);
     console.log('\n标准防护已接入 · 仅限本机 · 按 Ctrl+C 停止\n'+url);

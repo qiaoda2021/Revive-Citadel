@@ -48,10 +48,31 @@ function shopArchive(inputs){
     }
     const owner=windows?['--uid','0','--gid','0','--uname','root','--gname','root']:
       ['--owner=0','--group=0','--mode=0644'];
-    return gzipSync(execFileSync(tar,['-cf','-','--format=ustar',...owner,'--',...names],{
+    const archive=execFileSync(tar,['-cf','-','--format=ustar',...owner,'--',...names],{
       cwd:dir,windowsHide:true,timeout:15000,maxBuffer:2**20,
       env:windows?{SystemRoot:process.env.SystemRoot}:{PATH:'/usr/bin:/bin'}
-    }));
+    });
+    // Windows tar encodes ordinary writable files as 0666 and lacks --mode.
+    // Normalize only these nine regular USTAR headers, never arbitrary archives.
+    let offset=0;
+    for(const [i,key] of shop.entries()){
+      const data=inputs.get(key);
+      const header=archive.subarray(offset,offset+512);
+      const field=(start,end)=>header.toString('ascii',start,end).split('\0')[0].trim();
+      if(header.length!==512||field(0,100)!==names[i]||field(345,500)||field(156,157)!=='0'||
+         field(257,263)!=='ustar'||field(263,265)!=='00'||Number.parseInt(field(124,136),8)!==data.length||
+         !archive.subarray(offset+512,offset+512+data.length).equals(data))throw Error('交接包内容不符合预期');
+      header.write('0000644\0'+'0000000\0'+'0000000\0',100,'ascii'); // mode, uid, gid
+      header.fill(0,265,329);
+      header.write('root',265,'ascii');
+      header.write('root',297,'ascii');
+      header.fill(0x20,148,156);
+      const sum=header.reduce((n,b)=>n+b,0);
+      header.write(sum.toString(8).padStart(6,'0')+'\0 ',148,'ascii');
+      offset+=512+Math.ceil(data.length/512)*512;
+    }
+    if(archive.length<offset+1024||archive.subarray(offset).some(b=>b!==0))throw Error('交接包尾部异常');
+    return gzipSync(archive);
   });
   return {bytes,sums:Buffer.from(sums)};
 }
