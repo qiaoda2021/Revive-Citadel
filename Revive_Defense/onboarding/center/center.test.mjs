@@ -8,7 +8,7 @@ import {join} from 'node:path';
 import {startCenter} from './server.mjs';
 import {center,InputError} from './state.mjs';
 import {openVault} from './vault.mjs';
-import {digest,receipt,release,previousRelease,validateBinding} from './proof.mjs';
+import {digest,receipt,release,previousRelease,savedReleases,validateBinding} from './proof.mjs';
 import {supportsGuided} from './kit.mjs';
 import {operate} from './connect.mjs';
 
@@ -177,7 +177,7 @@ test('上一版未建包的档案继续使用新版构建，其他版本与不�
   assert.throws(()=>center({storage}),/档案版本/);
 });
 
-for(const version of [release,previousRelease])test('旧档案沿用原包、签名和手动清单，拒绝跨版本收据 '+version.slice(0,7),async t=>{
+for(const version of savedReleases)test('旧档案沿用原包、签名和手动清单，拒绝跨版本收据 '+version.slice(0,7),async t=>{
   const {mkdirSync,writeFileSync}=await import('node:fs');
   const dir=mkdtempSync(join(tmpdir(),'revive-old-kit-'));
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
@@ -195,7 +195,7 @@ for(const version of [release,previousRelease])test('旧档案沿用原包、签
   delete saved.current.kit.guided;
   saved.privateData.release=saved.privateData.binding.release=version;
   const {binding,privateKey}=saved.privateData;
-  if(version===previousRelease)assert.throws(()=>validateBinding(binding));
+  if(version!==release)assert.throws(()=>validateBinding(binding));
   await flow.close();
   flow=center({storage});
   t.after(()=>flow.close());

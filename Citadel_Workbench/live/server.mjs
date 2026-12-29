@@ -28,7 +28,7 @@ async function body(req) {
   return input;
 }
 
-export function workspace({filename=':memory:',ai={},interval=15*minute,origin='',setupFile=''}={}) {
+export function workspace({filename=':memory:',ai={},interval=15*minute,origin='',setupFile='',protectedLocal=false}={}) {
   const online=!!origin;
   if(online && (new URL(origin).protocol!=='https:' || new URL(origin).origin!==origin))
     throw new Error('REVIVE_ORIGIN 必须为 HTTPS 站点地址，末尾不带 /');
@@ -42,7 +42,7 @@ export function workspace({filename=':memory:',ai={},interval=15*minute,origin='
     CREATE TABLE IF NOT EXISTS inspections(id INTEGER PRIMARY KEY,at INTEGER,kind TEXT,level TEXT,engine TEXT,findings TEXT);
     CREATE TABLE IF NOT EXISTS return_checks(order_id INTEGER PRIMARY KEY REFERENCES orders(id),at INTEGER,level TEXT,findings TEXT);
   `);
-  const auth=accounts(db,online,key);
+  const auth=accounts(db,online,key,protectedLocal);
   const models=settings(db,filename,ai);
   function syncSetup(){
     if(!setupFile)return;

@@ -1,10 +1,10 @@
 # 通用网站接入：静态站与 Node.js
 
-先用授权的本地清单回答两个问题：**这次发布改了哪些文件？谁能访问哪条路由？** 检查不依赖商城数据库，也不会访问清单中的域名、修改网站或启用线上防护。商城的订单、库存与 SiteDNA 验证仍走[原向导](../center/README.md)，不使用这里的清单。
+先用授权的本地清单回答两个问题：**这次发布改了哪些文件？谁能访问哪条路由？** 检查不依赖商城数据库，也不会访问清单中的域名、修改网站或启用线上防护。商城的订单、库存与 SiteDNA 验证仍走[接入向导](../../ready/README.md)，不使用这里的清单。
 
 ## 第一次试用
 
-1. 使用 Node.js 24（本机验证版本 24.22.1）。Windows 双击 [start.cmd](../center/start.cmd)，在向导中点 **通用网站接入**。已有店铺进度也可以使用，不要点“重新开始”。
+1. 使用 Node.js 24（本机验证版本 24.22.1）。Windows 双击 [Connect.cmd](../../../Connect.cmd)，在向导中点 **通用网站接入**。已有店铺进度也可以使用，不要点“重新开始”。
 2. 选择 **Node.js** 示例，选会员和 `POST /publish`，应显示拒绝；改成站主再试，应允许。改成 `POST /orders`，站主应被拒绝。每条路由会自动做 10 次本机判定：三种身份、三种身份各自更改方法或添加查询参数，以及一个未知身份。**这些判定只复验清单本身，不代表实际网站已执行规则。**
 3. **下载清单**保存当前版本。下次先导入新文件，再点 **选择旧清单**。仅允许对比类型、站点编号、HTTPS 来源都相同的两份清单；旧版在前，新版在后。可看到路由增删、角色变化或静态文件的字节数与 SHA-256 变化。
 4. 关闭窗口即可回到原来的店铺接入步骤。清单经当前已解锁的回环接入中心在内存处理，关闭会清空界面；自行下载的 JSON 不会自动删除。清单不是授权证明，请用自己有权处理的数据，不要导入请求记录、凭据、源码或客户信息。
@@ -13,7 +13,7 @@
 
 ## 静态站：从本地发布副本生成
 
-从仓库根目录运行以下命令。示例的三个文件位于 [samples/public](samples/public)，预期结果见 [pages.json](samples/pages.json)。输出必须是发布目录外的全新文件，已有文件不会被覆盖。
+从项目根目录运行以下命令。Windows 便携版请将命令开头的 `node` 换成 `.\runtime\node.exe`。示例的三个文件位于 [samples/public](samples/public)，预期结果见 [pages.json](samples/pages.json)。输出必须是发布目录外的全新文件，已有文件不会被覆盖。
 
 ~~~sh
 node Revive_Defense/onboarding/sites/static.mjs ./Revive_Defense/onboarding/sites/samples/public atlas-pages https://pages.example.test ./my-pages.json / /about.html /assets/site.css
@@ -52,7 +52,7 @@ export function makeTestServer(identify, handle) {
 
 ## 验证与撤回
 
-在仓库根目录执行。第二条还需本机安装 Edge 和可由 Node 加载的 Playwright，与[接入中心测试](../center/README.md)一致。
+以下为开发测试，需要完整源码。在仓库根目录执行。第二条还需本机安装 Edge 和可由 Node 加载的 Playwright。
 
 ~~~sh
 node --test Revive_Defense/site-adapters.test.mjs

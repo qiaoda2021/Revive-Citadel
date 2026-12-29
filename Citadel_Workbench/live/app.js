@@ -226,6 +226,8 @@ function home(){
     n.toLocaleString('zh-CN')+'</strong>'+icon('next'),'card stat');
   return heading('安全总览','',link('traffic',icon('traffic')+'实时拦截','button')+report())+
     inspection()+
+    '<a id="defense-overview" class="card" href="#traffic">'+icon('traffic')+
+      '<div><b>访问防护</b><p>正在核对当前实例的防护记录…</p></div>'+icon('next')+'</a>'+
     '<div class="stats">'+stat('risks','risks',open.length,'待评估规则')+stat('memory','memory',active,'已启用规则')+
     stat('traffic','traffic',state.trend.reduce((n,b)=>n+b.n,0),'24 小时请求')+stat('history','check',state.count,'内容与发送检查')+'</div>'+
     '<div class="duo"><section class="card task"><div class="line"><h2>下一步</h2>'+(next?badge(next.status):tag('全部已启用','active'))+'</div>'+
@@ -266,46 +268,128 @@ function memory(){
 
 const groups={asset:'工作台资源',read:'会话与商城',dashboard:'工作台查询',write:'业务写入',account:'账号操作',review:'审核与报告',invalid:'入口校验'};
 const reasons={busy:'服务繁忙',capacity:'容量保护',concurrency:'并发超限',cooldown:'冷却期内再次请求',rate:'请求频率超限',egress:'商城响应未通过校验'};
-const rejections={400:'请求参数或格式无效',403:'来源校验未通过',404:'接口未开放',405:'请求方法不允许',411:'缺少有效请求长度',413:'请求内容过大',414:'请求地址过长',415:'内容类型或编码不支持',417:'请求条件不支持'};
-function showFeed(panel,data){
-  const {now,profile,counts:c,total,latest,truncated}=data;
-  const status=panel.querySelector('.feed-status');
-  status.innerHTML=tag(profile==='guarded'?'临时加严':'标准防护','active')+'<small>每 5 秒更新 · '+date(now)+'</small>';
-  const key=[total,latest[0]?.id,latest.at(-1)?.id,truncated].join('/');
-  if(panel.dataset.key===key)return;
-  const metric=(name,n)=>'<div><small>'+name+'</small><strong>'+n.toLocaleString('zh-CN')+'</strong></div>';
-  panel.querySelector('.feed-metrics').innerHTML=metric('拦截总数',total)+metric('请求校验',c.request)+
-    metric('流量限制',c.rate+c.cooldown+c.concurrency+c.busy+c.capacity)+metric('响应拦截',c.egress);
-  panel.querySelector('.feed-caption').textContent=(truncated?'部分记录未保留，统计仅覆盖现有记录。':'')+
-    (total?'按时间倒序显示最近 '+latest.length+' 条。':'')+'拦截次数不等于攻击次数。';
+const rejections={400:'请求参数或格式无效',403:'来源校验未通过',404:'接口未开放',405:'请求方法不允许',408:'接收请求内容超时',411:'缺少有效请求长度',413:'请求内容过大',414:'请求地址过长',415:'内容类型或编码不支持',417:'请求条件不支持'};
+// The server counts the whole retained window, but sends only its latest 100
+// rows. Never extrapolate filtered results or infer an attack from a count.
+const categories={all:'拦截总数',request:'请求校验',limit:'流量限制',egress:'响应拦截'};
+const category=kind=>kind==='request'||kind==='egress'?kind:'limit';
+const metricCounts=({total,counts:c})=>({
+  all:total,request:c.request,limit:c.rate+c.cooldown+c.concurrency+c.busy+c.capacity,egress:c.egress
+});
+const profileLabel=data=>data.profile==='guarded'?'临时加严':'标准防护';
+const feedData=new WeakMap();
+function validFeed(data,windowHours){
+  if(data?.hours!==windowHours||!['normal','guarded'].includes(data.profile)||
+     !Number.isSafeInteger(data.now)||!Number.isSafeInteger(data.total)||data.total<0||
+     typeof data.truncated!=='boolean'||!Array.isArray(data.latest)||data.latest.length!==Math.min(100,data.total))return false;
+  const kinds=[...Object.keys(reasons),'request'];
+  return kinds.every(k=>Number.isSafeInteger(data.counts?.[k])&&data.counts[k]>=0)&&
+    kinds.reduce((sum,k)=>sum+data.counts[k],0)===data.total&&
+    data.latest.every(e=>Number.isSafeInteger(e?.id)&&Number.isSafeInteger(e.at)&&Number.isInteger(e.status)&&
+      kinds.includes(e.kind)&&Object.hasOwn(groups,e.group));
+}
+function feedAdvice(data,selected='all',matches){
+  const c=matches?Object.fromEntries(matches.map(e=>[e.kind,true])):data.counts;
+  if(matches&&!matches.length)return ['未匹配此请求类别','请切换请求类别或拦截类型。筛选仅覆盖最近的明细。'];
+  if(selected!=='all'&&!metricCounts(data)[selected])return ['没有这类记录','请切换拦截类型或时段查看其他记录。'];
+  if(selected==='all'){
+    if(!data.total)return ['尚无拦截记录','这不代表没有风险。继续关注业务巡检和顾客反馈。'];
+    selected=c.egress?'egress':c.busy||c.capacity?'limit':c.request?'request':'limit';
+  }
+  if(selected==='egress')return ['核对商城响应','校验未通过的商城数据不会返回给顾客。请在副本中核对订单归属和返回字段，修复后再验证。'];
+  if(selected==='request')return ['核对访问入口','请求未交给业务处理。请按状态码核对链接、来源、提交方式和内容格式。'];
+  if(c.busy||c.capacity)return ['检查服务容量','部分请求暂时无法处理。请核对服务负载与顾客反馈，确认订单状态后再重试。'];
+  return ['检查请求频率','集中刷新或重复提交可能触发限制。请稍后再试，避免重复下单。'];
+}
+function showOverview(panel,data){
+  const count=data.total.toLocaleString('zh-CN');
+  const run=state.lastRun;
+  const note=data.counts.egress?data.counts.egress+' 次商城响应未通过校验，优先核对订单归属':
+    data.total?'建议先'+feedAdvice(data)[0]:
+    !run?.checks.length||run.version!==state.version?'请按当前版本重新巡检':
+    run.checks.some(c=>!c.ok)?'先复核未通过的巡检项':
+    state.rules.some(r=>r.status==='ready')?'有规则待审阅，请核对副本验证结果':'继续关注业务巡检和顾客反馈';
+  const limit=data.truncated?'仅统计保留记录 · ':'';
+  panel.querySelector('div').innerHTML='<b>访问防护</b>'+tag(profileLabel(data),'active')+
+    '<small>最近 24 小时 · '+limit+count+' 次拦截</small><p>'+note+'。'+
+    (data.truncated?'部分记录未保留。':'')+'<time>'+date(data.now)+' 更新</time></p>';
+}
+function filterFeed(panel,reset=false){
+  const data=feedData.get(panel);
+  if(!data)return;
+  const selected=panel.querySelector('[aria-pressed=true]').dataset.scope;
+  const group=panel.querySelector('select').value;
+  const rows=data.latest.filter(e=>(selected==='all'||category(e.kind)===selected)&&(!group||e.group===group));
+  const [title,advice]=feedAdvice(data,selected,group?rows:null);
+  panel.querySelector('.feed-guide').innerHTML=icon('check')+'<div><b>'+title+'</b><p>'+advice+'</p></div>';
+  panel.querySelector('.feed-caption').textContent=(data.truncated?'部分记录未保留，统计仅覆盖现有记录。':'')+
+    '点击数字筛选明细。拦截次数不等于攻击次数。';
+  panel.querySelector('.feed-match').textContent='最近 '+data.latest.length+' 条明细 · 匹配 '+rows.length+' 条';
   const list=panel.querySelector('.feed-list');
+  if(reset)list.scrollTop=0;
   const anchor=list.scrollTop>0?Array.from(list.querySelectorAll('[data-event]')).find(r=>r.getBoundingClientRect().bottom>list.getBoundingClientRect().top):null;
   const top=anchor?.getBoundingClientRect().top;
-  list.innerHTML=latest.length?'<div class="feed-row feed-head"><span>拦截时间</span><span>请求类别</span><span>拦截原因</span><span>状态码</span></div>'+
-    latest.map(e=>'<div class="feed-row" data-event="'+e.id+'"><time>'+date(e.at)+'</time><span>'+esc(groups[e.group])+'</span><b>'+
+  list.innerHTML=rows.length?'<div class="feed-row feed-head"><span>拦截时间</span><span>请求类别</span><span>拦截原因</span><span>状态码</span></div>'+
+    rows.map(e=>'<div class="feed-row" data-event="'+e.id+'"><time>'+date(e.at)+'</time><span>'+esc(groups[e.group])+'</span><b>'+
       esc(e.kind==='request'?rejections[e.status]:reasons[e.kind])+'</b>'+tag('HTTP '+e.status,e.kind==='egress'?'failed':'ready')+'</div>').join(''):
-    empty('最近 '+data.hours+' 小时内暂无防御拦截');
+    empty(data.total?'最近 '+data.latest.length+' 条中没有匹配项，请调整筛选。':'最近 '+data.hours+' 小时内暂无防御拦截');
   const same=anchor&&list.querySelector('[data-event="'+anchor.dataset.event+'"]');
   if(same)list.scrollTop+=same.getBoundingClientRect().top-top;
-  panel.dataset.key=key;
+}
+function showFeed(panel,data){
+  const status=panel.querySelector('.feed-status');
+  status.innerHTML=tag(profileLabel(data),'active')+'<small>每 5 秒更新 · '+date(data.now)+'</small>';
+  panel.querySelector('.feed-warning').textContent='';
+  const previous=feedData.get(panel);
+  feedData.set(panel,data);
+  if(previous&&previous.truncated===data.truncated&&JSON.stringify(previous.counts)===JSON.stringify(data.counts)&&
+     JSON.stringify(previous.latest)===JSON.stringify(data.latest))return;
+  panel.querySelector('.feed-controls').hidden=false;
+  for(const [key,n] of Object.entries(metricCounts(data))){
+    panel.querySelector('[data-scope="'+key+'"] strong').textContent=n.toLocaleString('zh-CN');
+  }
+  filterFeed(panel);
+}
+function clearRecords(panel){
+  feedData.delete(panel);
+  if(panel.id==='defense-feed'){
+    panel.querySelector('.feed-controls').hidden=true;
+    for(const field of panel.querySelectorAll('.feed-list,.feed-match,.feed-guide,.feed-caption,.feed-metrics strong'))
+      field.replaceChildren();
+  }
+}
+function feedProblem(panel,message,offline=false){
+  if(panel.id==='defense-overview'){
+    panel.querySelector('div').innerHTML='<b>访问防护</b>'+tag(message,'review')+
+      '<p>'+(offline?'新店可用 Revive.cmd 启动独立实例。已有店铺请先查看接入向导，不会自动迁移。':'暂时无法确认拦截情况，请检查服务并刷新。')+'</p>';
+    return;
+  }
+  const previous=feedData.get(panel);
+  if(offline||!previous)clearRecords(panel);
+  panel.querySelector('.feed-status').innerHTML=tag(offline?'此实例未接入防御记录':message,'review');
+  panel.querySelector('.feed-warning').textContent=offline?'下方仅展示商城与账号请求，不包含防御拦截。':
+    previous?'下方为上次同步的记录 · '+date(previous.now):'暂时无法获取拦截记录。';
 }
 let feedEpoch=0;
 function hideFeed(){
   feedEpoch++;
-  const panel=$('#defense-feed');
-  if(panel){panel.hidden=true;delete panel.dataset.loading}
+  const panel=$('#defense-feed, #defense-overview');
+  if(panel){
+    clearTimeout(panel.expiry);
+    panel.hidden=true;
+    clearRecords(panel);
+    delete panel.dataset.loading;
+  }
 }
 async function refreshFeed(){
-  const panel=$('#defense-feed'),windowHours=hours;
-  const epoch=feedEpoch;
-  if(!panel||page!=='traffic'||target()!=='traffic'||!session?.user||!owner()||document.hidden||panel.dataset.loading)return;
+  const overview=page==='home',panel=$(overview?'#defense-overview':'#defense-feed');
+  const epoch=feedEpoch,windowHours=hours,route=target();
+  const current=()=>epoch===feedEpoch&&panel.isConnected&&hours===windowHours&&target()===route;
+  if(!panel||(!overview&&(page!=='traffic'||route!=='traffic'))||!session?.user||!owner()||document.hidden||panel.dataset.loading)return;
   if(!session.defense){
     panel.hidden=false;
-    panel.querySelector('.feed-list').replaceChildren();
-    panel.querySelector('.feed-metrics').replaceChildren();
-    panel.querySelector('.feed-caption').textContent='';
-    delete panel.dataset.key;
-    panel.querySelector('.feed-status').innerHTML=tag('此实例未接入防御记录');
+    clearTimeout(panel.expiry);
+    feedProblem(panel,'未接入防御记录',true);
     return;
   }
   panel.dataset.loading='1';
@@ -313,30 +397,43 @@ async function refreshFeed(){
     const response=await fetch(apiRoot+'defense?hours='+windowHours,{cache:'no-store',signal:AbortSignal.timeout(8000)});
     if(!response.ok)throw Object.assign(new Error(),{status:response.status});
     const data=await response.json();
-    if(epoch===feedEpoch&&panel.isConnected&&hours===windowHours&&data.hours===hours){
-      showFeed(panel,data);
-      panel.hidden=false;
-    }
+    if(!current())return;
+    if(!validFeed(data,windowHours))throw Error();
+    if(overview)showOverview(panel,data);
+    else showFeed(panel,data);
+    panel.hidden=false;
+    clearTimeout(panel.expiry);
+    panel.expiry=setTimeout(()=>{if(current())feedProblem(panel,'数据待刷新')},overview?40000:20000);
   }catch(e){
-    if(epoch!==feedEpoch||!panel.isConnected||hours!==windowHours)return;
+    if(!current())return;
+    clearTimeout(panel.expiry);
     if(e.status===401||e.status===403){
-      app.innerHTML='';dialog.close();render().catch(error);return;
-    }
-    if(panel.hidden){
-      panel.querySelector('.feed-list').replaceChildren();
-      panel.querySelector('.feed-metrics').replaceChildren();
+      // Never retry a denied feed in a tight render loop if the session
+      // endpoint still returns an owner. Clear the old records immediately.
       panel.hidden=false;
+      clearRecords(panel);
+      feedProblem(panel,'无权读取防御记录');
+      verifySession().catch(error);
+      return;
     }
-    panel.querySelector('.feed-status').innerHTML=tag(e.status===404?'此实例未接入防御记录':'同步中断，正在重试','review');
-    panel.querySelector('.feed-caption').textContent=panel.querySelector('.feed-metrics').childElementCount?'下方保留上次同步的记录。':'暂时无法获取拦截记录。';
-    delete panel.dataset.key;
+    panel.hidden=false;
+    if(e.status===404)feedProblem(panel,'未接入防御记录',true);
+    else feedProblem(panel,'同步中断，正在重试');
   }finally{if(epoch===feedEpoch)delete panel.dataset.loading}
 }
 function traffic(){
   const period=[6,24].map(v=>'<button type="button" data-a="hours" data-v="'+v+'" aria-pressed="'+(v===hours)+'">'+v+' 小时</button>').join('');
+  const scopes=Object.entries(categories).map(([key,name])=>'<button type="button" aria-pressed="'+(key==='all')+
+    '" data-scope="'+key+'"><small>'+name+'</small><strong></strong></button>').join('');
+  const types=Object.entries(groups).map(([key,name])=>'<option value="'+key+'">'+name+'</option>').join('');
   return heading('访问防护','Revive 防御层 · 仅店主可见','<div class="period" role="group" aria-label="统计时段">'+period+'</div>')+
     '<section class="card" id="defense-feed"><div class="line"><h2>'+icon('risks')+'实时拦截</h2><div class="feed-status">正在同步…</div></div>'+
-    '<div class="feed-metrics"></div><p class="feed-caption"></p><div class="feed-list" tabindex="0" role="region" aria-label="最近拦截记录"></div></section>'+
+    '<p class="feed-warning" role="status"></p><div class="feed-controls" hidden>'+
+    '<div class="feed-metrics" role="group" aria-label="按拦截类型筛选最近记录">'+scopes+'</div>'+
+    '<p class="feed-caption"></p><div class="feed-guide"></div>'+
+    '<div class="line"><small class="feed-match" role="status"></small>'+
+    '<select aria-label="筛选请求类别"><option value="">全部请求类别</option>'+types+'</select></div></div>'+
+    '<div class="feed-list" tabindex="0" role="region" aria-label="最近拦截记录"></div></section>'+
     '<div id="business">'+businessTraffic()+'</div>';
 }
 function hourInfo(index){
@@ -507,7 +604,7 @@ async function render(quiet=false,nextHours=hours){
   const seq=++serial;
   const s=await api('session');
   if(seq!==serial)return;
-  if(session?.user?.id!==s.user?.id){
+  if(session?.user?.id!==s.user?.id||session?.user?.role!==s.user?.role){
     quiet=false;page=null;pending=null;
     dialog.close();dialog.innerHTML='';app.innerHTML='';
   }
@@ -522,20 +619,33 @@ async function render(quiet=false,nextHours=hours){
   const [data,store]=await Promise.all([
     admin&&!['shop','orders','customers','send','check','settings'].includes(p)?api('state?hours='+nextHours):null,
     ['home','shop','orders','customers'].includes(p)?api(p==='home'?'shop?view=overview':'shop'):null]);
-  if(seq!==serial || (quiet&&(dialog.open||busy||document.activeElement.matches('button,input,select,textarea,a'))))return;
+  if(seq!==serial || (quiet&&(dialog.open||busy)))return;
+  if(quiet&&document.activeElement.matches('button,input,select,textarea,a')&&!document.activeElement.closest('.feed-controls')){
+    session=s;
+    if(page==='home'&&p===page)refreshFeed();
+    return;
+  }
   const chart=quiet&&page==='traffic'&&p===page&&hours===nextHours&&$('#business .chart');
   page=p;session=s;state=data;shop=store;hours=nextHours;
   if(!quiet)dialog.close();
   if(chart){refreshBusiness(chart);return}
   const content=pages[p]();
-  if(quiet&&$('main')&&$('.shell')){$('main').innerHTML=content;return}
+  if(quiet&&$('main')&&$('.shell')){
+    const overview=p==='home'&&$('#defense-overview');
+    $('main').innerHTML=content;
+    if(p==='home'){
+      if(overview)$('#defense-overview').replaceWith(overview);
+      refreshFeed();
+    }
+    return;
+  }
   app.innerHTML='<div class="shell"><aside>'+nav()+'</aside><div class="body">'+
     '<div class="bar"><div>'+(backToSite()||icon('shop'))+'<b>Revive 商城</b>'+tag(s.online?'在线服务':'本机服务','active')+'</div>'+
     '<div><small>'+(admin?'店主':'顾客')+' · '+esc(s.user.name)+'</small>'+
     '<div class="tools">'+button('refresh',icon('refresh')+'刷新','','text')+button('logout',icon('exit')+'退出','','plain')+'</div></div></div>'+
     compactNav()+'<main>'+content+'</main></div></div>';
   document.title=names[p]+' · Revive';
-  if(p==='traffic')refreshFeed();
+  if(p==='traffic'||p==='home')refreshFeed();
   if(p==='settings'){
     const panel=$('#ai-panel');
     try{
@@ -653,6 +763,13 @@ document.addEventListener('keydown',event=>{
   showHour(chart,positions[event.key]);
 });
 document.addEventListener('click',e=>{
+  const scope=e.target.closest('.feed-metrics [data-scope]');
+  if(scope){
+    const panel=scope.closest('#defense-feed');
+    for(const item of panel.querySelectorAll('[data-scope]'))item.setAttribute('aria-pressed',item===scope);
+    filterFeed(panel,true);
+    return;
+  }
   const b=e.target.closest('[data-a]');
   if(b)lock(()=>click(b.dataset.a,b.dataset.v));
   if(e.target.closest('dialog a'))dialog.close();
@@ -696,6 +813,7 @@ document.addEventListener('input',e=>{
   $('#results').innerHTML=({risks:ruleRows,shop:productRows,orders:orderRows})[page]();
 });
 document.addEventListener('change',e=>{
+  if(e.target.matches('.feed-controls select'))filterFeed(e.target.closest('#defense-feed'),true);
   if(e.target.id==='file'&&e.target.files.length)lock(async()=>{
     const f=e.target.files[0],input=e.target.form.elements.text;
     if(f.size>65536)throw Object.assign(new Error('文件过大，请使用 64 KB 以内的纯文本。'),{status:400});
@@ -707,8 +825,11 @@ addEventListener('pagehide',clearDraftKey);
 addEventListener('hashchange',()=>{clearDraftKey();$('#toast').hidden=true;window.scrollTo(0,0);render().catch(error)});
 async function verifySession(){
   if(document.hidden||busy||!session)return;
+  const previous=session;
   const s=await api('session');
-  if(s.user?.id!==session.user?.id||s.setup!==session.setup)await render();
+  if(session!==previous)return;
+  if(s.user?.id!==session.user?.id||s.user?.role!==session.user?.role||s.setup!==session.setup)await render();
+  else session.defense=s.defense;
 }
 addEventListener('pagehide',hideFeed);
 addEventListener('pageshow',e=>{if(e.persisted)render().catch(error)});
@@ -716,7 +837,7 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden){hideFeed();return}
   verifySession().then(refreshFeed).catch(error);
 });
-setInterval(()=>{if(!busy&&!dialog.open)refreshFeed()},5000);
+setInterval(()=>{if(page==='traffic'&&!busy&&!dialog.open)refreshFeed()},5000);
 setInterval(()=>{
   if(!document.hidden&&!busy&&!dialog.open&&session?.user&&['home','traffic','history','memory'].includes(page))
     render(true).catch(error);

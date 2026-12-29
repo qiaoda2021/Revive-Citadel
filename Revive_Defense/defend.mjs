@@ -1,4 +1,5 @@
 import {isIP} from 'node:net';
+import {isUtf8} from 'node:buffer';
 import {createPolicy} from './policy.mjs';
 import {inspectShop} from './egress.mjs';
 import {createHistory} from './history.mjs';
@@ -32,13 +33,40 @@ const safeHeaders={
 function clientAddress(req,port,origin){
   const {host,'x-real-ip':ip,'x-forwarded-proto':proto}=req.headers;
   const peer=req.socket.remoteAddress;
-  if(req.headersDistinct.host?.length!==1)return;
+  const fields=req.headersDistinct;
+  if(fields.host?.length!==1||fields.host[0]!==host)return;
   if(!origin)return ['127.0.0.1:'+port,'localhost:'+port].includes(host)?peer:undefined;
+  if(fields['x-real-ip']?.length>1||fields['x-forwarded-proto']?.length>1||
+     fields['x-revive-proxy']?.length>1)return;
   if(peer!=='127.0.0.1'||'https://'+host!==origin||proto!=='https')return;
   const family=isIP(ip);
   if(!family||ip.includes('%'))return;
   // Equivalent IPv6 spellings should consume the same quota.
   return family===6?new URL('http://['+ip+']').hostname:ip;
+}
+
+// Check the original field counts as well as the values visible to the app.
+// Node may combine repeated fields, or discard all but the first value.
+const single=['origin','sec-fetch-site','x-revive-user','authorization','cookie'];
+function consistent(req,origin){
+  if(single.some(name=>req.headersDistinct[name]?.length>1))return false;
+  const {origin:source,'sec-fetch-site':site,'x-revive-user':user}=req.headers;
+  if(source!==undefined&&source!==(origin||'http://'+req.headers.host))return false;
+  if(site!==undefined&&site!=='same-origin'&&site!=='none')return false;
+  if(user!==undefined&&(!/^(0|[1-9]\d{0,15})$/.test(user)||!Number.isSafeInteger(Number(user))))return false;
+  return true;
+}
+
+function ambiguousSession(cookie,online){
+  if(!cookie)return false;
+  const sessions=new Set();
+  for(const field of cookie.split(/;\s*/)){
+    const name=field.split('=',1)[0];
+    if(online?name!=='__Host-revive':!/^revive_(?:local|ready|lab_[0-9a-f]{16})$/.test(name))continue;
+    if(sessions.has(name))return true;
+    sessions.add(name);
+  }
+  return false;
 }
 
 function classify(req,origin,review=false){
@@ -53,27 +81,62 @@ function classify(req,origin,review=false){
     ? {action:'ai-settings',method:'POST',group:'review'} : routes.get(path);
   if(!route)return deny(404);
   if(route.method!==req.method&&!(route.method==='GET'&&req.method==='HEAD'))return deny(405);
-  if(query){
+  if(split>=0){
     const accepted=route.action==='asset'?/^(lang=(en|zh)|v=[\w.-]{1,64})$/.test(query):
       route.action==='shop'?query==='view=overview':
       ['state','report','defense'].includes(route.action)&&/^hours=(6|24)$/.test(query);
     if(!accepted)return deny(400);
   }
+  if(route.action!=='asset'&&!consistent(req,origin))return deny(403);
+  if(req.headers.upgrade!==undefined||req.headers.trailer!==undefined||
+     req.headers['x-http-method-override']!==undefined||req.headers['x-method-override']!==undefined)return deny(400);
   if(req.headers.expect!==undefined)return deny(417);
   if(req.headers['transfer-encoding']!==undefined)return deny(411);
   if(req.headers['content-encoding']!==undefined)return deny(415);
   const length=req.headers['content-length'];
   if(route.method==='GET'){
     if(length!==undefined&&length!=='0')return deny(400);
-    if(route.action!=='asset'&&req.headers['sec-fetch-site']==='cross-site')return deny(403);
   }else{
     if(req.headers.origin!==(origin||'http://'+req.headers.host))return deny(403);
-    if(!/^application\/json(?:;\s*charset=utf-8)?$/i.test(req.headers['content-type']||''))return deny(415);
+    if(req.headersDistinct['content-type']?.length>1||
+       !/^application\/json(?:;\s*charset=utf-8)?$/i.test(req.headers['content-type']||''))return deny(415);
     if(!length || !/^[1-9]\d*$/.test(length))return deny(411);
     const cap=route.action==='defense-review'?256:route.action==='check'?100000:route.group==='account'?4096:8192;
     if(Number(length)>cap)return deny(413);
   }
   return route;
+}
+
+// Route-specific limits bound this read to at most 100,000 bytes. A single
+// deadline covers all fragments. The original stream, socket and signal stay
+// intact; only hand the body back to the reader after validating every byte.
+function receive(req,res,timeout){
+  const length=Number(req.headers['content-length']);
+  const deadline=performance.now()+timeout;
+  return new Promise(resolve=>{
+    const timer=setTimeout(()=>done(408),timeout).unref();
+    function done(status){
+      clearTimeout(timer);
+      req.off('readable',read);
+      req.off('error',closed);
+      req.off('close',closed);
+      res.off('close',closed);
+      resolve(status);
+    }
+    function closed(){done(0)}
+    function read(){
+      if(performance.now()>=deadline)return done(408);
+      const bytes=req.read(length);
+      if(bytes===null)return;
+      if(bytes.length!==length||!isUtf8(bytes))return done(400);
+      req.unshift(bytes);
+      done(200);
+    }
+    req.on('readable',read);
+    req.once('error',closed);
+    req.once('close',closed);
+    res.once('close',closed);
+  });
 }
 
 function respond(res,status,retry,body){
@@ -82,7 +145,8 @@ function respond(res,status,retry,body){
   const headers={...safeHeaders};
   if(status>=400)headers.Connection='close';
   if(retry)headers['Retry-After']=String(retry);
-  const error=status===429?'请求过于频繁，请稍后再试。':status>=500?'服务暂时不可用，请稍后再试。':'请求不符合接口要求。';
+  const error=status===408?'接收请求内容超时，未提交操作。':
+    status===429?'请求过于频繁，请稍后再试。':status>=500?'服务暂时不可用，请稍后再试。':'请求不符合接口要求。';
   res.writeHead(status,headers);
   res.end(body??JSON.stringify({error}));
 }
@@ -92,10 +156,12 @@ function respond(res,status,retry,body){
 export function protect({server,auth},options={}){
   if(!server || server.listening || installed.has(server) || typeof auth?.current!=='function' ||
      server.listenerCount('request')!==1 || server.listenerCount('checkContinue') ||
-     server.listenerCount('upgrade') || server.listenerCount('connect')){
+     server.listenerCount('checkExpectation') || server.listenerCount('upgrade') || server.listenerCount('connect')){
     throw Error('Expected a fresh Revive workspace before listen()');
   }
-  const {origin=''}=options;
+  const {origin='',bodyTimeout=10000}=options;
+  if(!Number.isSafeInteger(bodyTimeout)||bodyTimeout<1||bodyTimeout>10000)
+    throw Error('Expected a body timeout of 1–10000 ms');
   if(origin!==''&&(typeof origin!=='string'||!origin.startsWith('https://')||new URL(origin).origin!==origin)){
     throw Error('Expected a canonical HTTPS origin without a trailing slash');
   }
@@ -156,7 +222,8 @@ export function protect({server,auth},options={}){
     if(!req.socket.remoteAddress)return respond(res,403);
     const peer=clientAddress(req,server.address()?.port,origin);
     const route=peer?classify(req,origin,typeof options.analyze==='function'):{group:'invalid',status:403};
-    const lease=admit(peer||req.socket.remoteAddress,route.group);
+    const receiving=route.method==='POST';
+    const lease=admit(peer||req.socket.remoteAddress,route.group,receiving);
     if(lease.status)return respond(res,lease.status,lease.retry);
     let reason='upstream',returned=false,settled=false,status=0;
     const release=()=>{if(returned&&settled)lease.finish(status,reason)};
@@ -166,6 +233,20 @@ export function protect({server,auth},options={}){
       if(route.status){
         reason='request';
         return respond(res,route.status);
+      }
+      // Preserve the existing anonymous-session response and accounting:
+      // ambiguous session identity is not an ingress attack count.
+      if(route.action!=='asset'&&ambiguousSession(req.headers.cookie,!!origin))return respond(res,401);
+      if(receiving){
+        const result=await receive(req,res,Math.min(bodyTimeout,server.requestTimeout));
+        if(!result||res.destroyed||req.socket.destroyed){settled=true;return}
+        if(result!==200){
+          reason='request';
+          if(result===408)res.once('finish',()=>req.socket.destroySoon?.());
+          return respond(res,result);
+        }
+        const denied=lease.ready();
+        if(denied)return respond(res,denied.status,denied.retry);
       }
       if(route.action==='session')res.setHeader('X-Revive-Defense','1');
       if(route.action==='defense'||route.action==='defense-review'){

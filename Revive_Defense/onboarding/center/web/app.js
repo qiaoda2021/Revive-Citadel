@@ -284,6 +284,7 @@ function handoff(upload) {
   text('relay-shell', state.windows ? 'Windows PowerShell' : 'Bash');
   text('relay-command', state.windows ?
     '& { $ErrorActionPreference="Stop"; $node="$HOME\\revive-tools\\node-v24.22.1-win-x64\\node.exe"; ' +
+      'if (Test-Path -LiteralPath ".\\runtime\\node.exe" -PathType Leaf) { $node=".\\runtime\\node.exe" }; ' +
     'if (!(Test-Path -LiteralPath $node -PathType Leaf)) { $node=(Get-Command node.exe -CommandType Application | Select-Object -First 1).Source }; ' +
     '& $node ' + check + '; if ($LASTEXITCODE -ne 0) { return }; ' + ssh + ' | & $node ' + receiver + ' }' :
     'node ' + check + ' && ' + ssh + ' | node ' + receiver);

@@ -39,7 +39,7 @@ export function createPolicy({now=()=>performance.now(),onEvent}={}){
   const peers=new Map(), events=[];
   let version=1,started=null,draft=null,lastSweep=-Infinity;
   let healthFailures=0,pressure=0,lastPressure=-Infinity;
-  let active=0,slow=0,sinkPending=0;
+  let active=0,waiting=0,slow=0,sinkPending=0;
   const totals={received:0,blocked:0,completed:0,aborted:0,serverErrors:0,alerts:0,sinkErrors:0,sinkDropped:0};
   function event(kind,group='system',status=0){
     const item=Object.freeze({at:Date.now(),kind,group,status,version});
@@ -95,7 +95,7 @@ export function createPolicy({now=()=>performance.now(),onEvent}={}){
       remainingMs:started===null?0:Math.ceil(started+lifetime-at),
       active,peers:peers.size,totals:{...totals},events:[...events]};
   }
-  function admit(peerId,group){
+  function admit(peerId,group,receiving=false){
     if(!Object.hasOwn(limits.normal,group))throw Error('Unsupported request group');
     const time=tick(),profile=started===null?'normal':'guarded';
     const limit=limits[profile][group];
@@ -105,15 +105,17 @@ export function createPolicy({now=()=>performance.now(),onEvent}={}){
       event(reason,group,status);
       return {status,retry};
     }
-    if(active>=96 || (group==='account' && slow>=4))return block('busy',1,503);
+    // Reserve room for reads even while uploads are pending. Do not charge
+    // account worker slots until a complete body is actually ready to run.
+    if(active>=96 || (receiving&&waiting>=48) || (group==='account'&&slow>=4))return block('busy',1,503);
     let peer=peers.get(peerId);
     if(!peer){
       if(peers.size>=maxPeers)return block('capacity',2,503);
-      peer={seen:time,active:0,groups:new Map()};
+      peer={seen:time,active:0,waiting:0,groups:new Map()};
       peers.set(peerId,peer);
     }
     peer.seen=time;
-    if(peer.active>=16)return block('concurrency',1);
+    if(peer.active>=16 || (receiving&&peer.waiting>=8))return block('concurrency',1);
     let bucket=peer.groups.get(group);
     if(!bucket){
       bucket={tokens:limit[0],at:time,until:0,failures:[]};
@@ -124,17 +126,32 @@ export function createPolicy({now=()=>performance.now(),onEvent}={}){
     if(retry)return block('rate',retry);
     const epoch=version;
     active++; peer.active++;
-    if(group==='account')slow++;
+    if(receiving){waiting++;peer.waiting++}
+    else if(group==='account')slow++;
     let finished=false;
-    return {finish(status,reason='upstream'){
-      if(finished)return;
+    function release(){
       finished=true;
       const end=tick();
       active--;peer.active--;peer.seen=end;
-      if(group==='account')slow--;
+      if(receiving){waiting--;peer.waiting--}
+      else if(group==='account')slow--;
+      return end;
+    }
+    function ready(){
+      if(finished||!receiving)return;
+      if(group==='account'&&slow>=4){
+        release();
+        return block('busy',1,503);
+      }
+      waiting--;peer.waiting--;receiving=false;
+      if(group==='account')slow++;
+    }
+    return {ready,finish(status,reason='upstream'){
+      if(finished)return;
+      const end=release();
       if(status===0){totals.aborted++;return}
       if(reason==='upstream'||reason==='telemetry')totals.completed++;
-      else {totals.blocked++;event(reason,group,status)}
+      else {totals.blocked++;event(reason,reason==='request'?'invalid':group,status)}
       if(status>=500){
         totals.serverErrors++;
         if(end-lastPressure>=failureWindow){lastPressure=end;pressure=0}
@@ -148,7 +165,7 @@ export function createPolicy({now=()=>performance.now(),onEvent}={}){
       }
       if(reason==='egress'){totals.alerts++;return}
       if(bucket.until>end)return;
-      if([401,403,405,413,415,431].includes(status) || group==='invalid'){
+      if([401,403,405,408,413,415,431].includes(status) || group==='invalid'){
         bucket.failures=bucket.failures.filter(at=>end-at<failureWindow);
         bucket.failures.push(end);
         if(bucket.failures.length>=5){

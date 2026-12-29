@@ -5,7 +5,7 @@ import {execFileSync} from 'node:child_process';
 import {join} from 'node:path';
 import {historyStore} from './dna/archive.mjs';
 
-function privateDir(dir){
+export function privateDir(dir){
   if(process.platform==='win32'){
     // DACL must be owner-only from the first write, including journal files.
     const system=process.env.SystemRoot;
