@@ -384,7 +384,9 @@ function hideFeed(){
 async function refreshFeed(){
   const overview=page==='home',panel=$(overview?'#defense-overview':'#defense-feed');
   const epoch=feedEpoch,windowHours=hours,route=target();
-  const current=()=>epoch===feedEpoch&&panel.isConnected&&hours===windowHours&&target()===route;
+  // Failed navigation can leave the old panel mounted after the hash changes.
+  const mounted=()=>epoch===feedEpoch&&panel.isConnected;
+  const current=()=>mounted()&&hours===windowHours&&target()===route;
   if(!panel||(!overview&&(page!=='traffic'||route!=='traffic'))||!session?.user||!owner()||document.hidden||panel.dataset.loading)return;
   if(!session.defense){
     panel.hidden=false;
@@ -403,7 +405,7 @@ async function refreshFeed(){
     else showFeed(panel,data);
     panel.hidden=false;
     clearTimeout(panel.expiry);
-    panel.expiry=setTimeout(()=>{if(current())feedProblem(panel,'数据待刷新')},overview?40000:20000);
+    panel.expiry=setTimeout(()=>{if(mounted())feedProblem(panel,'数据待刷新')},overview?40000:20000);
   }catch(e){
     if(!current())return;
     clearTimeout(panel.expiry);

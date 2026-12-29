@@ -51,6 +51,11 @@ async function open(t,guarded){
   // Exercise the actual refresh callbacks on demand, without fixed sleeps.
   await page.addInitScript(()=>{
     const interval=window.setInterval.bind(window);
+    const timeout=window.setTimeout.bind(window);
+    window.setTimeout=(fn,delay,...args)=>{
+      if(delay===40000)window.expireOverview=fn;
+      return timeout(fn,delay,...args);
+    };
     window.setInterval=(fn,delay,...args)=>{
       if(delay===5000||delay===15000){window['tick'+delay]=fn;return 0}
       return interval(fn,delay,...args);
@@ -164,6 +169,24 @@ test('店主总览与拦截筛选：实测时段、焦点、同步中断及顾�
   await poll();
   assert.equal(await page.locator('#defense-feed,#defense-overview').count(),0);
   assert.equal(requests,0);
+});
+
+test('跳转访问防护时连续加载失败，仍挂载的总览按时清除旧防护结果',async t=>{
+  const page=await open(t,true);
+  const card=page.locator('#defense-overview');
+  await card.getByText('标准防护').waitFor();
+  await page.route('**/api/revive/state?*',route=>route.fulfill({status:503,json:{error:'offline'}}));
+  const fail=action=>Promise.all([
+    page.waitForResponse(r=>r.url().endsWith('/api/revive/state?hours=24')&&r.status()===503),
+    action()
+  ]);
+  await fail(()=>card.click());
+  assert.equal(new URL(page.url()).hash,'#traffic');
+  await page.evaluate(()=>window.tick5000());
+  await fail(()=>page.evaluate(()=>window.tick15000()));
+  await page.evaluate(()=>window.expireOverview());
+  assert.match(await card.innerText(),/数据待刷新/);
+  assert.doesNotMatch(await card.innerText(),/标准防护|次拦截/);
 });
 
 test('无防御会话头：明确未接入，不展示虚构计数或发起防御查询',async t=>{
