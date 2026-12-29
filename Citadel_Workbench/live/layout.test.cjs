@@ -57,6 +57,61 @@ test('Edge · 触摸、键盘及悬停查看逐小时数据不阻塞业务刷新
   await page.setViewportSize({width:1440,height:940});
   await chart.hover({position:{x:8,y:48}});
   await poll(1,false);
+  await poll(1,false);
+});
+
+test('Edge · 业务时间跨日时，图表、读屏和请求明细按毫秒对齐',async t=>{
+  const {workspace}=await import('./server.mjs');
+  const {server,auth}=workspace({interval:0});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(()=>server.close());
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({channel:'msedge'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:320,height:844},isMobile:true,hasTouch:true,timezoneId:'Asia/Shanghai'});
+  page.setDefaultTimeout(6000);
+  const setup=await page.request.post(origin+'/api/revive/setup',{headers:{origin},
+    data:{key:auth.setupKey,name:'演练店主',password:randomUUID()}});
+  assert.equal(setup.status(),200);
+  const hour=3600000,boundary=Date.parse('2026-01-02T00:05:40.125+08:00');
+  const traffic=[{at:boundary,endpoint:'shop',status:200},{at:boundary-1,endpoint:'order',status:403}];
+  await page.route(origin+'/api/revive/state?hours=*',async route=>{
+    const hours=Number(new URL(route.request().url()).searchParams.get('hours'));
+    const trend=Array.from({length:hours},(_,i)=>({
+      at:boundary+(i-1)*hour,n:i<2?1:0,denied:i===0?1:0
+    }));
+    await route.fulfill({json:{hours,now:boundary+(hours-1)*hour,trend,traffic}});
+  });
+  await page.goto(origin+'/revive#traffic');
+  const chart=page.getByRole('slider',{name:'按小时查看请求'});
+  const check=async(width,hours)=>{
+    await page.setViewportSize({width,height:width===320?844:950});
+    await page.waitForSelector('.chart[aria-valuemax="'+hours+'"]');
+    const {width:w}=await chart.boundingBox();
+    await chart.tap({position:{x:w/(2*hours),y:40}});
+    const time=page.locator('.hour-detail time');
+    assert.match(await time.innerText(),/01\/01\s+23:05:40\.125 – 01\/02\s+00:05:40\.125/);
+    assert.match(await chart.getAttribute('aria-valuetext'),/00:05:40\.125，请求 1 次，拒绝 1 次$/);
+    const range=await page.locator('#business-range small').allTextContents();
+    assert.match(range[0],/23:05:40\.125$/);
+    assert.match(range[1],/:05:40\.125$/);
+    const stamps=await page.locator('#business [data-col="时间"]').allTextContents();
+    assert.match(stamps[1],/00:05:40\.124$/);
+    assert.match(stamps[0],/00:05:40\.125$/);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    if(process.env.REVIVE_TRAFFIC_SHOTS){
+      // Fit the whole page in the viewport so the fixed mobile dock stays at the bottom.
+      await page.setViewportSize({width,height:await page.evaluate(()=>document.documentElement.scrollHeight)});
+      await page.screenshot({animations:'disabled',
+        path:require('node:path').join(process.env.REVIVE_TRAFFIC_SHOTS,'time-'+width+'.png')});
+    }
+    await chart.press('ArrowRight');
+    assert.match(await time.innerText(),/00:05:40\.125 – 01\/02\s+01:05:40\.125/);
+    assert.match(await chart.getAttribute('aria-valuetext'),/请求 1 次，拒绝 0 次$/);
+  };
+  await check(320,24);
+  await page.getByRole('button',{name:'6 小时',exact:true}).tap();
+  await check(1440,6);
 });
 
 test('Edge · 长账号、键盘登录、菜单焦点和本机资源，覆盖手机、平板与桌面',async t=>{
