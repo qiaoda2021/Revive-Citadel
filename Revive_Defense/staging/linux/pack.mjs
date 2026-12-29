@@ -8,9 +8,9 @@ import { join, resolve, dirname } from 'node:path';
 const root = resolve(import.meta.dirname, '../../..');
 const staging = 'Revive_Defense/staging/';
 const tools = {
-  'run.mjs': '5ee1cf2ef4524c4ab9f9b879a6c776d51db73e416c94e8be86ff1703d55b81b0',
-  'drill.mjs': '058894a81093788c2a1efcee50a634db2e2b3ef0f3388f70573d99f2540b0508',
-  'candidate.json': '81f33c7412af80d91e830a3ef692281834b232b95ec6a00219cde2abbc28f166',
+  'run.mjs': '4d9f41ca8fc3ed84f11e8c7348747b1e4b83526c1ddfe0508c78b4e4fa076e46',
+  'drill.mjs': '1ba481e546865710506e36288d0e5c2518b71a11ff740cbebe7fb175f5aee9fa',
+  'candidate.json': '60dc6f7ff4d290518246652fdae0ab1011d1238b2dd079ee7a87265380b338e5',
   'baseline.json': '6b377a30991d13f7a4930b33943ae4c99e5265bdadda311386358db7eeba9655',
   'linux/front.conf': '5967fae25a72ec7b3622d7de04dc5851dfc98c5d1c2343c7f75b7154663af9a7',
   'linux/service.mjs': '02b1505a71d12917d84e6c070f354ee9861ec183667336746987d736a258b1d4',

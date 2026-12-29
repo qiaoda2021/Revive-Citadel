@@ -288,6 +288,42 @@ function validFeed(data,windowHours){
     data.latest.every(e=>Number.isSafeInteger(e?.id)&&Number.isSafeInteger(e.at)&&Number.isInteger(e.status)&&
       kinds.includes(e.kind)&&Object.hasOwn(groups,e.group));
 }
+// Live, process-local counters and retained records have different windows.
+// Never infer gateway traffic from history or turn a missing sample into zero.
+const compactCount=new Intl.NumberFormat('zh-CN',{notation:'compact',maximumFractionDigits:1});
+function gatewayPulse(pulse){
+  const count=n=>Number.isSafeInteger(n)&&n>=0;
+  if(pulse?.seconds!==60||pulse.step!==10||!count(pulse.active)||!count(pulse.uptimeSeconds)||
+     !Array.isArray(pulse.buckets)||pulse.buckets.length!==6)return '';
+  const metrics={received:'接收请求',blocked:'拦截',serverErrors:'5xx 响应'};
+  const age=pulse.uptimeSeconds;
+  const first=Math.max(0,5-Math.floor(age/10));
+  const figures=[];
+  for(const [key,label] of Object.entries(metrics)){
+    const values=pulse.buckets.map(bucket=>bucket?.[key]);
+    if(!values.every(count)||values.slice(0,first).some(Boolean))return '';
+    const total=values.reduce((a,b)=>a+b,0);
+    if(!count(total))return '';
+    const high=Math.max(1,...values);
+    const bars=values.map((n,i)=>{
+      if(i<first)return '<span title="启动前">—</span>';
+      const start=(5-i)*10;
+      const range=i===5?'当前时段':start===age?start+' 秒前':start+'–'+Math.min(age,start+9)+' 秒前';
+      const height=100*n/high;
+      return '<span title="'+range+' · '+n+' 次"><svg aria-hidden="true"><rect width="100%" y="'+(100-height)+
+        '%" height="'+height+'%" rx="3"/></svg>'+compactCount.format(n)+'</span>';
+    }).join('');
+    figures.push('<figure class="'+key+'"><figcaption><small>'+label+'</small><strong>'+
+      total.toLocaleString('zh-CN')+'</strong></figcaption><div class="pulse-bars" role="img" aria-label="'+
+      label+'，每 10 秒从早到晚：'+values.map((n,i)=>i<first?'启动前':n).join('、')+'">'+bars+'</div></figure>');
+  }
+  const elapsed=age===0?'不足 1 秒':age<60?age+' 秒':age<3600?Math.floor(age/60)+' 分钟':
+    Math.floor(age/3600)+' 小时 '+Math.floor(age/60)%60+' 分钟';
+  return '<div class="line"><h2>'+icon('traffic')+'网关近一分钟</h2><small>处理中 '+pulse.active+
+    ' · 已运行 '+elapsed+'</small></div><div class="pulse-metrics">'+figures.join('')+'</div>'+
+    '<p>每格 10 秒，最右为最新。各图独立缩放，含工作台轮询，拦截与 5xx 可重叠。'+
+    (first?'“—”表示启动前。':'')+'</p>';
+}
 function feedAdvice(data,selected='all',matches){
   const c=matches?Object.fromEntries(matches.map(e=>[e.kind,true])):data.counts;
   if(matches&&!matches.length)return ['未匹配此请求类别','请切换请求类别或拦截类型。筛选仅覆盖最近的明细。'];
@@ -323,7 +359,7 @@ function filterFeed(panel,reset=false){
   const [title,advice]=feedAdvice(data,selected,group?rows:null);
   panel.querySelector('.feed-guide').innerHTML=icon('check')+'<div><b>'+title+'</b><p>'+advice+'</p></div>';
   panel.querySelector('.feed-caption').textContent=(data.truncated?'部分记录未保留，统计仅覆盖现有记录。':'')+
-    '点击数字筛选明细。拦截次数不等于攻击次数。';
+    '最近 '+data.hours+' 小时汇总，点击数字筛选明细。拦截次数不等于攻击次数。';
   panel.querySelector('.feed-match').textContent='最近 '+data.latest.length+' 条明细 · 匹配 '+rows.length+' 条';
   const list=panel.querySelector('.feed-list');
   if(reset)list.scrollTop=0;
@@ -336,10 +372,11 @@ function filterFeed(panel,reset=false){
   const same=anchor&&list.querySelector('[data-event="'+anchor.dataset.event+'"]');
   if(same)list.scrollTop+=same.getBoundingClientRect().top-top;
 }
-function showFeed(panel,data){
+function showFeed(panel,{pulse,...data}){
   const status=panel.querySelector('.feed-status');
   status.innerHTML=tag(profileLabel(data),'active')+'<small>每 5 秒更新 · '+date(data.now)+'</small>';
   panel.querySelector('.feed-warning').textContent='';
+  panel.querySelector('.gateway-pulse').innerHTML=gatewayPulse(pulse);
   const previous=feedData.get(panel);
   feedData.set(panel,data);
   if(previous&&previous.truncated===data.truncated&&JSON.stringify(previous.counts)===JSON.stringify(data.counts)&&
@@ -354,7 +391,7 @@ function clearRecords(panel){
   feedData.delete(panel);
   if(panel.id==='defense-feed'){
     panel.querySelector('.feed-controls').hidden=true;
-    for(const field of panel.querySelectorAll('.feed-list,.feed-match,.feed-guide,.feed-caption,.feed-metrics strong'))
+    for(const field of panel.querySelectorAll('.gateway-pulse,.feed-list,.feed-match,.feed-guide,.feed-caption,.feed-metrics strong'))
       field.replaceChildren();
   }
 }
@@ -366,6 +403,7 @@ function feedProblem(panel,message,offline=false){
   }
   const previous=feedData.get(panel);
   if(offline||!previous)clearRecords(panel);
+  else panel.querySelector('.gateway-pulse').replaceChildren();
   panel.querySelector('.feed-status').innerHTML=tag(offline?'此实例未接入防御记录':message,'review');
   panel.querySelector('.feed-warning').textContent=offline?'下方仅展示商城与账号请求，不包含防御拦截。':
     previous?'下方为上次同步的记录 · '+date(previous.now):'暂时无法获取拦截记录。';
@@ -429,7 +467,8 @@ function traffic(){
     '" data-scope="'+key+'"><small>'+name+'</small><strong></strong></button>').join('');
   const types=Object.entries(groups).map(([key,name])=>'<option value="'+key+'">'+name+'</option>').join('');
   return heading('访问防护','Revive 防御层 · 仅店主可见','<div class="period" role="group" aria-label="统计时段">'+period+'</div>')+
-    '<section class="card" id="defense-feed"><div class="line"><h2>'+icon('risks')+'实时拦截</h2><div class="feed-status">正在同步…</div></div>'+
+    '<section class="card" id="defense-feed"><section class="gateway-pulse" aria-label="网关近一分钟"></section>'+
+    '<div class="line"><h2>'+icon('risks')+'实时拦截</h2><div class="feed-status">正在同步…</div></div>'+
     '<p class="feed-warning" role="status"></p><div class="feed-controls" hidden>'+
     '<div class="feed-metrics" role="group" aria-label="按拦截类型筛选最近记录">'+scopes+'</div>'+
     '<p class="feed-caption"></p><div class="feed-guide"></div>'+
