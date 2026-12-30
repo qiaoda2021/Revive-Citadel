@@ -1,0 +1,86 @@
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#f4f7f7;color:#102e32;font:16px/1.65 system-ui,"Microsoft Yahei",sans-serif}
+.wrap{max-width:1088px;margin:auto;padding:0 32px}
+header{background:white;border-bottom:1px solid #e1e9e9}
+header .wrap,.heading,.actions,form,.brand,.row{display:flex;align-items:center;gap:12px}
+header .wrap{height:76px}
+.brand{font:bold 25px system-ui;letter-spacing:-1px;gap:8px}
+svg{width:31px}
+.tag,#label,.badge{color:#007467;font-size:14px;font-weight:600}
+.tag,.badge{background:#e1f5ee;border-radius:6px;padding:3px 10px;white-space:nowrap}
+a{margin-left:auto;color:#25474a;font-size:14px;text-decoration:none}
+a:hover{text-decoration:underline}
+.heading,.row,form{justify-content:space-between}
+.heading{margin:44px 0 24px}
+h1,h2,h3,p,ol{margin:0}
+h1{font-size:32px;letter-spacing:-1px}
+h2{margin:8px 0;font-size:28px;line-height:1.4;outline:none}
+h3{font-size:22px}
+p,small,footer{color:#4d6568}
+.layout{display:grid;grid-template-columns:228px minmax(0,1fr);border-radius:24px;border:1px solid #dce7e7;box-shadow:0 10px 35px #204c4808;background:white}
+nav{border-right:1px solid #e1e9e9;padding:42px 30px}
+ol{list-style:none;padding:0;counter-reset:progress}
+li{display:flex;align-items:center;gap:14px;color:#607679;position:relative;counter-increment:progress}
+li+li{margin-top:40px}
+li:before{content:counter(progress);border:1px solid #cedbda;border-radius:50%;height:32px;width:32px;display:grid;place-items:center;font:600 14px system-ui}
+li+li:after{content:"";position:absolute;width:1px;height:28px;left:17px;top:-34px;background:#d5e2df}
+li[aria-current]{color:#006b5f;font-weight:700}
+li[aria-current]:before{background:#007969;color:white;border-color:#007969}
+li.done:before{content:"✓";color:#017c68;border-color:#a4d8ce;background:#e3f6f0}
+section{padding:42px 48px;min-width:0}
+#content{margin:26px 0}
+.card{min-height:208px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(116deg,#effaf6,#d9f4ef);border:1px solid #cdeae3;border-radius:16px;padding:20px 22px 20px 28px}
+.card img{width:48%;max-width:280px}
+.card small{display:block;margin-top:8px}
+.card h3{margin-top:12px}
+.row{padding:14px 2px;border-bottom:1px solid #e4edeb}
+small{display:block;font-size:14px;margin-top:3px}
+.row strong{font-size:15px;color:#006b60;text-align:right;flex-shrink:0}
+button{min-height:46px;border:1px solid #c9d8d8;background:white;color:#26474a;border-radius:11px;padding:10px 18px;font:600 15px/1.5 system-ui,"Microsoft Yahei",sans-serif;cursor:pointer}
+button:hover{background:#f1f7f5}
+#next,form button:last-child{background:#007969;color:white;border-color:transparent}
+#next:hover,form button:last-child:hover{background:#005e51}
+button:disabled{opacity:.62;cursor:wait}
+button:focus-visible,a:focus-visible{outline:3px solid #3689cc;outline-offset:4px}
+#error:not(:empty){color:#a0331d;background:#fff3ed;padding:12px;margin-bottom:16px;border-radius:10px}
+footer{font-size:14px;margin:22px 0 40px;text-align:center}
+dialog{border:none;color:inherit;border-radius:20px;padding:28px;max-width:min(420px,92vw)}
+dialog::backdrop{background:#10282f66}
+form{margin-top:24px;flex-wrap:wrap}
+@media(max-width:850px){
+.layout{display:block}
+nav{border:0;border-bottom:1px solid #e1e9e9;padding:18px 14px}
+ol{display:flex;justify-content:space-between}
+li{font-size:13px;flex-direction:column;gap:6px}
+li+li{margin:0}
+li+li:after{display:none}
+section{padding:28px}
+}
+@media(max-width:600px){
+.wrap{padding:0 16px}
+header .wrap{height:60px;gap:8px}
+.brand{font-size:21px;gap:4px}
+svg{width:24px}
+.tag{font-size:12px;padding:2px 6px}
+.heading{margin:21px 0 14px}
+h1{font-size:24px}
+h2{font-size:22px}
+h3{font-size:19px}
+.layout{border-radius:18px}
+section{padding:22px 18px}
+nav{padding:16px 9px}
+li{font-size:11px}
+li:before{height:26px;width:26px}
+.card{position:relative;padding:16px;min-height:155px}
+.card img{width:44%;position:absolute;right:0;top:10px}
+.card small{font-size:13px}
+#content{margin:18px 0}
+.actions{flex-direction:column}
+.actions button{width:100%}
+footer{text-align:left;font-size:13px}
+body{font-size:15px}
+#end{font-size:14px;padding:8px 12px}
+.row strong{max-width:46%;font-size:14px}
+}
+@media(max-width:370px){li{font-size:0;gap:0}.card img{width:35%}.card{padding:12px}.tag{display:none}section{padding:18px 14px}}

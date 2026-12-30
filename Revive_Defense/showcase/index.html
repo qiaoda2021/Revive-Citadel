@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>店铺接入体验 · Revive</title><link rel="stylesheet" href="app.css"><script defer src="app.js"></script>
+</head><body>
+<header><div class="wrap"><div class="brand"><svg viewBox="0 0 32 36" aria-hidden="true"><path fill="#00796b" d="M16 0 31 6v11Q30 29 16 36 2 29 1 17V6Z"/><path fill="white" d="M7 10h11a6 6 0 0 1 2 11l4 5h-6l-5-9h5a1.5 1.5 0 0 0 0-3H7Z"/></svg>Revive</div><span class="tag">客户体验</span><a href="/?lang=zh">返回官网 ↗</a></div></header>
+<main class="wrap">
+<div class="heading"><h1>店铺接入中心</h1><button id="end" hidden>结束体验</button></div>
+<div class="layout">
+<nav aria-label="接入进度"><ol>
+<li>添加店铺</li><li>验证身份</li><li>连接代理</li><li>检查环境</li><li>确认规则</li><li>体验防护</li>
+</ol></nav>
+<section aria-labelledby="title">
+<div id="label"></div><h2 id="title" tabindex="-1"></h2><p id="hint"></p>
+<div id="content"></div>
+<div id="error" role="alert"></div>
+<div class="actions"><button id="next"></button><button id="extra" hidden></button></div>
+</section></div>
+<footer>仅使用虚构店铺，不涉及付款。闲置 10 分钟或体验满 30 分钟后，临时数据会自动清除。</footer>
+</main>
+<dialog><h2>结束这次体验？</h2><p>这会清除你的临时店铺和交易记录。</p><form method="dialog"><button value="cancel">继续体验</button><button value="end">结束并清除</button></form></dialog>
+</body></html>
