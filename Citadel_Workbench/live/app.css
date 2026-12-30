@@ -139,6 +139,11 @@ header p{margin-top:6px}
 header .actions:empty{display:none}
 header .button svg{color:var(--blue)}
 .card{position:relative;background:var(--panel);padding:24px 26px;border-radius:26px;box-shadow:var(--surface);min-width:0;overflow:hidden}
+#order-recovery{overflow-wrap:anywhere}
+#order-recovery h2{display:flex;align-items:center;gap:8px;color:var(--blue)}
+#order-recovery[data-state=pending] h2{color:var(--caution)}
+#order-recovery[data-state=found] h2{color:var(--positive)}
+main:has(#order-recovery:not([data-state=found])) [data-a=buy]{display:none}
 
 /* Overview */
 .inspection,.intro{

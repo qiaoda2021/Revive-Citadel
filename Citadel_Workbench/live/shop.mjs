@@ -18,12 +18,21 @@ const schema = `
     CHECK((status='placed' AND reason='') OR (status!='placed' AND length(trim(reason)) BETWEEN 1 AND 500))
   ) STRICT;
   CREATE INDEX IF NOT EXISTS orders_by_user ON orders(uid,at);
+  CREATE TABLE IF NOT EXISTS order_operations(
+    order_id INTEGER PRIMARY KEY REFERENCES orders(id),
+    uid INTEGER NOT NULL REFERENCES users(id),
+    operation_id TEXT NOT NULL CHECK(length(operation_id)=36),
+    product_version INTEGER NOT NULL CHECK(product_version>0),
+    UNIQUE(uid,operation_id)
+  ) STRICT;
   CREATE TABLE IF NOT EXISTS favorites(
     uid INTEGER NOT NULL REFERENCES users(id), product INTEGER NOT NULL REFERENCES products(id),
     PRIMARY KEY(uid,product)
   ) STRICT;
 `;
 const positive = n => Number.isSafeInteger(n) && n>0;
+const operationPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const confirmation=id=>'已创建订单 #'+id;
 const clean = (s,max) => typeof s==='string' && s.trim().length>0 && s.length<=max && !s.includes('\0');
 function hasContact(text) {
   const plain=text.normalize('NFKC').replace(/[\u200b-\u200d\ufeff]/g,'');
@@ -40,11 +49,18 @@ export function shop(db) {
       .all(Number(owner)).map(p=>({...p,active:!!p.active}));
     const orders=user?db.prepare(`SELECT o.*, u.name AS customer FROM orders o JOIN users u ON u.id=o.uid
       WHERE o.uid=? OR ? ORDER BY o.id DESC`).all(user.id,Number(owner)):[];
+    // A receipt is only an index into the signed-in buyer's own orders.
+    // Neither the owner view nor legacy rows should gain an extra field.
+    if(user?.role==='member'){
+      const receipts=db.prepare('SELECT order_id,operation_id FROM order_operations WHERE uid=?').all(user.id);
+      const keys=new Map(receipts.map(r=>[r.order_id,r.operation_id]));
+      for(const order of orders)if(keys.has(order.id))order.operationId=keys.get(order.id);
+    }
     const favorites=user?db.prepare('SELECT product FROM favorites WHERE uid=? ORDER BY product').all(user.id).map(r=>r.product):[];
     const customers=owner?db.prepare("SELECT id,name FROM users WHERE role='member' ORDER BY id DESC").all():[];
     return {products,orders,favorites,customers};
   }
-  function write(user,action,input,policy) {
+  function submit(user,action,input,policy) {
     if(!user) reject(401,'请先登录。');
     if(!input || typeof input!=='object' || Array.isArray(input)) reject(400,'请检查提交的内容。');
     const {id,version,name,cents,stock,active,saved,reason,accept}=input;
@@ -58,7 +74,7 @@ export function shop(db) {
         reject(400,'请填写商品名称、有效价格及整数库存。');
       if(create) {
         const result=db.prepare('INSERT INTO products(name,cents,stock,active) VALUES(?,?,?,?)').run(name.trim(),cents,stock,+active);
-        return '已新增商品 #'+result.lastInsertRowid;
+        return {message:'已新增商品 #'+result.lastInsertRowid};
       }
       const old=db.prepare('SELECT cents,version FROM products WHERE id=?').get(id);
       if(!old) reject(404,'找不到商品。');
@@ -66,7 +82,7 @@ export function shop(db) {
       if(policy.priceGuard && cents*2<old.cents) reject(409,'单次降价不能超过 50%。');
       db.prepare('UPDATE products SET name=?,cents=?,stock=?,active=?,version=version+1 WHERE id=?')
         .run(name.trim(),cents,stock,+active,id);
-      return '已更新商品 #'+id;
+      return {message:'已更新商品 #'+id};
     }
     if(action==='favorite') {
       if(typeof saved!=='boolean') reject(400,'请选择收藏状态。');
@@ -74,9 +90,25 @@ export function shop(db) {
         if(!db.prepare('SELECT id FROM products WHERE id=? AND active=1').get(id)) reject(404,'商品未上架。');
         db.prepare('INSERT OR IGNORE INTO favorites(uid,product) VALUES(?,?)').run(user.id,id);
       } else db.prepare('DELETE FROM favorites WHERE uid=? AND product=?').run(user.id,id);
-      return (saved?'已收藏商品 #':'已取消收藏 #')+id;
+      return {message:(saved?'已收藏商品 #':'已取消收藏 #')+id};
     }
     if(action==='order') {
+      const keyed=Object.hasOwn(input,'operationId');
+      if(keyed){
+        const {operationId}=input;
+        if(typeof operationId!=='string'||!operationPattern.test(operationId)||!positive(version)||
+           Object.keys(input).length!==3||!Object.hasOwn(input,'id')||!Object.hasOwn(input,'version'))
+          reject(400,'下单信息无效。');
+        // Compare the entire purchase intent before consulting today's stock,
+        // listing, version or order quota. The original price lives on orders.
+        const prior=db.prepare(`SELECT o.id,o.product,r.product_version FROM order_operations r
+          JOIN orders o ON o.id=r.order_id AND o.uid=r.uid WHERE r.uid=? AND r.operation_id=?`)
+          .get(user.id,operationId);
+        if(prior){
+          if(prior.product!==id||prior.product_version!==version)reject(409,'本次下单信息不一致，请核对原订单。');
+          return {message:confirmation(prior.id),replayed:true};
+        }
+      }
       const now=Date.now();
       const p=db.prepare('SELECT * FROM products WHERE id=? AND active=1').get(id);
       if(!p) reject(404,'商品未上架。');
@@ -86,23 +118,26 @@ export function shop(db) {
         reject(429,'每 60 秒最多下 3 单，请稍后重试。');
       db.prepare('UPDATE products SET stock=stock-1, version=version+1 WHERE id=?').run(id);
       const result=db.prepare('INSERT INTO orders(product,name,cents,uid,at) VALUES(?,?,?,?,?)').run(id,p.name,p.cents,user.id,now);
-      return '已创建订单 #'+result.lastInsertRowid;
+      if(keyed)db.prepare('INSERT INTO order_operations(order_id,uid,operation_id,product_version) VALUES(?,?,?,?)')
+        .run(result.lastInsertRowid,user.id,input.operationId,version);
+      return {message:confirmation(result.lastInsertRowid)};
     }
     if(action==='return') {
       if(!clean(reason,500)) reject(400,'退货说明需填写 1–500 个字符。');
       if(policy.returnGuard && hasContact(reason)) reject(422,'请移除说明中的邮箱和手机号。');
       const result=db.prepare("UPDATE orders SET status='requested',reason=? WHERE id=? AND uid=? AND status='placed'").run(reason.trim(),id,user.id);
       if(!result.changes) reject(409,'没有可申请退货的对应订单。');
-      return '已提交退货申请 #'+id;
+      return {message:'已提交退货申请 #'+id};
     }
     if(typeof accept!=='boolean') reject(400,'请选择处理结果。');
     const row=db.prepare("UPDATE orders SET status=? WHERE id=? AND status='requested' RETURNING product")
       .get(accept?'returned':'declined',id);
     if(!row) reject(409,'未找到待处理的退货申请。');
     if(accept) db.prepare('UPDATE products SET stock=stock+1, version=version+1 WHERE id=?').run(row.product);
-    return (accept?'已同意退货并恢复库存 #':'已拒绝退货 #')+id;
+    return {message:(accept?'已同意退货并恢复库存 #':'已拒绝退货 #')+id};
   }
-  return {read,write,verify,snapshotChecks:()=>snapshotChecks(db)};
+  // Keep the original string result for standalone shop consumers.
+  return {read,write:(...args)=>submit(...args).message,submit,verify,snapshotChecks:()=>snapshotChecks(db)};
 }
 
 function isolated(run) {

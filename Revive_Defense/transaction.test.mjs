@@ -66,9 +66,19 @@ test('独立代理 · 同时提交订单、退货和审批只生效一次，业�
   assert.equal(events.counts.request,1);
   assert.equal(events.latest[0].status,400);
   assert.doesNotMatch(JSON.stringify(events),/圆点本|改用横线本|样本顾客|revive_lab_/);
-  // A second purchase after refreshing the product version is a new order.
-  await success(buyer,'order',{id,version:returned.products[0].version});
+  // A new confirmation after refreshing is a distinct order. Repeating that
+  // confirmation returns its original receipt, not another inventory change.
+  const next={id,version:returned.products[0].version,operationId:randomUUID()};
+  const [first,repeat]=await Promise.all([success(buyer,'order',next),success(buyer,'order',next)]);
+  assert.deepEqual(first,repeat);
+  assert.equal((await buyer('order',{...next,version})).status,409);
   const final=await success(buyer,'shop');
   assert.equal(final.orders.length,2);
+  assert.equal(final.orders[0].operationId,next.operationId);
+  assert.ok(!Object.hasOwn(final.orders[1],'operationId'));
   assert.equal(final.products[0].stock,0);
+  assert.equal(final.products[0].version,next.version+1);
+  assert.deepEqual((await success(observer,'shop')).orders,[]);
+  for(const view of [await success(owner,'shop'),await success(owner,'report'),await success(owner,'defense')])
+    assert.ok(!JSON.stringify(view).includes(next.operationId));
 });

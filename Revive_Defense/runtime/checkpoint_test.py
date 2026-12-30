@@ -96,6 +96,19 @@ class CheckpointTest(unittest.TestCase):
         """)
         self.assertEqual(self.invoke(), original)
 
+    def test_order_operations_and_legacy_stores(self):
+        original = self.invoke()
+        write_fixture(self.shop, """
+            CREATE TABLE order_operations(order_id INTEGER PRIMARY KEY,uid,operation_id,product_version);
+            INSERT INTO order_operations VALUES(1,1,'00000000-0000-4000-8000-000000000001',1);
+        """)
+        saved = self.invoke()
+        self.assertNotEqual(original["business"], saved["business"])
+        write_fixture(self.shop, "UPDATE order_operations SET product_version=2")
+        self.assertNotEqual(self.invoke()["business"], saved["business"])
+        write_fixture(self.shop, "UPDATE order_operations SET uid=2")
+        self.invoke(fails=True)
+
     def test_stable_business_tables(self):
         previous = self.invoke()
         for change in ("products SET stock=1", "products SET cents=17000", "orders SET cents=100",

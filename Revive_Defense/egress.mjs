@@ -9,6 +9,9 @@ const account=s=>typeof s==='string'&&/^[\p{L}\p{N}_.-]{2,32}$/u.test(s);
 const productKeys=['id','name','cents','stock','active','version'];
 const orderKeys=['id','product','name','cents','uid','at','status','reason','customer'];
 const checkedOrderKeys=[...orderKeys,'check'];
+const trackedOrderKeys=[...orderKeys,'operationId'];
+export const validOperationId=value=>typeof value==='string'&&
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value);
 const orderStates=new Set(['placed','requested','returned','declined']);
 const shopText=(s,n)=>text(s,n)&&s.trim().length>0&&!s.includes('\0');
 const validPrice=r=>id(r.cents)&&r.cents<=100000000&&shopText(r.name,80);
@@ -51,8 +54,12 @@ export function validShop(data,user) {
   for(const c of data.customers){
     if(!exact(c,['id','name'])||names.has(c.id)||!customer(c.id,c.name))return false;
   }
+  const operations=new Set();
   for(const o of data.orders){
-    if(!exact(o,orderKeys)&&!(owner&&exact(o,checkedOrderKeys)&&o.status!=='placed'&&validCheck(o.check)))return false;
+    if(o&&Object.hasOwn(o,'operationId')){
+      if(user?.role!=='member'||!exact(o,trackedOrderKeys)||!validOperationId(o.operationId)||operations.has(o.operationId))return false;
+      operations.add(o.operationId);
+    }else if(!exact(o,orderKeys)&&!(owner&&exact(o,checkedOrderKeys)&&o.status!=='placed'&&validCheck(o.check)))return false;
     if(!id(o.id)||orders.has(o.id)||!id(o.product)||!id(o.at)||!validPrice(o)||!orderStates.has(o.status)||
        !customer(o.uid,o.customer)||(o.status==='placed'?o.reason!=='':!shopText(o.reason,500)))return false;
     orders.add(o.id);
