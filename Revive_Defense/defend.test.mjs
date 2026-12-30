@@ -43,7 +43,7 @@ test('出站数据合约覆盖三种角色，异常整批拒绝',()=>{
 
 test('只有店主可查看退货检查，逐层拒绝多余字段和无效值',()=>{
   const check={at:43,level:'review',findings:['请复核']};
-  const reviewed=(value,status='requested')=>({...empty(),orders:[{...order,status,check:value}]});
+  const reviewed=(value,status='requested')=>({...empty(),orders:[{...order,status,reason:status==='placed'?'':'换货',check:value}]});
   for(const level of ['pass','review','block']){
     assert.equal(validShop(reviewed({...check,level}),owner),true);
   }

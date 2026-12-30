@@ -5,11 +5,11 @@
     "Citadel_Workbench/live/server.mjs": "69c8977c978d8ef4212cc1be99c1561a09de203686f6f2798e5455a05695877b",
     "Revive_Defense/standalone/agent.mjs": "4eb80298a7513b464b957089aa4b49521d2928c8f1d37d24d2accc5577bc4f2c",
     "Revive_Defense/standalone/https-origin.mjs": "47f0a76fd140d3f3c089c8b13f89a1686cb2e8b451561f6944737b17b1bf94b3",
-    "Revive_Defense/standalone/https-agent.test.mjs": "5351d310a02e8f09b6151e17e02d0b8563e84f7273d5d2c0c9a290e05a88a761",
+    "Revive_Defense/standalone/https-agent.test.mjs": "3a18685ba083a64197dc8ab91b9b22fabf779f83d874300a3c487160e5799f4f",
     "Revive_Defense/console/app.js": "a565081413da2e74e4ed602d798abf1ea7dc851b122bea700c6cacd48b96f130",
     "Revive_Defense/console/app.css": "5d322c55b2d2921e76d2be1e9e2d3bedfdc0b536bb80f9a6da35aa09475ba011",
     "Revive_Defense/console/index.html": "4d5022bf5da25de84412835f6ca17ab8fdb5f1912a7c645ea8e96273a8e225cf",
-    "Revive_Defense/defend.mjs": "1e4bc42d933a5ae40b34d3ddff6222469ed0e57a81b8b070f7b779e256c360d6",
+    "Revive_Defense/defend.mjs": "607787ada5186f528cd1bf1ce5f2486d4a7dfcd7727367da240199d0a2022e08",
     "Revive_Defense/history.mjs": "4b9953eef1a901ecfdddf896d6197dc405993564482cd0ec357537c3292d6266",
     "Revive_Defense/policy.mjs": "a01a54c034ececbde004c08eca9f02b43d46e1963b1e2d5ded1916cca114adb6",
     "Revive_Defense/onboarding/profile.mjs": "3061c53baf0dff46a46ede017023d952de6e7639be251cc77953e2bd5ba34a48",
@@ -17,5 +17,7 @@
     "Revive_Defense/runtime/pipe.mjs": "a56c04e36ab039cba02c588328d6cb0fa6834df66655509acc04c82bbd9b0493",
     "Revive_Defense/runtime/start.mjs": "3fd0ea4619eb1041255e9b258ebd62e9d6a68251d15ffd89bf36b7d1a8f10614",
     "Revive_Defense/runtime/checkpoint.py": "6629c52a355410aacd4265fec301b4df386d63bbe2c854ed4c6b4159bf6556e4",
-    "Revive_Defense/runtime/review.mjs": "0fa6c8d7c8b3102f6b68de2cea9419c70a27f0a5e1f380fc4d48ec99415adc4c"
+    "Revive_Defense/runtime/review.mjs": "0fa6c8d7c8b3102f6b68de2cea9419c70a27f0a5e1f380fc4d48ec99415adc4c",
+    "Revive_Defense/egress.mjs": "b303ec31cfabdf2cc32f9167afb61d2330f297bd6485a7d7c5f91587a084c6a7",
+    "Revive_Defense/defend.test.mjs": "74175e4703fd4b974a0f2dbd8fe2b38084ba9a91b1968f8ca8573a2b9fb05e5a"
 }

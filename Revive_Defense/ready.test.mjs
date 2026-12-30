@@ -22,8 +22,9 @@ function temporary(t){
 
 test('防护版自检在独立内存实例同时验证允许与拒绝路径',async()=>{
   const result=await selfCheck();
-  assert.equal(result.length,5);
-  assert.match(result.at(-1),/拦截记录回读/);
+  assert.equal(result.length,6);
+  assert.match(result.at(-2),/拦截记录回读/);
+  assert.match(result.at(-1),/多余价格字段已拦截，订单和库存未变/);
 });
 
 test('保护版首启、互斥、停机和重启：保留店铺和拦截，不覆盖旧工作台会话与文件',async t=>{
