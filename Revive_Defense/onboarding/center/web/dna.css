@@ -37,6 +37,20 @@
 #dna-history { margin-top: 9px; gap: 7px }
 #dna-history button { font-size: 13px; padding: 0 12px; min-height: 36px }
 #dna-report { font-weight: 600 }
+#dna-impact { margin: 16px 0 4px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: #f7fafc; font-size: 14px }
+#dna-impact .heading span, #dna-impact small, #dna-impact caption span { font-size: 13px; color: var(--muted) }
+#dna-impact p { margin-top: 6px }
+#dna-impact p strong { color: var(--ink); margin-right: 10px }
+#dna-impact small { display: block; margin-top: 10px }
+#dna-impact table { table-layout: fixed; width: 100%; margin-top: 12px; border-spacing: 0; border-radius: 9px; background: white; border: 1px solid var(--line) }
+#dna-impact caption { padding: 12px 0 9px; border-top: 1px solid var(--line); text-align: left }
+#dna-impact caption span { display: block; margin-top: 4px }
+#dna-impact th, #dna-impact td { padding: 6px 8px; text-align: right; font-weight: 500 }
+#dna-impact th:first-child { text-align: left }
+#dna-impact thead, #dna-impact td { color: var(--muted) }
+#dna-impact tbody > tr > * { border-top: 1px solid #e6edf1 }
+#dna-impact .changed { background-color: #eaf6f5 }
+#dna-impact .changed td:last-child { font-weight: 650; color: var(--ink) }
 #dna-rules > div { padding: 16px 0; border-bottom: 1px solid var(--line) }
 #dna-rules p { font-size: 14px; margin-top: 5px }
 #dna-rules .dna-result { color: var(--teal); font-size: 13px }
@@ -77,6 +91,8 @@
   #dna-workspace .dna-buttons button { min-height: 42px }
 }
 @media (max-width: 500px) {
+  #dna-impact { padding: 12px }
+  #dna-impact th, #dna-impact td { padding: 6px 4px; font-size: 13px }
   #dna-changes > div { grid-template-columns: minmax(0,1fr) }
   #dna-view button, #dna-review button { flex: 1 0 100%; padding: 0 8px }
   #dna-open svg { display: none }

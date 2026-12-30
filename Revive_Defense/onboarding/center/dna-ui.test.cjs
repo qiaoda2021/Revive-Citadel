@@ -48,8 +48,12 @@ for(const width of [1440,390,320])test('SiteDNA 档案 · 双店铺、编辑、�
     assert.equal(head,version);
     assert.equal(record.source.site.id,site);
     await view('当前版本 v'+version,site);
+    assert.equal(await page.locator('#dna-impact').count(),0);
     return record;
   };
+  const impact=page.locator('#dna-impact');
+  const priceRow=async value=>impact.locator('tbody tr')
+    .filter({has:page.getByRole('rowheader',{name:value,exact:true})}).locator('td').allTextContents();
   const upload=text=>page.setInputFiles('#dna-file',{
     name:'profile.json',mimeType:'application/json',buffer:Buffer.from(text)
   });
@@ -62,6 +66,8 @@ for(const width of [1440,390,320])test('SiteDNA 档案 · 双店铺、编辑、�
   const initial=await act('preview','#dna-sample-0');
   await view('候选版本 v1',first);
   assert.equal(initial.report.ok,true);
+  assert.match(await impact.innerText(),/选用 6 条规则/);
+  assert.deepEqual(await priceRow('¥49.99'),['未检查','拒绝']);
   const original=await confirm(1,first);
   const {report}=await act('retest','#dna-retest');
   assert.equal(report.ok,true);
@@ -71,6 +77,14 @@ for(const width of [1440,390,320])test('SiteDNA 档案 · 双店铺、编辑、�
   // Editing after an acknowledgement must invalidate that acknowledgement.
   await act('preview','#dna-edit');
   await view('候选版本 v2',first);
+  assert.equal(await impact.count(),0);
+  await click('#dna-enabled-priceGuard');
+  await act('preview','#dna-preview');
+  await impact.filter({hasText:'停止检查降价'}).waitFor();
+  assert.match(await impact.innerText(),/选用 6 → 5 条规则/);
+  assert.deepEqual(await priceRow('¥49.99'),['拒绝','未检查']);
+  await click('#dna-enabled-priceGuard');
+  assert.equal(await impact.count(),0);
   await page.fill('#dna-threshold','35');
   await act('preview','#dna-preview');
   await click('#dna-ack');
@@ -78,6 +92,7 @@ for(const width of [1440,390,320])test('SiteDNA 档案 · 双店铺、编辑、�
   const note='开学季促销前先请店主确认';
   await page.fill('#dna-note-priceGuard',note);
   assert.equal(await page.isVisible('#dna-confirm:enabled'),false);
+  assert.equal(await impact.count(),0);
   const retained=async()=>{
     await view('候选版本 v2',first);
     assert.equal(await page.inputValue('#dna-note-priceGuard'),note);
@@ -104,6 +119,11 @@ for(const width of [1440,390,320])test('SiteDNA 档案 · 双店铺、编辑、�
   assert.equal(amended.report.ok,true);
   assert.equal(amended.source.settings.maxPriceDrop,35);
   await page.locator('#dna-changes').filter({hasText:note}).waitFor();
+  assert.match(await impact.innerText(),/降价上限收紧 · 50% → 35%/);
+  assert.deepEqual(await impact.locator('thead th').allTextContents(),['试调价','当前 v1','候选 v2']);
+  assert.deepEqual(await priceRow('¥65.00'),['通过','通过']);
+  assert.deepEqual(await priceRow('¥64.99'),['通过','拒绝']);
+  assert.equal(await impact.locator('tr.changed').count(),2);
   await layout('编辑后的差异');
   if(process.env.REVIVE_DNA_PROOF){
     const image=await page.screenshot({fullPage:true,animations:'disabled'});
@@ -125,6 +145,7 @@ for(const width of [1440,390,320])test('SiteDNA 档案 · 双店铺、编辑、�
   const failed=await request('preview',()=>upload(JSON.stringify(unsafe)));
   assert.equal(failed.report.ok,false);
   await view('候选版本 v2',second);
+  assert.equal(await impact.count(),0);
   assert.equal(await page.isVisible('#dna-confirm:enabled'),false);
   await upload('{');
   await page.waitForSelector('#dna-error');
@@ -140,6 +161,9 @@ for(const width of [1440,390,320])test('SiteDNA 档案 · 双店铺、编辑、�
   const restoring=await act('previewRestore','#dna-restore');
   assert.equal(restoring.report.ok,true);
   await view('候选版本 v3',first);
+  assert.match(await impact.innerText(),/降价上限放宽 · 35% → 50%/);
+  assert.deepEqual(await impact.locator('thead th').allTextContents(),['试调价','当前 v2','候选 v3']);
+  assert.deepEqual(await priceRow('¥64.99'),['拒绝','通过']);
   const restored=await confirm(3,first);
   assert.equal(restored.restoredFrom,1);
   assert.deepEqual(restored.rules,original.rules);
@@ -165,6 +189,42 @@ for(const width of [1440,390,320])test('SiteDNA 档案 · 双店铺、编辑、�
   assert.equal(await page.isVisible('#dna-open'),false);
   assert.equal(await page.isVisible('#dna-workspace'),false);
   assert.deepEqual(errors,[]);
+});
+
+test('同站点移除规则时展示实际变化，预览过期后清除对照并撤回确认',async t=>{
+  const {startCenter}=await import('./server.mjs');
+  const {samples}=await import('./dna/blueprint.mjs');
+  const app=await startCenter();
+  t.after(()=>app.close());
+  const browser=await chromium.launch({channel:'msedge',headless:true});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  page.setDefaultTimeout(12000);
+  await page.clock.install();
+  await page.context().route('**/*',route=>new URL(route.request().url()).origin===app.origin?
+    route.continue():route.abort());
+  await page.goto(app.url);
+  await page.tap('#dna-open');
+  await page.tap('#dna-sample-0:enabled');
+  await page.tap('#dna-ack:enabled');
+  await page.tap('#dna-confirm:enabled');
+  await page.locator('#dna-version').filter({hasText:'当前版本 v1'}).waitFor();
+  const next={...samples[1],site:samples[0].site,settings:{}};
+  await page.setInputFiles('#dna-file',{
+    name:'profile.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(next))
+  });
+  await page.waitForSelector('#dna-impact');
+  const text=await page.innerText('#dna-impact');
+  assert.match(text,/选用 6 → 2 条规则/);
+  assert.match(text,/移除\s*库存下限、收藏隔离、退货去重、降价保护/);
+  await page.tap('#dna-ack:enabled');
+  await page.waitForSelector('#dna-confirm:enabled');
+  await page.clock.fastForward(610000);
+  await page.locator('#dna-hint').filter({hasText:'预览已过期'}).waitFor();
+  assert.equal(await page.locator('#dna-impact').count(),0);
+  assert.ok(await page.isDisabled('#dna-confirm'));
+  assert.ok(await page.isDisabled('#dna-ack'));
+  assert.ok(!await page.isChecked('#dna-ack'));
 });
 
 test('两个标签页修改同一站点，拒绝旧草稿，重读历史不会倒退导入基线',async t=>{
@@ -201,6 +261,7 @@ test('两个标签页修改同一站点，拒绝旧草稿，重读历史不会�
   await view(b,'当前版本 v2');
   await save(a);
   await a.locator('#dna-error').filter({hasText:'版本已变化'}).waitFor();
+  assert.equal(await a.locator('#dna-impact').count(),0);
   await a.click('#dna-refresh');
   await a.locator(site).filter({hasText:'v2'}).waitFor();
   assert.equal(await a.inputValue('#dna-threshold'),'33');

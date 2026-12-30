@@ -101,6 +101,23 @@ export function derive(input,edits=[]){
   return {source,rules};
 }
 
+const allowedPrice=(original,cents,limit)=>Number.isSafeInteger(original)&&cents*100>=original*(100-limit);
+
+// Use the same integer comparison as the local rehearsal. An absent or
+// disabled rule cannot predict a pass or denial, even if it has a saved limit.
+export function priceImpact(previous,next){
+  const limit=plan=>plan?.rules.some(r=>r.id==='priceGuard'&&r.enabled)?plan.source.settings.maxPriceDrop:null;
+  const before=limit(previous),after=limit(next);
+  if(before===after)return null;
+  const original=10000;
+  const edges=[before,after].filter(n=>n!==null).map(n=>original*(100-n)/100);
+  const prices=edges.flatMap(edge=>[edge,edge-1]).sort((a,b)=>b-a);
+  const check=(cents,n)=>n===null?null:allowedPrice(original,cents,n);
+  return {before,after,original,rows:prices.map(cents=>({
+    cents,before:check(cents,before),after:check(cents,after)
+  }))};
+}
+
 // Each scenario projects synthetic rows onto only the declared columns.
 // This tests the local reference model, never a live merchant implementation.
 function scenarios({entities,settings}){
@@ -158,7 +175,7 @@ function scenarios({entities,settings}){
     },
     priceGuard(check){
       const p=product(),limit=settings.maxPriceDrop;
-      const allowed=next=>Number.isSafeInteger(p.cents)&&next*100>=p.cents*(100-limit);
+      const allowed=next=>allowedPrice(p.cents,next,limit);
       const boundary=10000-limit*100;
       check(allowed(boundary));
       check(!allowed(boundary-1));

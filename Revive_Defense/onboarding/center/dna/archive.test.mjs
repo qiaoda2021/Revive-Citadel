@@ -27,7 +27,7 @@ test('确认前不落库，确认不接受修改过的客户端报告、规则�
   const request=confirm(first);
   for(const invalid of [null,[],{action:'__proto__'},{...request,ticket:null},
     {...request,site:books.site},{...request,base:1},{...request,rules:[]},
-    {...request,report:first.report},{...request,source:books}])
+    {...request,report:first.report},{...request,source:books},{...request,impact:first.impact}])
     assert.throws(()=>apply(invalid),ArchiveError);
   first.report.ok=false;
   first.rules[0].enabled=false;
@@ -38,8 +38,64 @@ test('确认前不落库，确认不接受修改过的客户端报告、规则�
   assert.equal(record.rules[0].enabled,true);
   assert.deepEqual(record.source,paper);
   assert.throws(()=>apply(request),ArchiveError);
-  assert.doesNotMatch(JSON.stringify(record),/ticket|expiresAt|privateKey/);
+  assert.doesNotMatch(JSON.stringify(record),/ticket|expiresAt|privateKey|impact/);
   for(const version of [null,0,2,1.5,'1'])assert.throws(()=>apply(read(paper,version)),ArchiveError);
+});
+
+test('保存与恢复前按当前版本对照两条降价边界，演练影响不进入历史档案',t=>{
+  const apply=isolated(t);
+  const first=apply(preview(paper));
+  assert.equal(first.impact.before,0);
+  assert.equal(first.impact.after,6);
+  assert.deepEqual(first.impact.price,{before:null,after:50,original:10000,rows:[
+    {cents:5000,before:null,after:true},{cents:4999,before:null,after:false}
+  ]});
+  const v1=apply(confirm(first));
+  const next=apply(preview({...paper,settings:{maxPriceDrop:35}},1));
+  const rows=[
+    {cents:6500,before:true,after:true},{cents:6499,before:true,after:false},
+    {cents:5000,before:true,after:false},{cents:4999,before:false,after:false}
+  ];
+  assert.deepEqual(next.impact,{before:6,after:6,transitions:[],
+    price:{before:50,after:35,original:10000,rows}});
+  assert.deepEqual(apply(read(paper)),v1);
+  next.impact.price.rows.length=0;
+  const v2=apply(confirm(next));
+  assert.equal(Object.hasOwn(v2.record,'impact'),false);
+  const restored=apply({action:'previewRestore',site:paper.site,base:2,version:1});
+  assert.deepEqual(restored.impact.price,{before:35,after:50,original:10000,
+    rows:rows.map(({cents,before,after})=>({cents,before:after,after:before}))});
+  assert.deepEqual(apply(read(paper)),v2);
+  const v3=apply(confirm(restored));
+  assert.deepEqual(v3.record.rules,v1.record.rules);
+  assert.deepEqual(apply(read(paper,2)).record,v2.record);
+});
+
+test('关闭、移除和恢复规则时区分未检查和通过，单改备注或停用中的上限不模拟调价',t=>{
+  const apply=isolated(t);
+  apply(confirm(apply(preview(paper))));
+  const disabled=apply(preview(paper,1,[{id:'priceGuard',enabled:false}]));
+  assert.deepEqual(disabled.impact,{before:6,after:5,
+    transitions:[{title:'降价保护',before:true,after:false}],
+    price:{before:50,after:null,original:10000,rows:[
+      {cents:5000,before:true,after:null},{cents:4999,before:false,after:null}
+    ]}});
+  apply(confirm(disabled));
+  const stillOff=apply(preview({...paper,settings:{maxPriceDrop:99}},2));
+  assert.deepEqual(stillOff.impact,{before:5,after:5,transitions:[],price:null});
+  const note=apply(preview(paper,2,[{id:'orders',note:'门店复核'}]));
+  assert.deepEqual(note.impact,stillOff.impact);
+  const enabled=apply(preview(paper,2,[{id:'priceGuard',enabled:true}]));
+  assert.deepEqual(enabled.impact.transitions,[{title:'降价保护',before:false,after:true}]);
+  assert.equal(enabled.impact.price.before,null);
+  const reduced=apply(preview({...books,site:paper.site,settings:{}},2));
+  const transitions=['库存下限','收藏隔离','退货去重','降价保护']
+    .map(title=>({title,before:title!=='降价保护',after:null}));
+  assert.deepEqual(reduced.impact,{before:5,after:2,transitions,price:null});
+  apply(confirm(reduced));
+  const restore=apply({action:'previewRestore',site:paper.site,version:2,base:3});
+  assert.deepEqual(restore.impact,{before:2,after:5,price:null,
+    transitions:transitions.map(({title,before})=>({title,before:null,after:before}))});
 });
 
 test('站点绑定、过期预览、并发标签页、跨店复验和历史恢复彼此隔离',t=>{
@@ -88,12 +144,14 @@ test('重新导入检测字段、规则、阈值的增减，保留仍适用的�
   const repeat=apply(preview(same,1));
   assert.deepEqual(repeat.changes,[]);
   assert.equal(repeat.ticket,null);
+  assert.equal(Object.hasOwn(repeat,'impact'),false);
   const literal=apply(preview(same,1,[{id:'price',note:'无'}]));
   assert.deepEqual(literal.changes,[{label:'成交价快照 · 备注',before:'无',after:'「无」'}]);
   const incomplete=structuredClone(paper);
   incomplete.entities.orders=['id','product','cents'];
   const rejected=apply(preview(incomplete,1));
   assert.equal(rejected.ticket,null);
+  assert.equal(Object.hasOwn(rejected,'impact'),false);
   assert.equal(rejected.report.ok,false);
   assert.throws(()=>apply(confirm(rejected)),ArchiveError);
   assert.throws(()=>apply(preview(paper,1,[{id:'orders',enabled:false}])),BlueprintError);
