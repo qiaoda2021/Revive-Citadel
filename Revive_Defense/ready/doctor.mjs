@@ -52,8 +52,8 @@ function windowsPermissions(dir,files){
     windowsHide:true,timeout:15000,stdio:'ignore'});
 }
 
-function storage(){
-  const raw=windows?homedir().replaceAll('/','\\'):homedir();
+export function inspectStorage(userHome){
+  const raw=windows?userHome.replaceAll('/','\\'):userHome;
   // Validate before resolve() can hide a parent traversal or expand a relative
   // path. Ordinary trailing separators are harmless, as in reserve().
   if(!isAbsolute(raw)||raw.split(sep).includes('..')||
@@ -75,13 +75,13 @@ function storage(){
   const info=lstatSync(dir,{throwIfNoEntry:false});
   if(!info){
     accessSync(home,constants.W_OK|constants.X_OK);
-    return '首次使用，尚未创建数据目录。';
+    return {dir,exists:false};
   }
   if(!info.isDirectory()||(!windows&&(info.uid!==process.getuid()||(info.mode&0o777)!==0o700)))throw Error();
   const files=privateFiles(dir);
   if(windows)windowsPermissions(dir,files);
   else for(const file of files)accessSync(join(dir,file),constants.R_OK|constants.W_OK);
-  return '目录及已有关键文件的类型与权限检查通过。';
+  return {dir,exists:true};
 }
 
 export async function doctor(){
@@ -116,7 +116,7 @@ export async function doctor(){
   }else console.log('  — 发布文件 · 先修复版本清单，再重新体检。');
   await step('数据目录','请使用自己的本机账号，核对私有目录权限、链接和关键文件；勿删除数据库。',()=>{
     if(process.env.CREDENTIALS_DIRECTORY)throw Error();
-    return storage();
+    return inspectStorage(homedir()).exists?'目录及已有关键文件的类型与权限检查通过。':'首次使用，尚未创建数据目录。';
   });
   console.log(failed?'体检未通过。请按上方提示处理后重试。':'只读体检通过。可继续隔离自检（check）或启动工作台。');
   return !failed;

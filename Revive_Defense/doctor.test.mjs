@@ -8,6 +8,7 @@ import {join,resolve,sep} from 'node:path';
 import {gunzipSync,gzipSync} from 'node:zlib';
 import {privateDir} from './onboarding/center/vault.mjs';
 import {stage} from './ready/pack.mjs';
+import {openReady} from './ready/workspace.mjs';
 
 const root=resolve(import.meta.dirname,'..');
 const hash=data=>createHash('sha256').update(data).digest('hex');
@@ -51,6 +52,26 @@ test('本机用户目录允许末尾分隔符，仍拒绝相对路径、上级�
   assert.equal(existsSync(join(home,'.revive-ready')),false);
   assert.equal(existsSync(join(child,'.revive-ready')),false);
   assert.deepEqual(readdirSync(child),[]);
+});
+
+test('工作台拒绝相对用户目录、上级跳转和链接祖先，拒绝前不创建实例目录',async t=>{
+  const root=temporary(t),child=join(root,'child'),link=join(root,'alias');
+  mkdirSync(child);
+  mkdirSync(join(child,'nested'));
+  symlinkSync(child,link,process.platform==='win32'?'junction':'dir');
+  const cwd=process.cwd();
+  process.chdir(root);
+  try{
+    for(const home of ['child',child+sep+'..',link,join(link,'nested')]){
+      await assert.rejects(async()=>{
+        const app=await openReady({home});
+        await app.close();
+      },/用户目录/);
+      assert.equal(existsSync(join(resolve(home),'.revive-ready')),false);
+    }
+  }finally{process.chdir(cwd)}
+  const valid=await openReady({home:child+sep});
+  await valid.close();
 });
 
 test('即使目录权限合规也要拒绝只读关键文件，不更改属性或内容',t=>{
