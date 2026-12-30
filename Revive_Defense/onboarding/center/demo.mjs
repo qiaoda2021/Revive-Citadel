@@ -7,10 +7,11 @@ export function confirmFixture(){
   return checkContract(example()).status==='compatible';
 }
 
-export async function demoStore(){
-  const lab=await startLab();
+// Every visitor has a separate session. Only the paired loopback proxy can be
+// contacted, including for reads used to verify the effects of each write.
+function client(lab){
   let cookie='';
-  const call=async(path,body,expected=200)=>{
+  return async(path,body,expected=200)=>{
     const headers={cookie};
     if(body)Object.assign(headers,{origin:lab.agent.url,'content-type':'application/json'});
     const reply=await fetch(lab.agent.url+'/api/revive/'+path,{
@@ -23,6 +24,51 @@ export async function demoStore(){
     if(session)cookie=session.split(';')[0];
     return reply.json();
   };
+}
+
+async function verifyPurchase(lab,owner,fixture,status){
+  const check=ok=>{if(!ok)throw Error('Unexpected demo transaction')};
+  const before=await status();
+  const buyer=client(lab),other=client(lab),guest=client(lab);
+  const {user}=await buyer('register',{name:'小竹',password:randomUUID()});
+  const second=await other('register',{name:'阿榆',password:randomUUID()});
+  check(user.role==='member'&&second.user.role==='member'&&second.user.id!==user.id);
+  const item=shop=>shop.products.find(p=>p.name===fixture.name);
+  const initial=item(await buyer('shop'));
+  check(initial.cents===fixture.cents&&initial.stock>0);
+  const {id,version}=initial;
+  await buyer('favorite',{id,saved:true});
+  await buyer('order',{id,version});
+  const sale=await owner('shop');
+  const placed=item(sale),[order]=sale.orders;
+  check(placed.id===id&&placed.stock===initial.stock-1&&sale.orders.length===1&&
+    order.uid===user.id&&order.product===id&&order.cents===initial.cents&&order.status==='placed');
+
+  await owner('product',{...placed,cents:placed.cents+500});
+  const updated=await buyer('shop');
+  check(updated.favorites.includes(id)&&item(updated).cents===initial.cents+500&&
+    updated.orders.length===1&&updated.orders[0].id===order.id&&updated.orders[0].cents===order.cents);
+  for(const visit of [guest,other]){
+    const view=await visit('shop');
+    check(!view.orders.length&&!view.favorites.length&&!view.customers.length);
+  }
+  await buyer('return',{id:order.id,reason:'想换一本横线本'});
+  const pending=await owner('shop');
+  check(pending.orders[0].id===order.id&&pending.orders[0].status==='requested'&&item(pending).stock===placed.stock);
+  await owner('decision',{id:order.id,accept:true});
+  const result=await buyer('shop');
+  const returned=item(result),[receipt]=result.orders;
+  check(result.orders.length===1&&receipt.id===order.id&&receipt.status==='returned'&&receipt.cents===order.cents&&
+    returned.id===id&&returned.stock===initial.stock&&returned.cents===item(updated).cents);
+  const after=await status();
+  check(after.total===before.total&&after.latest[0]?.id===before.latest[0]?.id);
+  return {ok:true,product:fixture.name,paidCents:receipt.cents,currentCents:returned.cents,
+    stock:[initial.stock,placed.stock,returned.stock],blockedBefore:before.total,blockedAfter:after.total,at:after.now};
+}
+
+export async function demoStore(){
+  const lab=await startLab();
+  const call=client(lab);
   try{
     await call('setup',{key:lab.store.setup,name:'纸鹤店主',password:randomUUID()});
     const products=example().samples.guest.shop.products;
@@ -45,13 +91,15 @@ export async function demoStore(){
           {title:'拦截记录',detail:'店主能读取这次演练的独立历史库。',passed:record.hours===24}
         ];
       },
+      trial:()=>verifyPurchase(lab,call,products[0],status),
       async probe(){
         const before=await status();
         await call('state?hours=12',undefined,400);
         const after=await status();
-        if(after.total!==before.total+1||after.latest[0]?.status!==400||
-           after.latest[0]?.kind!=='request')throw Error('Missing event');
-        return {blocked:after.total};
+        const event=after.latest[0];
+        if(after.total!==before.total+1||event?.status!==400||event.kind!=='request'||
+           event.group!=='invalid'||event.id===before.latest[0]?.id)throw Error('Missing event');
+        return {blocked:after.total,at:event.at,status:event.status};
       }
     };
   }catch(error){await lab.close();throw error}

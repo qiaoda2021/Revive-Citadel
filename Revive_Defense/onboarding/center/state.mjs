@@ -193,6 +193,12 @@ export function center({lookup=resolveTXT,now=Date.now,storage,build=buildKit,le
       }else if(step===6&&!server&&next.active&&action==='probe'){
         requireInput(next.events.blocked<4,'本轮拦截演示已完成，重新开始可再次体验。');
         next.events=await lab.probe();
+      }else if(step===6&&!server&&next.active&&action==='trial'){
+        requireInput(!next.trial,'本轮已执行过交易验证，请重新开始演练。');
+        // A lost response can follow a committed order. Consume this attempt
+        // even on failure so a refresh cannot replay a partially completed sale.
+        try{next.trial=await lab.trial()}
+        catch{next.trial={ok:false}}
       }else throw new InputError('请按当前接入步骤操作。');
       next.revision=current.revision+1;
       if(server||next.mode==='server'){
