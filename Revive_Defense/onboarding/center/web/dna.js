@@ -19,6 +19,7 @@ const dnaWorkspace = (() => {
 
   function invalidate(message = '') {
     clearTimeout(deadline);
+    el('impact')?.remove();
     snapshot = null;
     if (candidate) candidate.ticket = null;
     el('ack').checked = false;
@@ -174,6 +175,62 @@ const dnaWorkspace = (() => {
     }
   }
 
+  function priceExamples({ before, after, original, rows }, base) {
+    const money = cents => '¥' + (cents / 100).toFixed(2);
+    const verdict = pass => pass === null ? '未检查' : pass ? '通过' : '拒绝';
+    const label = before === null ? '开启降价保护' : after === null ? '停止检查降价' :
+      '降价上限' + (before < after ? '放宽' : '收紧');
+    const limit = n => n === null ? '未检查' : n + '%';
+    const table = node('table');
+    const caption = node('caption');
+    caption.append(node('strong', label + ' · ' + limit(before) + ' → ' + limit(after)),
+      node('span', '虚构商品原价 ' + money(original) + '，对照最低允许价和再降一分的结果。'));
+    table.append(caption);
+    const header = table.createTHead().insertRow();
+    for (const title of ['试调价', base ? '当前 v' + base : '建档前', '候选 v' + (base + 1)]) {
+      const cell = node('th', title);
+      cell.scope = 'col';
+      header.append(cell);
+    }
+    const body = table.createTBody();
+    for (const row of rows) {
+      const line = body.insertRow();
+      const price = node('th', money(row.cents));
+      price.scope = 'row';
+      line.append(price, node('td', verdict(row.before)), node('td', verdict(row.after)));
+      if (row.before !== row.after) line.className = 'changed';
+    }
+    return table;
+  }
+
+  function showImpact({ before, after, transitions, price }, base) {
+    const panel = node('section');
+    panel.id = 'dna-impact';
+    panel.setAttribute('aria-labelledby', 'dna-impact-title');
+    const heading = node('div', '', 'heading');
+    const title = node('h2', '本机演练影响');
+    title.id = 'dna-impact-title';
+    const count = base && before !== after ? before + ' → ' + after : after;
+    heading.append(title, node('span', '选用 ' + count + ' 条规则'));
+    panel.append(heading);
+    const effects = new Map();
+    for (const change of transitions) {
+      const action = change.before === null ? (change.after ? '新增' : '新增但未开启') :
+        change.after === null ? (change.before ? '移除' : '移除未开启项') : change.after ? '开启' : '关闭';
+      if (!effects.has(action)) effects.set(action, []);
+      effects.get(action).push(change.title);
+    }
+    for (const [action, names] of effects) {
+      const row = node('p');
+      row.append(node('strong', action), names.join('、'));
+      panel.append(row);
+    }
+    if (price) panel.append(priceExamples(price, base));
+    if (!effects.size && !price) panel.append(node('p', '选用的规则和降价判断保持不变。'));
+    panel.append(node('small', '仅对照本机档案，保存后不会改变线上店铺。'));
+    el('report').after(panel);
+  }
+
   function rulesFor(data, editable, retest) {
     const { report, rules } = data;
     const title = retest ? '复验' : candidate ? '隔离验证' : '保存时验证';
@@ -302,6 +359,7 @@ const dnaWorkspace = (() => {
     if (!candidate.ticket) return invalidate(candidate.restoredFrom
       ? '该历史版本与当前版本一致，无需恢复。请在“我的站点”中选择该站点，返回当前版本。'
       : '与当前版本一致。修改规则并重新验证后，才会生成新版本。');
+    if (candidate.impact) showImpact(candidate.impact, candidate.base);
     snapshot = format(draft());
     el('ack').disabled = false;
     write('hint', '请在 ' + date(candidate.expiresAt) + ' 前确认。修改规则或预览过期后需要重新验证。');

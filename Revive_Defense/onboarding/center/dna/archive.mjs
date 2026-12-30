@@ -1,7 +1,7 @@
 import {DatabaseSync} from 'node:sqlite';
 import {siteProfile} from '../../profile.mjs';
 import {random} from '../proof.mjs';
-import {derive,rehearse,samples} from './blueprint.mjs';
+import {derive,rehearse,samples,priceImpact} from './blueprint.mjs';
 
 export class ArchiveError extends Error {}
 const check=(ok,reason='请核对档案请求中的站点、版本和操作。')=>{
@@ -72,15 +72,20 @@ function compare(previous,{source,rules}){
   add('单次降价上限',limit(previous?.source),limit(source));
   const old=new Map(previous?.rules.map(rule=>[rule.id,rule]));
   const next=new Map(rules.map(rule=>[rule.id,rule]));
+  const active=items=>items.filter(rule=>rule.enabled).length;
+  const impact={before:active(previous?.rules??[]),after:active(rules),transitions:[],
+    price:priceImpact(previous,{source,rules})};
   const state=rule=>!rule?undefined:rule.required?'必需':rule.enabled?'已开启':'已关闭';
   const note=rule=>rule?.note?'「'+rule.note+'」':undefined;
   for(const id of new Set([...old.keys(),...next.keys()])){
     const a=old.get(id),b=next.get(id);
     const title=(b??a).title;
+    if(a?.enabled!==b?.enabled)
+      impact.transitions.push({title,before:a?.enabled??null,after:b?.enabled??null});
     add(title,state(a),state(b));
     add(title+' · 备注',note(a),note(b));
   }
-  return changes;
+  return {changes,impact};
 }
 
 const fields={
@@ -147,14 +152,16 @@ export function archive({storage,now=Date.now}={}){
       }
     }
     const report=rehearse(plan.source,plan.rules);
-    const changes=compare(previous,plan);
+    const {changes,impact}=compare(previous,plan);
     const draft={...plan,report,changes,base,restoredFrom:restore?version:null};
     if(!report.ok||!changes.length)return {...draft,ticket:null,expiresAt:null};
     const ticket=random();
     const expiresAt=time+600000;
     if(drafts.size>=16)drafts.delete(drafts.keys().next().value);
     drafts.set(ticket,structuredClone({...draft,expiresAt}));
-    return {...draft,ticket,expiresAt};
+    // Illustrative comparisons are transient. Do not persist them in the
+    // archive, or accept them alongside the confirmation ticket.
+    return {...draft,ticket,expiresAt,impact};
   }
   return {apply,close(){drafts.clear();memory?.close()}};
 }
