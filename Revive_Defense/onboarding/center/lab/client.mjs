@@ -121,7 +121,11 @@ async function api(path,session,body,status=200) {
   assert.equal(headers['cache-control'],'no-store');
   assert.match(headers['content-type'],/^application\/json(?:;\s*charset=utf-8)?$/i);
   const result=JSON.parse(bytes.toString());
-  if(path==='session')assert.equal(headers['x-revive-defense'],'1');
+  if(path==='session'){
+    assert.equal(headers['x-revive-defense'],'1');
+    if(result.user?.role==='owner')assert.match(headers['x-revive-view'],/^[0-9a-f]{32}$/);
+    else assert.equal(headers['x-revive-view'],undefined);
+  }
   if(path==='login'||path==='register') {
     const cookies=headers['set-cookie'];
     assert.equal(cookies.length,1);
