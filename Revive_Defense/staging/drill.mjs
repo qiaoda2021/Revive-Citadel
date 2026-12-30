@@ -128,7 +128,14 @@ async function snapshot(base, owner, buyer, guest) {
   }
   await guest('defense', undefined, 401);
   await buyer('defense', undefined, 403);
-  const { now, ...history } = await owner('defense?hours=24');
+  // A restarted gateway has its own uptime and request window. Compare the
+  // persisted history across processes, not their wall clocks or live counters.
+  const { now, pulse, ...history } = await owner('defense?hours=24');
+  if (pulse !== undefined) {
+    assert.equal(pulse.buckets.length, 6);
+    assert.ok(pulse.buckets.at(-1).received >= 1);
+    assert.ok(pulse.active >= 1);
+  }
   assert.equal(history.truncated, false);
   assert.equal(history.total, history.latest.length);
   const views = {};

@@ -53,7 +53,20 @@ test('实时拦截仅店主可读，区分业务拒绝、历史事件和实时�
   assert.equal(feed.status,200);
   assert.equal(feed.headers.get('cache-control'),'no-store');
   const data=await feed.json();
-  assert.deepEqual(Object.keys(data).sort(),['counts','hours','latest','now','profile','total','truncated']);
+  assert.deepEqual(Object.keys(data).sort(),['counts','hours','latest','now','profile','pulse','total','truncated']);
+  // The live counters include this very poll, not the persisted row from seven hours earlier.
+  const {pulse}=data;
+  assert.deepEqual(Object.keys(pulse).sort(),['active','buckets','seconds','step','uptimeSeconds']);
+  assert.equal(pulse.seconds,60);
+  assert.equal(pulse.step,10);
+  assert.equal(pulse.active,1);
+  assert.equal(pulse.buckets.length,6);
+  for(const bucket of pulse.buckets)
+    assert.deepEqual(Object.keys(bucket).sort(),['blocked','received','serverErrors']);
+  const sum=key=>pulse.buckets.reduce((n,b)=>n+b[key],0);
+  assert.equal(sum('received'),9);
+  assert.equal(sum('blocked'),1);
+  assert.equal(sum('serverErrors'),0);
   assert.equal(data.hours,24);
   assert.equal(data.total,2);
   assert.equal(data.counts.request,1);

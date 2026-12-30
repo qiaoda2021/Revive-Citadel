@@ -183,7 +183,7 @@ export function protect({server,auth},options={}){
     history=records;
     server.once('close',()=>{try{records.close()}catch{unavailable()}});
   }catch(error){unavailable();if(options.requireHistory)throw error}
-  const {admit,control}=createPolicy({...options,onEvent(event){
+  const {admit,control,readPulse}=createPolicy({...options,onEvent(event){
     try{history?.record(event)}catch{unavailable()}
     return options.onEvent?.(event);
   }});
@@ -260,7 +260,9 @@ export function protect({server,auth},options={}){
           if(route.action==='defense-review')return await review(req,res,user);
           const feed=snapshot(hours);
           if(options.analyze)feed.analysis=await options.analyze(feed);
-          return respond(res,200,null,JSON.stringify(feed));
+          // Owner-only, process-local counters. Never forward them to a reviewer
+          // or include polling activity in persisted history / review matching.
+          return respond(res,200,null,JSON.stringify({...feed,pulse:readPulse()}));
         }catch{return respond(res,503)}
       }
       if(route.action==='shop'){

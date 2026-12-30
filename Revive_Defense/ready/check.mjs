@@ -47,7 +47,9 @@ export async function selfCheck(){
     await call('state?hours=12',owner,undefined,400);
     const report=await call('defense?hours=6',owner);
     check(report.profile==='normal'&&report.total===1&&report.counts.request===1&&
-      report.latest[0]?.status===400&&!report.truncated,'请求拒绝与拦截记录回读');
+      report.latest[0]?.status===400&&!report.truncated&&report.pulse?.seconds===60&&
+      report.pulse.buckets.length===6&&report.pulse.buckets.reduce((n,b)=>n+b.blocked,0)===1,
+      '网关近一分钟、请求拒绝与拦截记录回读');
     return passed;
   }finally{
     await app.close();

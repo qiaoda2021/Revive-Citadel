@@ -1,19 +1,17 @@
 // Local release staging. No directory walks, user databases or vaults.
 // Keep the server-side delivery distinct from the owner's desktop program.
-import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {dirname,isAbsolute,join,parse,resolve,sep} from 'node:path';
 import {lstatSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
-import {gzipSync} from 'node:zlib';
-import {isolated,verify} from '../staging/run.mjs';
+import {gunzipSync,gzipSync} from 'node:zlib';
+import {verify} from '../staging/run.mjs';
 import {shopPin} from '../onboarding/center/linux/install.mjs';
 
 const root=resolve(import.meta.dirname,'../..');
 const sha=data=>createHash('sha256').update(data).digest('hex');
 const windows=process.platform==='win32';
-const tar=windows?join(process.env.SystemRoot,'System32','tar.exe'):'/usr/bin/tar';
 const support=[
-  'ready/start.mjs','ready/check.mjs','ready/workspace.mjs','ready/README.md',
+  'ready/start.mjs','ready/check.mjs','ready/workspace.mjs','ready/README.md','ready/doctor.mjs','ready/pack.mjs',
   'staging/run.mjs','staging/baseline.json','staging/candidate.json','runtime/pack.mjs',
   'onboarding/compatibility.mjs','onboarding/stationery.mjs','onboarding/trial.mjs',
   ...['contract.mjs','lab.mjs','node.mjs','static.mjs','samples/node.json','samples/pages.json',
@@ -42,39 +40,65 @@ function shopArchive(inputs){
   const names=shop.map(k=>k.slice(prefix.length));
   const sums=shop.map((key,i)=>sha(inputs.get(key))+'  '+names[i]+'\n').join('');
   if(names.length!==9||sha(sums)!==shopPin)throw Error('工作台与安装器版本不同');
-  const bytes=isolated(dir=>{
-    for(const [i,key] of shop.entries()){
-      writeFileSync(join(dir,names[i]),inputs.get(key),{mode:0o644,flag:'wx'});
-    }
-    const owner=windows?['--uid','0','--gid','0','--uname','root','--gname','root']:
-      ['--owner=0','--group=0','--mode=0644'];
-    const archive=execFileSync(tar,['-cf','-','--format=ustar',...owner,'--',...names],{
-      cwd:dir,windowsHide:true,timeout:15000,maxBuffer:2**20,
-      env:windows?{SystemRoot:process.env.SystemRoot}:{PATH:'/usr/bin:/bin'}
-    });
-    // Windows tar encodes ordinary writable files as 0666 and lacks --mode.
-    // Normalize only these nine regular USTAR headers, never arbitrary archives.
-    let offset=0;
-    for(const [i,key] of shop.entries()){
-      const data=inputs.get(key);
-      const header=archive.subarray(offset,offset+512);
-      const field=(start,end)=>header.toString('ascii',start,end).split('\0')[0].trim();
-      if(header.length!==512||field(0,100)!==names[i]||field(345,500)||field(156,157)!=='0'||
-         field(257,263)!=='ustar'||field(263,265)!=='00'||Number.parseInt(field(124,136),8)!==data.length||
-         !archive.subarray(offset+512,offset+512+data.length).equals(data))throw Error('交接包内容不符合预期');
-      header.write('0000644\0'+'0000000\0'+'0000000\0',100,'ascii'); // mode, uid, gid
-      header.fill(0,265,329);
-      header.write('root',265,'ascii');
-      header.write('root',297,'ascii');
-      header.fill(0x20,148,156);
-      const sum=header.reduce((n,b)=>n+b,0);
-      header.write(sum.toString(8).padStart(6,'0')+'\0 ',148,'ascii');
-      offset+=512+Math.ceil(data.length/512)*512;
-    }
-    if(archive.length<offset+1024||archive.subarray(offset).some(b=>b!==0))throw Error('交接包尾部异常');
-    return gzipSync(archive);
-  });
-  return {bytes,sums:Buffer.from(sums)};
+  // Fixed USTAR records only. With no OS-dependent metadata or timestamps,
+  // the doctor can reproduce the *uncompressed* package entirely in memory.
+  // Never extract an untrusted archive or interpret member paths.
+  const parts=[];
+  for(const [i,key] of shop.entries()){
+    const data=inputs.get(key);
+    if(!/^[a-z]{1,80}\.(css|html|js|mjs)$/.test(names[i]))throw Error();
+    const header=Buffer.alloc(512);
+    header.write(names[i],0,'ascii');
+    header.write('0000644\0'+'0000000\0'+'0000000\0',100,'ascii'); // mode, uid, gid
+    header.write(data.length.toString(8).padStart(11,'0')+'\0',124,'ascii');
+    header.write('00000000000\0',136,'ascii'); // epoch
+    header.fill(0x20,148,156);
+    header.write('0',156,'ascii');
+    header.write('ustar\0'+'00',257,'ascii');
+    header.write('root',265,'ascii');
+    header.write('root',297,'ascii');
+    header.write('0000000\0'+'0000000\0',329,'ascii');
+    const sum=header.reduce((n,b)=>n+b,0);
+    header.write(sum.toString(8).padStart(6,'0')+'\0 ',148,'ascii');
+    parts.push(header,data,Buffer.alloc((512-data.length%512)%512));
+  }
+  parts.push(Buffer.alloc(1024));
+  return {archive:Buffer.concat(parts),sums:Buffer.from(sums)};
+}
+
+const fixed=['Revive.cmd','Connect.cmd','Check.cmd','Doctor.cmd','START.txt',...support.map(k=>'Revive_Defense/'+k)];
+const manifest=inputs=>[...inputs].map(([name,bytes])=>sha(bytes)+'  '+name+'\n').join('');
+function read(name,limit=2**20){
+  const path=join(root,name);
+  directory(dirname(path));
+  const st=lstatSync(path);
+  if(!st.isFile()||st.nlink!==1||!st.size||st.size>limit)throw Error();
+  return readFileSync(path);
+}
+
+export function verifyDelivery(verified){
+  const shop=shopArchive(verified);
+  const present=name=>lstatSync(join(root,name),{throwIfNoEntry:false});
+  if(!present('SHA256SUMS')&&!present('server')&&!present('runtime')){
+    read('Revive_Defense/ready/portable.ps1'); // only in a complete source tree
+    for(const name of fixed)read(name);
+    return '源码版 · 启动文件齐全，商城与安装器匹配；尚未打包。';
+  }
+  const inputs=new Map(verified);
+  const bytes=read('server/shop.tgz');
+  const sums=read('server/SHA256SUMS');
+  if(!shop.sums.equals(sums)||!gunzipSync(bytes,{maxOutputLength:shop.archive.length}).equals(shop.archive))throw Error();
+  inputs.set('server/shop.tgz',bytes);
+  inputs.set('server/SHA256SUMS',sums);
+  for(const name of fixed)inputs.set(name,read(name));
+  const portable=present('runtime');
+  if(portable){
+    inputs.set('runtime/node.exe',read('runtime/node.exe',160*2**20));
+    inputs.set('runtime/LICENSE',read('runtime/LICENSE'));
+  }
+  // Rebuild from fixed names only. Never turn a line of SHA256SUMS into a path.
+  if(!read('SHA256SUMS').equals(Buffer.from(manifest(inputs))))throw Error();
+  return (portable?'Windows 便携包':'交接目录')+' · 清单与九文件商城包一致。';
 }
 
 export function stage(destination){
@@ -84,15 +108,10 @@ export function stage(destination){
   if(lstatSync(output,{throwIfNoEntry:false}))throw Error();
   const inputs=verify(root,true);
   const shop=shopArchive(inputs);
-  inputs.set('server/shop.tgz',shop.bytes);
+  const compressed=gzipSync(shop.archive);
+  inputs.set('server/shop.tgz',compressed);
   inputs.set('server/SHA256SUMS',shop.sums);
-  for(const name of ['Revive.cmd','Connect.cmd','Check.cmd','START.txt',...support.map(k=>'Revive_Defense/'+k)]){
-    const path=join(root,name);
-    directory(dirname(path));
-    const st=lstatSync(path);
-    if(!st.isFile()||st.nlink!==1||st.size>2**20)throw Error();
-    inputs.set(name,readFileSync(path));
-  }
+  for(const name of fixed)inputs.set(name,read(name));
   mkdirSync(output,{mode:0o700});
   for(const [name,bytes] of inputs){
     const path=join(output,name);
@@ -101,9 +120,9 @@ export function stage(destination){
     if(sha(readFileSync(path))!==sha(bytes))throw Error();
   }
   verify(output,true);
-  const sums=[...inputs].map(([name,bytes])=>sha(bytes)+'  '+name+'\n').join('');
+  const sums=manifest(inputs);
   writeFileSync(join(output,'SHA256SUMS'),sums,{flag:'wx',mode:0o600});
-  return {files:inputs.size,shopSHA256:sha(shop.bytes),manifestSHA256:sha(sums)};
+  return {files:inputs.size,shopSHA256:sha(compressed),manifestSHA256:sha(sums)};
 }
 
 if(import.meta.main){
@@ -111,7 +130,7 @@ if(import.meta.main){
     if(process.argv.length!==3)throw Error();
     console.log(JSON.stringify(stage(process.argv[2])));
   }catch{
-    console.error('组装失败。请检查版本清单、系统 tar 和空闲空间；指定父目录已存在的全新本机目录绝对路径。勿使用未完成的输出。');
+    console.error('组装失败。请检查版本清单和空闲空间；指定父目录已存在的全新本机目录绝对路径。勿使用未完成的输出。');
     process.exitCode=1;
   }
 }
