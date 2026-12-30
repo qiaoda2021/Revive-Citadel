@@ -1,0 +1,39 @@
+[Unit]
+Description=Revive customer demonstration
+After=systemd-tmpfiles-setup.service
+[Service]
+Type=exec
+DynamicUser=yes
+User=rvshowcase
+RuntimeDirectory=revive-showcase
+RuntimeDirectoryMode=0700
+Environment=DEMO_ORIGIN=https://demo.example.test
+WorkingDirectory=/opt/revive-showcase
+ExecStart=/opt/revive/node Revive_Defense/showcase/server.mjs
+# systemd reapplies RuntimeDirectory ownership before ExecStart. Grant only
+# traversal and socket access to the web group after the listener is ready.
+ExecStartPost=+/bin/sh -ec 'while ! test -S /run/revive-showcase/http.sock; do sleep 0.1; done; chgrp -h www-data /run/revive-showcase/http.sock /run/revive-showcase; chmod 0710 /run/revive-showcase'
+TimeoutStartSec=15
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=25
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+InaccessiblePaths=-/etc/revive -/var/lib/private -/var/lib/revive-edge -/opt/revive/app -/run/revive-defense-control -/run/revive-c35-entry -/run/revive-c35-origin -/run/revive-center-private -/var/www
+MemoryMax=720M
+CPUQuota=125%
+TasksMax=128
+[Install]
+WantedBy=multi-user.target
