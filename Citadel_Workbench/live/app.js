@@ -502,7 +502,7 @@ function businessTraffic(){
     '<section class="card" id="business-requests">'+businessRequests()+'</section>';
 }
 function historyPage(){
-  return heading('操作记录','最近 100 条操作和 50 次内容检查。JSON 报告包含全部操作和检查。',report()+button('txt','导出 TXT'))+
+  return heading('操作记录','页面显示最近 100 条操作和 50 次检查。JSON 报告包含全部操作和检查，以及最近 '+hours+' 小时的业务请求，不含网关拦截记录。',report()+button('txt','导出 TXT'))+
   '<section class="card"><h2>内容与发送检查</h2>'+table(['时间','类型','检查方式','结论'],state.inspections.map(r=>[date(r.at),r.kind==='content'?'内容':'发送前',esc(r.engine),button('findings',badge(r.level),r.id,'plain')]))+'</section>'+
   '<section class="card"><h2>工作台日志</h2>'+table(['时间','操作人','操作','说明'],state.activity.map(r=>[date(r.at),esc(r.actor),esc(r.kind),esc(r.detail)]))+'</section>';
 }
@@ -604,12 +604,16 @@ function exportCSV(){
 }
 const pages={home,risks:rulesPage,memory,traffic,history:historyPage,shop:products,orders,customers,check:checks,send:checks,settings};
 function target(){return location.hash.slice(1)}
-async function render(quiet=false,nextHours=hours){
+// Only the owner's traffic and history pages share a selection. The overview
+// remains a 24-hour snapshot. Keep this preference in the current tab only.
+let reportHours=24;
+async function render(quiet=false,requestedHours=reportHours){
   const seq=++serial;
   const s=await api('session');
   if(seq!==serial)return;
   if(session?.user?.id!==s.user?.id||session?.user?.role!==s.user?.role){
     quiet=false;page=null;pending=null;
+    requestedHours=reportHours=24;
     dialog.close();dialog.innerHTML='';app.innerHTML='';
   }
   if(!s.user){
@@ -619,7 +623,8 @@ async function render(quiet=false,nextHours=hours){
   const admin=s.user.role==='owner';
   let p=target();
   if(!Object.hasOwn(pages,p)||(!admin&&!['shop','orders'].includes(p)))p=admin?'home':'shop';
-  if(p!==page){filter=query='';nextHours=24;dialog.close()}
+  if(p!==page){filter=query='';dialog.close()}
+  const nextHours=p==='traffic'||p==='history'?requestedHours:24;
   const [data,store]=await Promise.all([
     admin&&!['shop','orders','customers','send','check','settings'].includes(p)?api('state?hours='+nextHours):null,
     ['home','shop','orders','customers'].includes(p)?api(p==='home'?'shop?view=overview':'shop'):null]);
@@ -631,6 +636,7 @@ async function render(quiet=false,nextHours=hours){
   }
   const chart=quiet&&page==='traffic'&&p===page&&hours===nextHours&&$('#business .chart');
   page=p;session=s;state=data;shop=store;hours=nextHours;
+  if(page==='traffic')reportHours=hours;
   if(!quiet)dialog.close();
   if(chart){refreshBusiness(chart);return}
   const content=pages[p]();
@@ -701,6 +707,7 @@ async function click(a,v){
     case 'logout':
       await api('logout',{});
       serial++;session=state=shop=page=pending=null;
+      reportHours=hours=24;
       dialog.close();dialog.innerHTML='';app.innerHTML='';
       history.replaceState(null,'','/revive');return render();
     case 'patrol':await change('patrol',{});return click('run');
