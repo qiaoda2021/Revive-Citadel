@@ -115,7 +115,7 @@ test('单值身份、来源和类型必须明确，重复会话保持 401，正�
   assert.equal((await send('order',{data:'{}',extra:{cookie:'revive_ready=one; revive_ready=two'}})).status,401);
   assert.equal(seen.length,0);
   assert.equal(control.snapshot().totals.blocked,5);
-  assert.equal((await send('order',{data:'{}',extra:{cookie:'other=1; revive_local=demo','x-revive-user':'12'}})).status,200);
+  assert.equal((await send('order',{data:'{"id":1,"version":1}',extra:{cookie:'other=1; revive_local=demo','x-revive-user':'12'}})).status,200);
   assert.equal(seen.length,1);
 });
 
@@ -163,7 +163,7 @@ test('账号、业务、复核入口超时拒绝，释放额度且每次只记�
   assert.equal(feed.counts.request,4);
   assert.ok(feed.latest.every(event=>event.group==='invalid'&&event.status===408));
   assert.doesNotMatch(JSON.stringify(feed),/local-sample|127\.0\.0\.1/);
-  assert.equal((await send('order',{data:'{}'})).status,200);
+  assert.equal((await send('order',{data:'{"id":1,"version":1}'})).status,200);
   assert.equal(seen.length,1);
 });
 
@@ -182,6 +182,64 @@ test('接收期间失去连接，不交付写入，既不误报 408 也不滞留
   assert.equal(totals.aborted,1);
   assert.equal(totals.blocked,0);
   assert.equal(seen.length,0);
+});
+
+test('三种顾客写入在转交前检查字段和类型，拒绝事件不含原文',async t=>{
+  let time=0;
+  const {send,seen,control}=await fixture(t,{now:()=>time});
+  const cases=[
+    ['order','{}'],['order','null'],['order','[]'],['order','{"id":1,'],
+    ['order','{"id":1,"version":3,"uid":4}'],
+    ['order','{"id":1,"version":3,"cents":1200}'],
+    ['order','{"id":1,"version":3,"stock":4}'],
+    ['order','{"id":"1","version":3}'],['order','{"id":1,"version":false}'],
+    ['order','{"id":1.0000000000000001,"version":3}'],
+    ['order','{"id":9007199254740992,"version":3}'],
+    ['order','{"id":1,"version":0}'],['order','{"id":1,"version":2,"version":3}'],
+    ['order','{"id":1,"\\u0069d":2,"version":3}'],
+    ['favorite','{"id":4,"saved":1}'],['favorite','{"id":-1,"saved":false}'],
+    ['favorite','{"id":4,"saved":true,"user":"private-example"}'],
+    ['return','{"id":1,"reason":"private-example","accept":true}'],
+    ['return','{"id":1,"reason":["private-example"]}'],
+    ['return','{"reason":"private-example","id":1,"reason":"a"}']
+  ];
+  for(const [action,data] of cases){
+    time+=31000;
+    const result=await send(action,{data});
+    assert.equal(result.status,400,action);
+    assert.equal(result.headers['cache-control'],'no-store');
+    assert.deepEqual(Object.keys(result.body),['error']);
+    assert.doesNotMatch(JSON.stringify(result.body),/private-example/);
+  }
+  assert.equal(seen.length,0);
+  const {totals,active}=control.snapshot();
+  assert.equal(active,0);
+  assert.equal(totals.blocked,cases.length);
+  assert.equal(totals.serverErrors,0);
+  const feed=(await send('defense?hours=6')).body;
+  assert.equal(feed.total,cases.length);
+  assert.equal(feed.counts.request,cases.length);
+  assert.ok(feed.latest.every(e=>e.kind==='request'&&e.status===400&&e.group==='invalid'));
+  assert.doesNotMatch(JSON.stringify(feed),/private-example|reason|cents|saved/);
+});
+
+test('正常下单、取消收藏和分片退货原样转交一次，说明内容留给商城判断',async t=>{
+  const {send,seen,control}=await fixture(t);
+  for(const [action,content] of [
+    ['order',' { "version": 9007199254740991, "id": 1 }\n'],
+    ['favorite','{"saved":false,"id":4}'],
+    ['return',JSON.stringify({id:2,reason:'换款："白色" \\ 备注: "id": 2, 14:05\n😊'})],
+    ['return','{"id":5,"reason":""}']
+  ]){
+    const data=Buffer.from(content);
+    const result=await send(action,{data,write:out=>{
+      out.write(data.subarray(0,20));
+      setImmediate(()=>out.end(data.subarray(20)));
+    }});
+    assert.equal(result.status,200);
+    assert.deepEqual(seen.splice(0),[{method:'POST',action:'/api/revive/'+action,data}]);
+  }
+  assert.equal(control.snapshot().totals.blocked,0);
 });
 
 test('不得关闭或放宽接收期限，失效设置不改变原服务',()=>{

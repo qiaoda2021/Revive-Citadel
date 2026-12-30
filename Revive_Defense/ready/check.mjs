@@ -50,6 +50,19 @@ export async function selfCheck(){
       report.latest[0]?.status===400&&!report.truncated&&report.pulse?.seconds===60&&
       report.pulse.buckets.length===6&&report.pulse.buckets.reduce((n,b)=>n+b.blocked,0)===1,
       '网关近一分钟、请求拒绝与拦截记录回读');
+    // A price is never part of the paired buyer's order command. Exercise
+    // the real ingress check only on the disposable in-memory shop.
+    const current=mine.products[0];
+    await call('order',member,{id:current.id,version:current.version,cents:current.cents},400);
+    const after=await call('shop',member);
+    const history=await call('defense?hours=6',owner);
+    const latest=history.latest[0];
+    check(history.total===report.total+1&&history.counts.request===report.counts.request+1&&
+      history.pulse.buckets.reduce((n,b)=>n+b.blocked,0)===2&&
+      !history.truncated&&latest?.id!==report.latest[0].id&&latest?.status===400&&latest.kind==='request'&&
+      after.orders.length===1&&after.orders[0].id===mine.orders[0].id&&
+      after.products[0].stock===current.stock&&after.products[0].version===current.version,
+      '多余价格字段已拦截，订单和库存未变');
     return passed;
   }finally{
     await app.close();

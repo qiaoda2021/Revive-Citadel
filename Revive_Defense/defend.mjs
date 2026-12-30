@@ -117,10 +117,40 @@ function classify(req,origin,review=false){
   return route;
 }
 
+// Only the paired storefront's three customer writes have this contract.
+// Ownership, price, stock and the outcome of a return belong to the store.
+const customerWrites=new Set(['order','favorite','return']);
+function validCustomerWrite(action,bytes){
+  const source=bytes.toString('utf8');
+  let data;
+  try{
+    // Keep an ID or version from rounding into another valid integer.
+    data=JSON.parse(source,(_key,value,context)=>
+      typeof value==='number'&&context.source!==String(value)?null:value);
+  }catch{return false}
+  const positive=n=>Number.isSafeInteger(n)&&n>0;
+  if(!data||typeof data!=='object'||Array.isArray(data)||Object.keys(data).length!==2||
+     !Object.hasOwn(data,'id')||!positive(data.id))return false;
+  const valid=action==='order'?Object.hasOwn(data,'version')&&positive(data.version):
+    action==='favorite'?Object.hasOwn(data,'saved')&&typeof data.saved==='boolean':
+    Object.hasOwn(data,'reason')&&typeof data.reason==='string';
+  if(!valid)return false;
+  // JSON.parse keeps the last occurrence of a repeated key. A valid flat
+  // two-field object has exactly two colons outside strings, even when
+  // different escape sequences spell the same key. Never rewrite the body.
+  let quoted=false,fields=0;
+  for(let i=0;i<source.length;i++){
+    if(quoted&&source[i]==='\\')i++;
+    else if(source[i]==='"')quoted=!quoted;
+    else if(!quoted&&source[i]===':'&&++fields>2)return false;
+  }
+  return fields===2;
+}
+
 // Route-specific limits bound this read to at most 100,000 bytes. A single
 // deadline covers all fragments. The original stream, socket and signal stay
 // intact; only hand the body back to the reader after validating every byte.
-function receive(req,res,timeout){
+function receive(req,res,timeout,action){
   const length=Number(req.headers['content-length']);
   const deadline=performance.now()+timeout;
   return new Promise(resolve=>{
@@ -139,6 +169,7 @@ function receive(req,res,timeout){
       const bytes=req.read(length);
       if(bytes===null)return;
       if(bytes.length!==length||!isUtf8(bytes))return done(400);
+      if(customerWrites.has(action)&&!validCustomerWrite(action,bytes))return done(400);
       req.unshift(bytes);
       done(200);
     }
@@ -248,7 +279,7 @@ export function protect({server,auth},options={}){
       // ambiguous session identity is not an ingress attack count.
       if(route.action!=='asset'&&ambiguousSession(req.headers.cookie,!!origin))return respond(res,401);
       if(receiving){
-        const result=await receive(req,res,Math.min(bodyTimeout,server.requestTimeout));
+        const result=await receive(req,res,Math.min(bodyTimeout,server.requestTimeout),route.action);
         if(!result||res.destroyed||req.socket.destroyed){settled=true;return}
         if(result!==200){
           reason='request';

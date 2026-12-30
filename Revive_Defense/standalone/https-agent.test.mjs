@@ -89,7 +89,7 @@ test('IPv4 入口拒绝不匹配的地址与代理凭据，仅向已配对回环
     hits.push({peer:req.socket.remoteAddress,headers:req.headers});
     res.writeHead(200,{'Content-Type':'application/json'}).end('{}');
   },ipv4Options);
-  const post=headers=>send('/api/revive/order',{data:{},headers});
+  const post=headers=>send('/api/revive/order',{data:{id:1,version:1},headers});
   for(const extra of [{host:'192.0.2.21'},{host:fixedIPv4+':443'},{'x-revive-proxy':pair.secret},
     {'x-forwarded-proto':'http'},{'x-real-ip':undefined},{origin:'https://192.0.2.21'},
     {origin:'http://'+fixedIPv4},{origin:undefined},{origin}]){
@@ -132,7 +132,7 @@ test('仅接收受信回环请求，来源和路由异常在访问店铺前拒�
   const headers={forwarded:'host=other.example.test','x-forwarded-host':'other.example.test',
     'x-forwarded-for':'192.0.2.99','x-revive-link':'fake','x-revive-role':'owner',
     authorization:'fake',cookie:'revive_local='+key()+'; other=private','x-real-ip':'2001:db8::1'};
-  assert.equal((await send('/api/revive/order',{data:{},headers})).status,200);
+  assert.equal((await send('/api/revive/order',{data:{id:1,version:1},headers})).status,200);
   assert.equal(hits.length,1);
   const upstream=hits[0].headers;
   assert.equal(hits[0].path,'/api/revive/order');
@@ -249,7 +249,7 @@ for(const profile of [options,ipv4Options])test((profile.fixedIPv4?'固定 IPv4'
     assert.equal(result.headers['set-cookie'],undefined);
     assert.doesNotMatch(result.text,/private/);
   }
-  assert.equal((await send('/api/revive/order',{data:{}})).status,503);
+  assert.equal((await send('/api/revive/order',{data:{id:1,version:1}})).status,503);
   assert.equal(writes,1);
   assert.equal(snapshot().totals.blocked,0);
 });

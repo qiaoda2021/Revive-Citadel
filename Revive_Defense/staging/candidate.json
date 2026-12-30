@@ -5,11 +5,11 @@
     "Citadel_Workbench/live/server.mjs": "3697fa58ffe8ceed02be08e42b524a36c7c877631442d484aa1bfc1c15b35c17",
     "Revive_Defense/standalone/agent.mjs": "2dfd485ecae45596736b7ac315018b53b8bd5eb943af36baf5095bc1adcef3a6",
     "Revive_Defense/standalone/https-origin.mjs": "47f0a76fd140d3f3c089c8b13f89a1686cb2e8b451561f6944737b17b1bf94b3",
-    "Revive_Defense/standalone/https-agent.test.mjs": "0e6b3bb8ed954be3fbb4868ac7d978f67955c08cb6b2719e14cc21adb57a5f54",
+    "Revive_Defense/standalone/https-agent.test.mjs": "199d1a3c80f88278ae3c88e2eaba348a2ab753467a7321657a6116ca7a88e5bc",
     "Revive_Defense/console/app.js": "a565081413da2e74e4ed602d798abf1ea7dc851b122bea700c6cacd48b96f130",
     "Revive_Defense/console/app.css": "5d322c55b2d2921e76d2be1e9e2d3bedfdc0b536bb80f9a6da35aa09475ba011",
     "Revive_Defense/console/index.html": "4d5022bf5da25de84412835f6ca17ab8fdb5f1912a7c645ea8e96273a8e225cf",
-    "Revive_Defense/defend.mjs": "b1a567fb0e18597324372192e418126b07a53a65c3419843cd0dde369ee01d3c",
+    "Revive_Defense/defend.mjs": "767843bb1d4307093796fef91c5490965f793cd58850755aeff604a60e5d4ce9",
     "Revive_Defense/feed.test.mjs": "929fee3b90f1426208fd249d960ac5c60ba95b2550aa5877530edbf23830b2cb",
     "Revive_Defense/history.mjs": "4b9953eef1a901ecfdddf896d6197dc405993564482cd0ec357537c3292d6266",
     "Revive_Defense/policy.mjs": "85c11d02858c5058c47c20e490dc61081738352c17b797a41948a99a8fa939c1",
@@ -19,5 +19,6 @@
     "Revive_Defense/runtime/start.mjs": "3fd0ea4619eb1041255e9b258ebd62e9d6a68251d15ffd89bf36b7d1a8f10614",
     "Revive_Defense/runtime/checkpoint.py": "6629c52a355410aacd4265fec301b4df386d63bbe2c854ed4c6b4159bf6556e4",
     "Revive_Defense/runtime/review.mjs": "0fa6c8d7c8b3102f6b68de2cea9419c70a27f0a5e1f380fc4d48ec99415adc4c",
-    "Revive_Defense/defend.test.mjs": "2b1e700a5eae4b4e894c752209c938ffa18bbfc2ac2d3d45db2bc363065825a6"
+    "Revive_Defense/egress.mjs": "b303ec31cfabdf2cc32f9167afb61d2330f297bd6485a7d7c5f91587a084c6a7",
+    "Revive_Defense/defend.test.mjs": "6aa7d7759e9f9d76838f466af88467ac7a05d90de089e95b2693561f0e236395"
 }

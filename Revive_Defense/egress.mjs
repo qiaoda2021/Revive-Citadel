@@ -10,7 +10,8 @@ const productKeys=['id','name','cents','stock','active','version'];
 const orderKeys=['id','product','name','cents','uid','at','status','reason','customer'];
 const checkedOrderKeys=[...orderKeys,'check'];
 const orderStates=new Set(['placed','requested','returned','declined']);
-const validPrice=r=>id(r.cents)&&r.cents<=100000000&&text(r.name,80);
+const shopText=(s,n)=>text(s,n)&&s.trim().length>0&&!s.includes('\0');
+const validPrice=r=>id(r.cents)&&r.cents<=100000000&&shopText(r.name,80);
 const validCheck=c=>exact(c,['at','level','findings'])&&id(c.at)&&
   ['pass','review','block'].includes(c.level)&&Array.isArray(c.findings)&&
   c.findings.length<=32&&c.findings.every(f=>text(f,500));
@@ -22,15 +23,41 @@ export function validShop(data,user) {
   const owner=user?.role==='owner';
   if(!owner && data.customers.length)return false;
   if((user==null && data.orders.length)||((user==null||owner)&&data.favorites.length))return false;
-  return data.products.every(p=>exact(p,productKeys)&&id(p.id)&&validPrice(p)&&id(p.version)&&
-      Number.isSafeInteger(p.stock)&&p.stock>=0&&typeof p.active==='boolean'&&(owner||p.active)) &&
-    data.orders.every(o=>(exact(o,orderKeys)||
-      (owner&&exact(o,checkedOrderKeys)&&o.status!=='placed'&&validCheck(o.check)))&&
-      id(o.id)&&id(o.uid)&&id(o.product)&&id(o.at)&&
-      validPrice(o)&&orderStates.has(o.status)&&typeof o.reason==='string'&&o.reason.length<=500&&
-      account(o.customer)&&(owner||(o.uid===user.id&&o.customer===user.name))) &&
-    data.customers.every(c=>exact(c,['id','name'])&&id(c.id)&&account(c.name)) &&
-    data.favorites.every(id);
+  // Listings can disappear or change after a purchase. Never compare a
+  // historical price, name or saved product against today's visible catalog.
+  const products=new Set(),favorites=new Set(),orders=new Set();
+  for(const p of data.products){
+    if(!exact(p,productKeys)||!id(p.id)||products.has(p.id)||!validPrice(p)||!id(p.version)||
+       !Number.isSafeInteger(p.stock)||p.stock<0||typeof p.active!=='boolean'||(!owner&&!p.active))return false;
+    products.add(p.id);
+  }
+  for(const product of data.favorites){
+    if(!id(product)||favorites.has(product))return false;
+    favorites.add(product);
+  }
+  // Check only identities present in this response. An owner may see a
+  // partial roster, and a member may see only their own orders.
+  const names=new Map(),usedNames=new Set();
+  function customer(uid,name){
+    if(!id(uid)||!account(name))return false;
+    if(!owner)return user!=null&&uid===user.id&&name===user.name;
+    if(uid===user.id||name===user.name)return false;
+    if(names.has(uid))return names.get(uid)===name;
+    if(usedNames.has(name))return false;
+    names.set(uid,name);
+    usedNames.add(name);
+    return true;
+  }
+  for(const c of data.customers){
+    if(!exact(c,['id','name'])||names.has(c.id)||!customer(c.id,c.name))return false;
+  }
+  for(const o of data.orders){
+    if(!exact(o,orderKeys)&&!(owner&&exact(o,checkedOrderKeys)&&o.status!=='placed'&&validCheck(o.check)))return false;
+    if(!id(o.id)||orders.has(o.id)||!id(o.product)||!id(o.at)||!validPrice(o)||!orderStates.has(o.status)||
+       !customer(o.uid,o.customer)||(o.status==='placed'?o.reason!=='':!shopText(o.reason,500)))return false;
+    orders.add(o.id);
+  }
+  return true;
 }
 
 // live/server.mjs sends shop JSON in one writeHead/end pair. Do not forward
