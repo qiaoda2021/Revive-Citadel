@@ -90,7 +90,15 @@ for(const width of [1440,390,320]){
     await result.waitFor();
     const summary=await result.innerText();
     assert.match(summary,/已退货/);
-    assert.match(summary,/未新增拦截/);
+    assert.match(summary,/商城拒绝了 3 次重复提交。交易期间网关未新增拦截（1 → 1 次）/);
+    assert.equal(await page.textContent('#trial-state'),'验证通过');
+    assert.deepEqual(await result.locator('dd').allTextContents(),['¥25.00','¥30.00','3 → 2 → 3']);
+    const repeats=result.locator('.trial-repeats');
+    assert.deepEqual(await repeats.locator('strong').allTextContents(),['重复下单','重复申请退货','重复同意退货']);
+    assert.deepEqual(await repeats.locator('span').allTextContents(),Array(3).fill('HTTP 409'));
+    assert.deepEqual(await repeats.locator('p').allTextContents(),[
+      '仍只有 1 笔订单，库存 2 件','原申请仍待处理，库存 2 件','只补回 1 件，库存 3 件'
+    ]);
     assert.equal(await page.textContent('#blocked'),'1');
     assert.equal(await page.isVisible('#trial'),false);
     await ready('probe');
@@ -114,7 +122,7 @@ for(const width of [1440,390,320]){
     await click('#confirm-reset');
     await ready('add');
     assert.equal(await result.isVisible(),false);
-    assert.doesNotMatch(await result.textContent(),/已退货|未新增拦截/);
+    assert.doesNotMatch(await result.textContent(),/已退货|未新增拦截|重复提交保护|HTTP 409/);
     assert.equal(await page.textContent('#blocked'),'');
     assert.doesNotMatch(await page.textContent('#probe-detail'),/HTTP 400/);
     await page.evaluate(()=>sessionStorage.clear());
@@ -124,6 +132,45 @@ for(const width of [1440,390,320]){
     assert.equal(await page.isVisible('#wizard'),false);
   });
 }
+
+test('接入中心交易回执缺失或不一致时不显示通过，刷新只读取结果',async t=>{
+  const {page,click,next,ready}=await start(t,390);
+  for(const action of ['add','verify','install','check','observe','approve','activate'])await next(action);
+  await ready('probe');
+  let trials=0;
+  page.on('request',request=>{
+    if(request.method()==='POST'&&new URL(request.url()).pathname==='/api/action'&&
+       request.postDataJSON().action==='trial')trials++;
+  });
+  await click('#trial');
+  await page.waitForSelector('#trial-result .trial-repeats');
+  const url=new URL('/api/state',page.url()).href;
+  for(const change of [
+    state=>{state.trial={ok:false}},
+    state=>{delete state.trial.paidCents},
+    state=>{delete state.trial.duplicates.return},
+    state=>{state.trial.duplicates.order.status=200},
+    state=>{state.trial.duplicates.decision.stock++},
+    state=>{state.trial.blockedAfter++}
+  ]){
+    await page.route(url,async route=>{
+      const response=await route.fetch();
+      const state=await response.json();
+      change(state);
+      await route.fulfill({response,json:state});
+    },{times:1});
+    await page.reload();
+    await ready('probe');
+    assert.equal(await page.textContent('#trial-state'),'未能确认');
+    assert.match(await page.textContent('#trial-result'),/本轮不会再次下单/);
+    assert.equal(await page.locator('.trial-repeats').count(),0);
+    assert.equal(await page.isVisible('#trial'),false);
+  }
+  await page.reload();
+  await ready('probe');
+  assert.equal(await page.textContent('#trial-state'),'验证通过');
+  assert.equal(trials,1);
+});
 
 test('复制标签页后重置换店，旧页不能下载新店文件，当前页只保留新店资料',async t=>{
   let txt='';

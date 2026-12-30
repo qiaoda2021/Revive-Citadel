@@ -15,7 +15,7 @@ const pendingLabels = {
   build: '正在生成安装包', install: '正在连接代理', check: '正在核对环境',
   observe: '正在验证业务规则', approve: '正在记录批准', activate: '正在核验防护状态',
   approveIngress: '正在签发切流批准', reapproveIngress: '正在重新签发切流批准', withdrawn: '正在核对撤回结果',
-  reapprove: '正在生成新批准文件', probe: '正在测试拦截', trial: '正在验证下单、调价和退货',
+  reapprove: '正在生成新批准文件', probe: '正在测试拦截', trial: '正在核对交易和重复提交结果',
   reset: '正在重置接入进度'
 };
 let state, busy = false, expiryTimer;
@@ -236,15 +236,30 @@ function showReport(events, trial) {
   visible('trial-result', !!trial);
   text('trial-state', '');
   if (!trial) return;
-  text('trial-state', trial.ok ? '验证通过' : '未能确认');
-  byId('trial-state').classList.toggle('uncertain', !trial.ok);
-  if (!trial.ok) {
-    text('trial-result', '交易可能已提交，本轮不会再次下单。如需重试，请点“重新开始”创建新的演练店铺。');
+  const actions = [
+    ['order', '重复下单', '仍只有 1 笔订单'],
+    ['return', '重复申请退货', '原申请仍待处理'],
+    ['decision', '重复同意退货', '只补回 1 件']
+  ];
+  const confirmed = trial.ok === true && typeof trial.product === 'string' && !!trial.product.trim() &&
+    Number.isSafeInteger(trial.paidCents) && trial.paidCents > 0 &&
+    Number.isSafeInteger(trial.currentCents) && trial.currentCents > trial.paidCents &&
+    Number.isSafeInteger(trial.blockedBefore) && trial.blockedBefore >= 0 &&
+    trial.blockedBefore === trial.blockedAfter && Array.isArray(trial.stock) && trial.stock.length === 3 &&
+    trial.stock.every(n => Number.isSafeInteger(n) && n >= 0) && trial.stock[0] === trial.stock[2] &&
+    trial.stock[0] === trial.stock[1] + 1 && actions.every(([key]) => {
+      const result = trial.duplicates?.[key];
+      return result?.status === 409 && result.stock === trial.stock[key === 'decision' ? 2 : 1];
+    });
+  text('trial-state', confirmed ? '验证通过' : '未能确认');
+  byId('trial-state').classList.toggle('uncertain', !confirmed);
+  if (!confirmed) {
+    text('trial-result', '未能核实全部交易和重复提交结果。订单可能已提交，本轮不会再次下单。如需重试，请点“重新开始”创建新的演练店铺。');
     return;
   }
   const amount = cents => '¥' + (cents / 100).toFixed(2);
   const summary = document.createElement('p');
-  summary.textContent = trial.product + '已退货。调价后原订单金额不变，库存已恢复。';
+  summary.textContent = trial.product + '已退货，调价未影响成交价。访客和其他顾客看不到该订单和收藏。';
   const metrics = document.createElement('dl');
   for (const [label, value] of [['订单成交价', amount(trial.paidCents)], ['商品现价', amount(trial.currentCents)],
     ['库存变化', trial.stock.join(' → ')]]) {
@@ -256,10 +271,26 @@ function showReport(events, trial) {
     group.append(term, detail);
     metrics.append(group);
   }
+  const heading = document.createElement('h3');
+  heading.textContent = '重复提交保护';
+  const checks = document.createElement('ul');
+  checks.className = 'trial-repeats';
+  for (const [key, label, outcome] of actions) {
+    const { status, stock } = trial.duplicates[key];
+    const row = document.createElement('li');
+    const name = document.createElement('strong');
+    const detail = document.createElement('p');
+    const code = document.createElement('span');
+    name.textContent = label;
+    detail.textContent = outcome + '，库存 ' + stock + ' 件';
+    code.textContent = 'HTTP ' + status;
+    row.append(name, detail, code);
+    checks.append(row);
+  }
   const note = document.createElement('p');
-  note.textContent = '访客和另一位顾客看不到该订单和收藏。交易期间未新增拦截（' +
+  note.textContent = '商城拒绝了 3 次重复提交。交易期间网关未新增拦截（' +
     trial.blockedBefore + ' → ' + trial.blockedAfter + ' 次）。';
-  result.append(summary, metrics, note);
+  result.append(summary, metrics, heading, checks, note);
 }
 
 function showActivation(demo) {
@@ -288,7 +319,7 @@ function showActivation(demo) {
   }
   if (active) {
     const finished = demo && events?.blocked >= 4;
-    text('intro', demo ? '用一次无效查询和一笔正常订单，检查防护效果。'
+    text('intro', demo ? '用无效查询、正常交易和重复提交，检查防护效果。'
       : '本次启用收据已通过核验。' + (state.checkedAt ? '核验时间为 ' + date(state.checkedAt) + '。' : ''));
     text('outcome', demo ? '演练防护已开启' : '服务器启用收据已通过核验');
     text('outcome-detail', demo ? '只使用本机虚构数据，不影响真实店铺。'

@@ -1,4 +1,5 @@
 import {randomUUID} from 'node:crypto';
+import {isDeepStrictEqual} from 'node:util';
 import {startLab} from '../../standalone/lab.mjs';
 import {checkContract} from '../compatibility.mjs';
 import {example} from '../stationery.mjs';
@@ -22,7 +23,8 @@ function client(lab){
        (path==='session'&&reply.headers.get('x-revive-defense')!=='1'))throw Error('Unexpected demo response');
     const session=reply.headers.get('set-cookie');
     if(session)cookie=session.split(';')[0];
-    return reply.json();
+    const data=await reply.json();
+    return expected===200?data:reply.status;
   };
 }
 
@@ -37,12 +39,24 @@ async function verifyPurchase(lab,owner,fixture,status){
   const initial=item(await buyer('shop'));
   check(initial.cents===fixture.cents&&initial.stock>0);
   const {id,version}=initial;
+  // Repeat a confirmed action once on this disposable shop only. A 409 by
+  // itself cannot prove that the order and inventory stayed unchanged.
+  const duplicates={};
+  async function repeat(send,action,payload,confirmed){
+    const code=await send(action,payload,409);
+    const observed=await owner('shop');
+    check(isDeepStrictEqual(observed.orders,confirmed.orders)&&
+      isDeepStrictEqual(observed.products,confirmed.products));
+    duplicates[action]={status:code,stock:item(observed).stock};
+  }
   await buyer('favorite',{id,saved:true});
-  await buyer('order',{id,version});
+  const purchase={id,version};
+  await buyer('order',purchase);
   const sale=await owner('shop');
   const placed=item(sale),[order]=sale.orders;
   check(placed.id===id&&placed.stock===initial.stock-1&&sale.orders.length===1&&
     order.uid===user.id&&order.product===id&&order.cents===initial.cents&&order.status==='placed');
+  await repeat(buyer,'order',purchase,sale);
 
   await owner('product',{...placed,cents:placed.cents+500});
   const updated=await buyer('shop');
@@ -52,10 +66,18 @@ async function verifyPurchase(lab,owner,fixture,status){
     const view=await visit('shop');
     check(!view.orders.length&&!view.favorites.length&&!view.customers.length);
   }
-  await buyer('return',{id:order.id,reason:'想换一本横线本'});
+  const request={id:order.id,reason:'想换一本横线本'};
+  await buyer('return',request);
   const pending=await owner('shop');
-  check(pending.orders[0].id===order.id&&pending.orders[0].status==='requested'&&item(pending).stock===placed.stock);
-  await owner('decision',{id:order.id,accept:true});
+  check(pending.orders.length===1&&pending.orders[0].id===order.id&&pending.orders[0].status==='requested'&&
+    pending.orders[0].cents===order.cents&&item(pending).stock===placed.stock);
+  await repeat(buyer,'return',request,pending);
+  const approval={id:order.id,accept:true};
+  await owner('decision',approval);
+  const approved=await owner('shop');
+  check(approved.orders.length===1&&approved.orders[0].id===order.id&&approved.orders[0].status==='returned'&&
+    approved.orders[0].cents===order.cents&&item(approved).stock===initial.stock);
+  await repeat(owner,'decision',approval,approved);
   const result=await buyer('shop');
   const returned=item(result),[receipt]=result.orders;
   check(result.orders.length===1&&receipt.id===order.id&&receipt.status==='returned'&&receipt.cents===order.cents&&
@@ -63,7 +85,7 @@ async function verifyPurchase(lab,owner,fixture,status){
   const after=await status();
   check(after.total===before.total&&after.latest[0]?.id===before.latest[0]?.id);
   return {ok:true,product:fixture.name,paidCents:receipt.cents,currentCents:returned.cents,
-    stock:[initial.stock,placed.stock,returned.stock],blockedBefore:before.total,blockedAfter:after.total,at:after.now};
+    stock:[initial.stock,placed.stock,returned.stock],duplicates,blockedBefore:before.total,blockedAfter:after.total,at:after.now};
 }
 
 export async function demoStore(){
