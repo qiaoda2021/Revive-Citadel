@@ -438,12 +438,14 @@ function traffic(){
     '<div class="feed-list" tabindex="0" role="region" aria-label="最近拦截记录"></div></section>'+
     '<div id="business">'+businessTraffic()+'</div>';
 }
+// Use the same precision as the rolling [start, end) buckets in server.mjs.
+const trafficClock=new Intl.DateTimeFormat('zh-CN',{month:'2-digit',day:'2-digit',hourCycle:'h23',
+  hour:'2-digit',minute:'2-digit',second:'2-digit',fractionalSecondDigits:3});
+const trafficTime=ms=>trafficClock.format(ms).replace(' ','\u00a0');
 function hourInfo(index){
   const item=state.trend[index];
   const end=index===state.trend.length-1?state.now:state.trend[index+1].at;
-  const clock=ms=>new Date(ms).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
-  const start=new Date(item.at).toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'});
-  return {time:start+' '+clock(item.at)+' – '+clock(end),requests:'请求 '+item.n+' 次',denied:'拒绝 '+item.denied+' 次'};
+  return {time:trafficTime(item.at)+' – '+trafficTime(end),requests:'请求 '+item.n+' 次',denied:'拒绝 '+item.denied+' 次'};
 }
 function showHour(chart,index){
   if(!chart.isConnected||index<0||index>=state.trend.length)return;
@@ -473,10 +475,10 @@ function businessBars(){
   }).join('');
 }
 function businessRange(){
-  return '<small>'+date(state.trend[0].at)+'</small><small>'+date(state.now)+'</small>';
+  return '<small>'+trafficTime(state.trend[0].at)+'</small><small>'+trafficTime(state.now)+'</small>';
 }
 function businessRequests(){
-  return '<h2>最近业务请求 · 最多 100 条</h2><p>工作台自动刷新不计入。业务拒绝和服务错误单独显示。</p>'+table(['时间','接口','状态码','结果'],state.traffic.map(r=>[date(r.at),esc(r.endpoint),r.status,r.status<400?tag('成功','pass'):r.status>=500?tag('服务错误','failed'):[401,403,429].includes(r.status)?tag('业务拒绝','ready'):tag('请求未完成')]));
+  return '<h2>最近业务请求 · 最多 100 条</h2><p>工作台自动刷新不计入。业务拒绝和服务错误单独显示。</p>'+table(['时间','接口','状态码','结果'],state.traffic.map(r=>[trafficTime(r.at),esc(r.endpoint),r.status,r.status<400?tag('成功','pass'):r.status>=500?tag('服务错误','failed'):[401,403,429].includes(r.status)?tag('业务拒绝','ready'):tag('请求未完成')]));
 }
 function refreshBusiness(chart){
   // Keep the slider itself mounted. The buckets roll with the current time,
@@ -496,7 +498,7 @@ function businessTraffic(){
     'aria-label="按小时查看请求" aria-valuemin="1" aria-valuemax="'+state.hours+'" aria-valuenow="'+state.hours+'" '+
     'aria-valuetext="'+[time,requests,denied].join('，')+'">'+businessBars()+'</svg>'+
     '<div id="business-range" class="line">'+businessRange()+'</div>'+
-    '<p>每格一小时。点按或用方向键查看，橙色为权限或限频拒绝（401、403、429）。</p></section>'+
+    '<p>每格一小时，含起点、不含终点。点按或用方向键查看，橙色为权限或限频拒绝（401、403、429）。</p></section>'+
     '<section class="card" id="business-requests">'+businessRequests()+'</section>';
 }
 function historyPage(){

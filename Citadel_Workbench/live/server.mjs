@@ -71,13 +71,15 @@ export function workspace({filename=':memory:',ai={},interval=15*minute,origin='
   const timer=interval?setInterval(auto,interval).unref():null;
   function state(hours,report=false) {
     const now=Date.now(),start=now-hours*hr;
-    const buckets=db.prepare('SELECT CAST((at-?)/3600000 AS INTEGER) AS i, count(*) AS n,sum(status IN (401,403,429)) AS denied FROM traffic WHERE at>=? AND at<? GROUP BY i').all(start,start,now);
+    // The chart, recent rows and full export share one half-open window.
+    const windowSQL='FROM traffic WHERE at>=? AND at<?';
+    const buckets=db.prepare(`SELECT CAST((at-?)/3600000 AS INTEGER) AS i, count(*) AS n,sum(status IN (401,403,429)) AS denied ${windowSQL} GROUP BY i`).all(start,start,now);
     const trend=Array.from({length:hours},(_,i)=>{
       const b=buckets.find(x=>x.i===i);
       return {at:start+i*hr,n:b?.n||0,denied:b?.denied||0};
     });
     return {now,hours,trend,interval,
-      traffic:db.prepare('SELECT * FROM traffic WHERE at>=? ORDER BY rowid DESC LIMIT ?').all(start,report?-1:100),
+      traffic:db.prepare(`SELECT * ${windowSQL} ORDER BY rowid DESC LIMIT ?`).all(start,now,report?-1:100),
       activity:db.prepare('SELECT * FROM activity ORDER BY id DESC LIMIT ?').all(report?-1:100),
       inspections:db.prepare('SELECT * FROM inspections ORDER BY id DESC LIMIT ?').all(report?-1:50).map(r=>({...r,findings:JSON.parse(r.findings)})),
       count:db.prepare('SELECT count(*) AS n FROM inspections').get().n,
@@ -198,8 +200,9 @@ export function workspace({filename=':memory:',ai={},interval=15*minute,origin='
       }
       if(!post&&['state','report'].includes(action)){
         const report=action==='report';
-        if(report)res.setHeader('Content-Disposition','attachment; filename="Revive-'+Date.now()+'.json"');
-        return send(200,state(url.searchParams.get('hours')==='6'?6:24,report));
+        const snapshot=state(url.searchParams.get('hours')==='6'?6:24,report);
+        if(report)res.setHeader('Content-Disposition','attachment; filename="Revive-'+snapshot.now+'.json"');
+        return send(200,snapshot);
       }
       if(post&&action==='policy')return send(200,tx(()=>rules.change(user,input)));
       if(post&&action==='patrol')return send(200,tx(()=>patrol(user)));
