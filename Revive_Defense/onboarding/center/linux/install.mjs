@@ -2,8 +2,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { posix } from 'node:path';
 
 // These pins also bind the installer to the version that passed the release drill.
-const release = '447e9105bcc0cfe91c6c808a85b76206da6f5f4e2310e2250221584a34c57ea3';
-export const shopPin = '630bf324c420ea51a36eca418e86206812bf89946d05ac4aaaf3038c81eb56aa';
+const release = '8804885444f58d62e37870194e664a11f417c4ec3e0ebfec10824e936dbec4f7';
+export const shopPin = 'e6957750afd5b6295fbab0ef2beb7eb86862e1f8f1c99f6ba88b8a1b37fccf33';
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const roles = ['store', 'agent'];
 const base = '/opt/revive-sites';

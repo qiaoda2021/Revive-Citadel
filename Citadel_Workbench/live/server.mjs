@@ -132,7 +132,10 @@ export function workspace({filename=':memory:',ai={},interval=15*minute,origin='
       if(action==='shop'&&!post&&user?.role==='owner'&&url.searchParams.get('view')==='overview')endpoint='';
       if(post&&!access&&req.headers['x-revive-user']!==undefined&&String(user?.id)!==req.headers['x-revive-user'])
         reject(401,'登录账号已变化，请重新打开工作台。');
-      if(!post&&action==='session')return send(200,{user:user||null,setup:!auth.ownerExists(),ai:user?.role==='owner'&&models.enabled(),online});
+      if(!post&&action==='session'){
+        if(user?.role==='owner')res.setHeader('X-Revive-View',auth.viewTag(req));
+        return send(200,{user:user||null,setup:!auth.ownerExists(),ai:user?.role==='owner'&&models.enabled(),online});
+      }
       if(post&&access) {
         if(action==='logout'){auth.logout(req,res);return send(200,{})}
         throttle('auth'+ip,15);

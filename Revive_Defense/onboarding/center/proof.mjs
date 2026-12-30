@@ -2,11 +2,12 @@
 // setup session, not to an independently attested server or deployment.
 import {createPublicKey,createHash,createHmac,generateKeyPairSync,randomBytes,sign,verify,timingSafeEqual} from 'node:crypto';
 
-export const release='447e9105bcc0cfe91c6c808a85b76206da6f5f4e2310e2250221584a34c57ea3';
-export const previousRelease='c58b8b3c6fd36cd9fe1166cfb4c44396eedc313ac6649635441ebca9726c4ee4';
-// Keep the two issued generations usable with their original private kit.
+export const release='8804885444f58d62e37870194e664a11f417c4ec3e0ebfec10824e936dbec4f7';
+export const previousRelease='447e9105bcc0cfe91c6c808a85b76206da6f5f4e2310e2250221584a34c57ea3';
+// Keep issued generations usable with their original private kit.
 // Never use a historic version to build or validate a new installer.
 export const savedReleases=Object.freeze([release,previousRelease,
+  'c58b8b3c6fd36cd9fe1166cfb4c44396eedc313ac6649635441ebca9726c4ee4',
   'c985b7188c7a763a4057f2a60e2eea717535722d9e73b2b478dc43435b69855f']);
 export const digest=data=>createHash('sha256').update(data).digest('hex');
 export const random=()=>randomBytes(32).toString('base64url');
