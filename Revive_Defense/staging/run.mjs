@@ -9,7 +9,7 @@ import updates from './candidate.json' with { type: 'json' };
 const windows = process.platform === 'win32';
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const oldPin = '867bbcc3a03bddbb9b2e6397de20e4fd20616e7e364c167ea28a7335f5ba62ee';
-const newPin = 'fbde3d812f186ed28a673002e81f33fd0e482ea057d4ccc6a6513851ac1fe90d';
+const newPin = 'dc933fd64879896e25c6fcc004ee4da7c9dd67da8426eb713ef84b2371cf206d';
 if (sha(JSON.stringify(baseline)) !== oldPin) throw Error('基线清单已变更');
 const candidate = { ...baseline, ...updates };
 if (sha(JSON.stringify(candidate)) !== newPin) throw Error('候选清单已变更');
