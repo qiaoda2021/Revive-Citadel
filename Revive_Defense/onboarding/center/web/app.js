@@ -15,7 +15,8 @@ const pendingLabels = {
   build: '正在生成安装包', install: '正在连接代理', check: '正在核对环境',
   observe: '正在验证业务规则', approve: '正在记录批准', activate: '正在核验防护状态',
   approveIngress: '正在签发切流批准', reapproveIngress: '正在重新签发切流批准', withdrawn: '正在核对撤回结果',
-  reapprove: '正在生成新批准文件', probe: '正在测试拦截', reset: '正在重置接入进度'
+  reapprove: '正在生成新批准文件', probe: '正在测试拦截', trial: '正在验证下单、调价和退货',
+  reset: '正在重置接入进度'
 };
 let state, busy = false, expiryTimer;
 
@@ -26,6 +27,8 @@ function message(value = '') {
 }
 
 function clearShop() {
+  showReport();
+  storeLinks();
   file.value = '';
   byId('add-form').reset();
   for (const id of ['challenge-host', 'challenge-value', 'digest', 'site-id', 'store-address', 'store-name',
@@ -37,6 +40,7 @@ function clearShop() {
 function gate(locked) {
   state = null;
   if (typeof dnaWorkspace !== 'undefined') dnaWorkspace.clear();
+  storeLinks();
   clearTimeout(expiryTimer);
   resetDialog.close();
   file.value = '';
@@ -208,6 +212,56 @@ function list(id, items) {
   byId(id).replaceChildren(...rows);
 }
 
+function storeLinks(origin) {
+  visible('console-hint', false);
+  for (const id of ['store-link', 'console-link']) byId(id).removeAttribute('href');
+  if (!origin || !URL.canParse(origin)) return;
+  const url = new URL(origin);
+  if (url.protocol !== 'https:' || url.origin !== origin || url.port) return;
+  byId('store-link').href = origin + '/revive';
+  byId('console-link').href = origin + '/revive/security/';
+  visible('console-hint', true);
+}
+
+function showReport(events, trial) {
+  const result = byId('trial-result');
+  result.replaceChildren();
+  visible('demo-report', !!events);
+  visible('events', !!events);
+  byId('success').classList.toggle('demo', !!events);
+  text('blocked', events?.blocked ?? '');
+  text('probe-detail', events ? date(events.at) + ' · HTTP ' + events.status : '');
+  visible('trial-intro', !trial);
+  visible('trial-state', !!trial);
+  visible('trial-result', !!trial);
+  text('trial-state', '');
+  if (!trial) return;
+  text('trial-state', trial.ok ? '验证通过' : '未能确认');
+  byId('trial-state').classList.toggle('uncertain', !trial.ok);
+  if (!trial.ok) {
+    text('trial-result', '交易可能已提交，本轮不会再次下单。如需重试，请点“重新开始”创建新的演练店铺。');
+    return;
+  }
+  const amount = cents => '¥' + (cents / 100).toFixed(2);
+  const summary = document.createElement('p');
+  summary.textContent = trial.product + '已退货。调价后原订单金额不变，库存已恢复。';
+  const metrics = document.createElement('dl');
+  for (const [label, value] of [['订单成交价', amount(trial.paidCents)], ['商品现价', amount(trial.currentCents)],
+    ['库存变化', trial.stock.join(' → ')]]) {
+    const group = document.createElement('div');
+    const term = document.createElement('dt');
+    const detail = document.createElement('dd');
+    term.textContent = label;
+    detail.textContent = value;
+    group.append(term, detail);
+    metrics.append(group);
+  }
+  const note = document.createElement('p');
+  note.textContent = '访客和另一位顾客看不到该订单和收藏。交易期间未新增拦截（' +
+    trial.blockedBefore + ' → ' + trial.blockedAfter + ' 次）。';
+  result.append(summary, metrics, note);
+}
+
 function showActivation(demo) {
   const { active, approved, events } = state;
   const ready = approved && (demo || !!state.approval);
@@ -221,10 +275,10 @@ function showActivation(demo) {
   byId('withdraw-actions').open = false;
   byId('reapprove').dataset.action = state.managed ? 'reapproveIngress' : 'reapprove';
   byId('reapprove').textContent = state.managed ? '重新批准安装和切流' : '重新批准并生成文件';
-  visible('console-hint', active && !demo);
+  storeLinks(active && !demo && state.verified && approved && !state.withdrawn ? state.origin : null);
   list('activation-checks', !demo && active ? state.activationChecks : []);
-  visible('events', active && demo && Number.isSafeInteger(events?.blocked));
-  text('blocked', events?.blocked ?? '');
+  if (active && demo) showReport(events, state.trial);
+  else showReport();
   if (state.withdrawn) {
     list('activation-checks', state.withdrawalChecks);
     text('intro', '已核对撤回收据，请确认备用入口或维护页面符合预期。');
@@ -234,15 +288,14 @@ function showActivation(demo) {
   }
   if (active) {
     const finished = demo && events?.blocked >= 4;
-    text('intro', demo ? '已在本机完成六步演练。'
+    text('intro', demo ? '用一次无效查询和一笔正常订单，检查防护效果。'
       : '本次启用收据已通过核验。' + (state.checkedAt ? '核验时间为 ' + date(state.checkedAt) + '。' : ''));
     text('outcome', demo ? '演练防护已开启' : '服务器启用收据已通过核验');
-    text('outcome-detail', demo ? (finished ? '本轮 4 次演练已完成。点击右上角“重新开始”可再次体验。'
-      : '仅保护本机的纸鹤文具店。每次测试都会发起一次无效查询，预期返回 HTTP 400。')
+    text('outcome-detail', demo ? '只使用本机虚构数据，不影响真实店铺。'
       : '这里显示服务器提交的检查结果。请在服务器上继续监测访问、错误率和订单状态。关闭向导不会停用服务。');
-    text('safety', demo ? (finished ? '本次演练未接入真实店铺' : '每轮最多测试 4 次') : '重新开始不会停用服务器防护');
+    text('safety', demo ? (finished ? '本轮 4 次拦截测试已完成' : '每轮最多测试 4 次拦截') : '重新开始不会停用服务器防护');
     if (state.managed) setButton('withdrawn', '核验撤回收据');
-    else setButton(demo && !finished ? 'probe' : '', '再测试一次');
+    else setButton(demo && !finished ? 'probe' : '', '再测一次拦截');
     return;
   }
   if (!ready) {
@@ -313,6 +366,7 @@ setInterval(async () => {
       text('status', '本站收据已核对，接入进度已更新。');
     } else {
       handoff(false);
+      storeLinks();
       for (const section of ['withdraw-actions', 'activation-instructions', 'upload', 'kit-commands']) visible(section, false);
       clearTimeout(expiryTimer);
       message('站点或接入进度已变化，请刷新并核对当前步骤，勿使用之前复制的命令。');
@@ -521,6 +575,8 @@ async function perform(action) {
       message(error);
     } else if (action === 'probe') {
       text('status', '本机测试已完成，计数已更新。');
+    } else if (action === 'trial') {
+      byId('trial-result').focus();
     } else if (['reapprove', 'reapproveIngress'].includes(action)) {
       text('status', '已重新批准。请下载最新版 approval.json，再生成对应的启用收据。');
     }

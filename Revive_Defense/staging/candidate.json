@@ -1,8 +1,8 @@
 {
-    "Citadel_Workbench/live/app.js": "52d11d475a5de42f4ea6fe647c09f4214bcce9771469d95bc7e9b5bb58b3051c",
+    "Citadel_Workbench/live/app.js": "a0b4cc361d10e6e3b0ce6ecd21c31953b35a1b977aa2efad3a8312905098da6c",
     "Citadel_Workbench/live/app.css": "ae92485e17b8e60f69ae94dce64a885f9936b05fa7a236191a02c2841fc7b19b",
     "Citadel_Workbench/live/auth.mjs": "4d8b034926fac30935628975637e083810b8d50092d38ff8859c95b6c83c1761",
-    "Citadel_Workbench/live/server.mjs": "300382598512eb21ac9729eeffb25cd8bde49158a9a20984f807e4ec936e02d7",
+    "Citadel_Workbench/live/server.mjs": "69c8977c978d8ef4212cc1be99c1561a09de203686f6f2798e5455a05695877b",
     "Revive_Defense/standalone/agent.mjs": "4eb80298a7513b464b957089aa4b49521d2928c8f1d37d24d2accc5577bc4f2c",
     "Revive_Defense/standalone/https-origin.mjs": "47f0a76fd140d3f3c089c8b13f89a1686cb2e8b451561f6944737b17b1bf94b3",
     "Revive_Defense/standalone/https-agent.test.mjs": "5351d310a02e8f09b6151e17e02d0b8563e84f7273d5d2c0c9a290e05a88a761",

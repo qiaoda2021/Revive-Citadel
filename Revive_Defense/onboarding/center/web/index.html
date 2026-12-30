@@ -248,10 +248,32 @@
           </div>
           <div id="success" hidden>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12l3 3 5-6"/></svg>
-            <h2 id="outcome"></h2><p id="outcome-detail"></p>
-            <div id="events" hidden>本机代理累计拦截 <strong id="blocked"></strong> 次</div>
+            <div><h2 id="outcome"></h2><p id="outcome-detail"></p></div>
+            <div id="events" hidden>
+              <span>累计拦截</span><strong id="blocked"></strong> 次
+            </div>
           </div>
-          <p id="console-hint" class="notice" hidden>请在本店域名下打开 /revive，以店主身份登录。随后访问 /revive/security/ 查看最近的拦截记录。</p>
+          <div id="demo-report" hidden>
+            <div class="report-heading">
+              <h2>无效查询</h2><span id="probe-detail"></span>
+            </div>
+            <p>查询了不支持的 12 小时时段。代理拒绝了这次请求，店铺支持 6 小时和 24 小时。</p>
+            <div class="report-heading">
+              <h2>正常交易</h2><span id="trial-state" hidden></span>
+            </div>
+            <div id="trial-intro">
+              <p>用虚构顾客收藏、下单，再由店主调价、处理退货。看看代理是否会误拦这笔交易。</p>
+              <button id="trial" type="button" data-action="trial">验证正常交易</button>
+            </div>
+            <div id="trial-result" tabindex="-1" aria-labelledby="trial-state" role="group" hidden></div>
+          </div>
+          <div id="console-hint" class="notice" hidden>
+            <p>先在店铺工作台以店主身份登录，再打开防护控制台查看拦截记录。两个入口都会在新标签页打开。</p>
+            <div class="store-links">
+              <a id="store-link" target="_blank" rel="noopener noreferrer">登录店铺工作台 ↗</a>
+              <a id="console-link" target="_blank" rel="noopener noreferrer">查看防护控制台 ↗</a>
+            </div>
+          </div>
           <div id="activation-checks"></div>
           <details id="withdraw-actions" hidden>
             <summary>撤回本站接流</summary>

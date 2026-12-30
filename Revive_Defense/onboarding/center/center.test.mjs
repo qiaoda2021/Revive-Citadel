@@ -23,7 +23,7 @@ function unpack(bytes,name){
   return execFileSync(tar,name?['-xOzf','-','--',name]:['-tzf','-'],{input:bytes,windowsHide:true});
 }
 
-test('本机六步接入，真实隔离进程、店主历史、探测上限及重置',async t=>{
+test('本机六步接入，真实隔离进程、单次交易演练、店主历史、探测上限及重置',async t=>{
   const flow=center({lookup:()=>assert.fail('no DNS in demo')});
   t.after(()=>flow.close());
   assert.equal((await step(flow,'add',{mode:'demo'})).step,2);
@@ -39,14 +39,64 @@ test('本机六步接入，真实隔离进程、店主历史、探测上限及�
   assert.equal(dna.rules.length,5);
   await assert.rejects(step(flow,'activate'),InputError);
   assert.equal((await step(flow,'approve')).step,6);
-  assert.equal((await step(flow,'activate')).events.blocked,1);
-  for(let i=2;i<=4;i++)assert.equal((await step(flow,'probe')).events.blocked,i);
+  await assert.rejects(step(flow,'trial'),InputError);
+  const active=await step(flow,'activate');
+  assert.ok(Number.isSafeInteger(active.events.at)&&active.events.at>0);
+  assert.deepEqual(active.events,{blocked:1,status:400,at:active.events.at});
+  const before=await step(flow,'probe');
+  assert.deepEqual(before.events,{blocked:2,status:400,at:before.events.at});
+  assert.equal(before.trial,undefined);
+  await assert.rejects(step(flow,'trial',{paidCents:1}),InputError);
+  await assert.rejects(step(flow,'trial',{revision:active.revision}),InputError);
+  assert.deepEqual(flow.read(),before);
+  const pending=step(flow,'trial');
+  await assert.rejects(step(flow,'trial'),InputError);
+  const after=await pending;
+  assert.ok(Number.isSafeInteger(after.trial.at)&&after.trial.at>0);
+  // 仅公开汇总，不把顾客身份、订单明细或登录凭据带入接入进度。
+  const trial={ok:true,product:'方格笔记本',paidCents:2500,currentCents:3000,
+    stock:[3,2,3],blockedBefore:2,blockedAfter:2,at:after.trial.at};
+  assert.deepEqual(after,{...before,revision:before.revision+1,trial});
+  await assert.rejects(step(flow,'trial'),InputError);
+  assert.deepEqual(flow.read(),after);
+  for(let i=3;i<=4;i++){
+    const snapshot=await step(flow,'probe');
+    assert.equal(snapshot.events.blocked,i);
+    assert.deepEqual(snapshot.trial,trial);
+  }
   await assert.rejects(step(flow,'probe'),InputError);
   assert.equal(flow.file('kit'),undefined);
   const rev=flow.read().revision;
   assert.equal((await step(flow,'reset')).step,1);
   assert.equal(flow.read().revision,rev+1);
   assert.equal(flow.read().events,undefined);
+  assert.equal(flow.read().trial,undefined);
+});
+
+test('演练订单已提交但响应丢失，返回未确认且不重放',async t=>{
+  const flow=center();
+  t.after(()=>flow.close());
+  await step(flow,'add',{mode:'demo'});
+  for(const action of ['verify','install','check','observe','approve','activate'])await step(flow,action);
+  const active=flow.read(),send=globalThis.fetch;
+  let orders=0,delivered=false;
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    const order=new URL(url).pathname==='/api/revive/order';
+    if(order)orders++;
+    const response=await send(url,options);
+    if(!order)return response;
+    await response.text();
+    delivered=response.status===200;
+    throw Error('lost demo reply');
+  });
+  const result=await step(flow,'trial');
+  assert.equal(delivered,true);
+  assert.deepEqual(result,{...active,revision:active.revision+1,trial:{ok:false}});
+  await assert.rejects(step(flow,'trial',{revision:active.revision}),InputError);
+  await assert.rejects(step(flow,'trial'),InputError);
+  assert.deepEqual((await step(flow,'probe')).trial,{ok:false});
+  assert.equal(orders,1);
+  assert.equal((await step(flow,'reset')).trial,undefined);
 });
 
 test('仅验证精确 TXT，拒绝并发和旧页面写入，七天后可原站续验',async t=>{
@@ -151,6 +201,8 @@ test('真实打包、私有档案重启、批准更新、模拟安装与入口�
   await assert.rejects(step(flow,'activate',{receipt:records.receipt}),InputError);
   const done=await step(flow,'activate',{receipt:records.active});
   assert.equal(done.active,true);
+  await assert.rejects(step(flow,'trial'),InputError);
+  assert.deepEqual(flow.read(),done);
   await assert.rejects(step(flow,'reapprove'),InputError);
   await step(flow,'reset');
   await flow.close();

@@ -45,9 +45,27 @@ async function start(t,width,options={},initialAction='add'){
   return {page,click,ready,next,shot};
 }
 
+async function storeLinks(page,origin){
+  for(const [id,path] of [['#store-link','/revive'],['#console-link','/revive/security/']]){
+    const link=page.locator(id);
+    assert.equal(await link.isVisible(),!!origin);
+    assert.equal(await link.getAttribute('href'),origin?origin+path:null);
+    if(origin){
+      assert.equal(await link.getAttribute('target'),'_blank');
+      const rel=(await link.getAttribute('rel')).split(/\s+/);
+      assert.ok(rel.includes('noopener')&&rel.includes('noreferrer'));
+    }
+  }
+}
+
 for(const width of [1440,390,320]){
-  test('接入中心本机演练、刷新及重置 · '+width,async t=>{
+  test('接入中心本机拦截与正常交易，刷新、追加拦截不重放交易，重置后清屏 · '+width,async t=>{
     const {page,click,ready,next,shot}=await start(t,width);
+    let trials=0;
+    page.on('request',request=>{
+      if(request.method()==='POST'&&new URL(request.url()).pathname==='/api/action'&&
+         request.postDataJSON().action==='trial')trials++;
+    });
     await shot('start');
     for(const action of ['add','verify','install','check','observe'])await next(action);
     await ready('approve');
@@ -55,14 +73,39 @@ for(const width of [1440,390,320]){
     await shot('rules');
     await page.reload();
     await next('approve');
+    await ready('activate');
+    assert.equal(await page.isVisible('#trial'),false);
     await next('activate');
     await ready('probe');
     assert.equal(await page.textContent('#blocked'),'1');
+    assert.match(await page.innerText('#probe-detail'),/HTTP 400/);
+    await storeLinks(page);
     await shot('result');
+    const trial=page.getByRole('button',{name:'验证正常交易',exact:true});
+    const result=page.locator('#trial-result');
+    assert.equal(trials,0);
+    assert.ok(!await result.isVisible());
+    if(width===1440)await trial.press('Enter');
+    else await trial.tap();
+    await result.waitFor();
+    const summary=await result.innerText();
+    assert.match(summary,/已退货/);
+    assert.match(summary,/未新增拦截/);
+    assert.equal(await page.textContent('#blocked'),'1');
+    assert.equal(await page.isVisible('#trial'),false);
+    await ready('probe');
+    await shot('trial');
+    await page.reload();
+    await ready('probe');
+    assert.equal(await page.textContent('#blocked'),'1');
+    assert.equal(await result.innerText(),summary);
+    assert.equal(await page.isVisible('#trial'),false);
     for(let i=2;i<=4;i++){
       await next('probe');
       await page.waitForFunction(n=>document.querySelector('#blocked').textContent===String(n),i);
+      assert.equal(await result.innerText(),summary);
     }
+    assert.equal(trials,1);
     assert.equal(await page.isVisible('#next'),false);
     await click('#reset');
     await click('#cancel-reset');
@@ -70,6 +113,10 @@ for(const width of [1440,390,320]){
     await click('#reset');
     await click('#confirm-reset');
     await ready('add');
+    assert.equal(await result.isVisible(),false);
+    assert.doesNotMatch(await result.textContent(),/已退货|未新增拦截/);
+    assert.equal(await page.textContent('#blocked'),'');
+    assert.doesNotMatch(await page.textContent('#probe-detail'),/HTTP 400/);
     await page.evaluate(()=>sessionStorage.clear());
     await page.reload();
     await page.waitForSelector('#gate-title');
@@ -197,6 +244,7 @@ for(const width of [1440,390])test('自动接流与撤回 · 测试收据通过�
   await shot('permission');
   await next('approveIngress');
   await ready('activate');
+  await storeLinks(page);
   assert.ok(await page.isVisible('#deploy-actions'));
   assert.ok(!(await page.isVisible('#manual-actions')));
   assert.ok((await page.textContent('#deploy-command')).endsWith('--confirm-'+binding.site.id));
@@ -206,10 +254,14 @@ for(const width of [1440,390])test('自动接流与撤回 · 测试收据通过�
   verifyApproval(binding,approval,Date.now(),managedScope);
   await relay('active',approval);
   await ready('withdrawn');
+  await storeLinks(page,binding.site.origin);
+  assert.equal(await page.isVisible('#trial'),false);
+  assert.equal(await page.isVisible('#trial-result'),false);
   await click('#withdraw-actions summary');
   assert.ok((await page.textContent('#withdraw-command')).endsWith('--confirm-'+binding.site.id));
   await relay('withdrawn');
   await ready('reapproveIngress');
+  await storeLinks(page);
   assert.ok(await page.isVisible('#withdraw-result'));
   assert.ok(!(await page.isVisible('#success')));
   await next('reapproveIngress');
@@ -333,4 +385,7 @@ test('手机自有服务器向导，离线替身验证域名及收据，真实�
   await page.waitForSelector('#success');
   assert.match(await page.textContent('#outcome'),/收据已通过/);
   assert.equal(await page.isVisible('#events'),false);
+  assert.equal(await page.isVisible('#trial'),false);
+  assert.equal(await page.isVisible('#trial-result'),false);
+  await storeLinks(page,binding.site.origin);
 });
