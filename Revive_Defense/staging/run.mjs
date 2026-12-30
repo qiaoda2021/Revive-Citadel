@@ -9,7 +9,7 @@ import updates from './candidate.json' with { type: 'json' };
 const windows = process.platform === 'win32';
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const oldPin = '867bbcc3a03bddbb9b2e6397de20e4fd20616e7e364c167ea28a7335f5ba62ee';
-const newPin = 'dc933fd64879896e25c6fcc004ee4da7c9dd67da8426eb713ef84b2371cf206d';
+const newPin = '7b72bd52c9ad7d757e71bf0c4bc3f2f89a4370da1e614ffdeaa909d7424c926b';
 if (sha(JSON.stringify(baseline)) !== oldPin) throw Error('基线清单已变更');
 const candidate = { ...baseline, ...updates };
 if (sha(JSON.stringify(candidate)) !== newPin) throw Error('候选清单已变更');
@@ -137,7 +137,7 @@ function main([mode, ...args]) {
     console.log('私有目录与 ' + files.length + ' 个白名单文件复核通过，清单 SHA256 ' + pin);
     if (mode === 'rehearse') {
       console.log(useCandidate ? '双进程候选版与受信代理头模拟' : '原防护与双进程基线');
-      runTests(dir, tests, useCandidate ? 57 : 48, windows ? 1 : 0);
+      runTests(dir, tests, useCandidate ? 58 : 48, windows ? 1 : 0);
       writeFileSync(join(dir, 'drill.mjs'), readFileSync(new URL('./drill.mjs', import.meta.url)),
         { flag: 'wx', mode: 0o600 });
       console.log('原防护 → 独立代理 → 原防护，核对只读结果、断连、写入次数和事件');

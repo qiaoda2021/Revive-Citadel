@@ -26,15 +26,21 @@ test('Edge 实时拦截 · 自动同步、断线恢复、时段切换、手机�
   await p.getByRole('link',{name:'实时拦截'}).click();
   const feed=p.locator('#defense-feed');
   await feed.getByText(/暂无防御拦截/).waitFor();
+  const live=feed.locator('.gateway-pulse strong');
+  assert.ok(Number(await live.first().textContent())>0);
+  assert.deepEqual((await live.allTextContents()).slice(1),['0','0']);
   // Ordinary invalid time range on the private loopback test instance only.
   assert.equal((await fetch(base+'/api/revive/state?hours=12')).status,400);
   await feed.getByText('请求参数或格式无效').waitFor();
   assert.equal(await feed.locator('.feed-metrics strong').first().textContent(),'1');
+  assert.deepEqual((await live.allTextContents()).slice(1),['1','0']);
   const path='**/api/revive/defense?*';
   await p.route(path,r=>r.fulfill({status:503,json:{error:'offline'}}),{times:1});
   await feed.getByText(/同步中断/).waitFor();
+  assert.equal(await live.count(),0);
   await feed.getByText('请求参数或格式无效').waitFor();
   await feed.getByText(/每 5 秒更新/).waitFor();
+  assert.equal(await live.count(),3);
   await p.route('**/api/revive/state?hours=6',r=>r.fulfill({status:503,json:{error:'测试时段不可用'}}),{times:1});
   await p.getByRole('button',{name:'6 小时'}).click();
   await p.getByText('测试时段不可用').waitFor();

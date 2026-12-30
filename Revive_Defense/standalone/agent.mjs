@@ -71,7 +71,12 @@ function connector({port,secret,cookieName,available},front,socketPath){
       out.end(body);
     });
   }
-  async function sessionInfo(req,internal=false){
+  // Only relay the store's optional public view tag on the session route.
+  function relayView(response,res){
+    const tag=response.headers['x-revive-view'];
+    if(typeof tag==='string'&&/^[0-9a-f]{32}$/.test(tag))res.setHeader('X-Revive-View',tag);
+  }
+  async function sessionInfo(req,internal=false,client){
     try{
       const response=await open(req,internal?'/_revive/identity':sessionPath,'GET');
       if(!internal&&response.statusCode===429){
@@ -81,7 +86,11 @@ function connector({port,secret,cookieName,available},front,socketPath){
       const bytes=await collect(response,8192);
       if(response.statusCode!==200||!/^application\/json(?:;|$)/i.test(response.headers['content-type']))throw offline();
       if(internal)return {user:secureIdentity(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)))};
-      if(front)return secureSession(bytes);
+      if(front){
+        const data=secureSession(bytes);
+        if(client&&data.user?.role==='owner')relayView(response,client);
+        return data;
+      }
       const {user}=JSON.parse(bytes.toString());
       if(user===null)return {user:null};
       if(!Number.isSafeInteger(user?.id)||user.id<=0||!['member','owner'].includes(user.role)||
@@ -98,7 +107,7 @@ function connector({port,secret,cookieName,available},front,socketPath){
   async function forward(req,res){
     const path=req.url.split('?',1)[0];
     if(front&&path===sessionPath){
-      const data=await sessionInfo(req);
+      const data=await sessionInfo(req,false,res);
       res.writeHead(data.limited?429:200,{'Cache-Control':'no-store','Content-Type':'application/json; charset=utf-8',
         'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
         'Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'"});
@@ -132,6 +141,7 @@ function connector({port,secret,cookieName,available},front,socketPath){
       ((statusCode!==200&&statusCode<400)||!/^application\/json(?:;|$)/i.test(headers['content-type']));
     if(headers['content-encoding']||unsupported||(front&&statusCode>=500)){response.destroy();throw offline()}
     const selected={'cache-control':'no-store'};
+    if(path===sessionPath&&statusCode===200)relayView(response,res);
     for(const field of responseFields)if(headers[field])selected[field]=headers[field];
     if(path==='/'&&statusCode===302&&headers.location==='/revive')selected.location='/revive';
     if(front&&loginActions.includes(path)){

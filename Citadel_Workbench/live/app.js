@@ -10,7 +10,10 @@ async function api(path,data) {
   const response=await fetch(apiRoot+path,data?{method:'POST',headers:{'Content-Type':'application/json','X-Revive-User':String(session?.user?.id||0)},body:JSON.stringify(data)}:{});
   const result=await response.json();
   if(!response.ok) throw Object.assign(new Error(result.error),{status:response.status});
-  if(path==='session')result.defense=response.headers.get('X-Revive-Defense')==='1';
+  if(path==='session'){
+    result.defense=response.headers.get('X-Revive-Defense')==='1';
+    result.viewTag=response.headers.get('X-Revive-View');
+  }
   return result;
 }
 function toast(text){
@@ -288,6 +291,42 @@ function validFeed(data,windowHours){
     data.latest.every(e=>Number.isSafeInteger(e?.id)&&Number.isSafeInteger(e.at)&&Number.isInteger(e.status)&&
       kinds.includes(e.kind)&&Object.hasOwn(groups,e.group));
 }
+// Live, process-local counters and retained records have different windows.
+// Never infer gateway traffic from history or turn a missing sample into zero.
+const compactCount=new Intl.NumberFormat('zh-CN',{notation:'compact',maximumFractionDigits:1});
+function gatewayPulse(pulse){
+  const count=n=>Number.isSafeInteger(n)&&n>=0;
+  if(pulse?.seconds!==60||pulse.step!==10||!count(pulse.active)||!count(pulse.uptimeSeconds)||
+     !Array.isArray(pulse.buckets)||pulse.buckets.length!==6)return '';
+  const metrics={received:'接收请求',blocked:'拦截',serverErrors:'5xx 响应'};
+  const age=pulse.uptimeSeconds;
+  const first=Math.max(0,5-Math.floor(age/10));
+  const figures=[];
+  for(const [key,label] of Object.entries(metrics)){
+    const values=pulse.buckets.map(bucket=>bucket?.[key]);
+    if(!values.every(count)||values.slice(0,first).some(Boolean))return '';
+    const total=values.reduce((a,b)=>a+b,0);
+    if(!count(total))return '';
+    const high=Math.max(1,...values);
+    const bars=values.map((n,i)=>{
+      if(i<first)return '<span title="启动前">—</span>';
+      const start=(5-i)*10;
+      const range=i===5?'当前时段':start===age?start+' 秒前':start+'–'+Math.min(age,start+9)+' 秒前';
+      const height=100*n/high;
+      return '<span title="'+range+' · '+n+' 次"><svg aria-hidden="true"><rect width="100%" y="'+(100-height)+
+        '%" height="'+height+'%" rx="3"/></svg>'+compactCount.format(n)+'</span>';
+    }).join('');
+    figures.push('<figure class="'+key+'"><figcaption><small>'+label+'</small><strong>'+
+      total.toLocaleString('zh-CN')+'</strong></figcaption><div class="pulse-bars" role="img" aria-label="'+
+      label+'，每 10 秒从早到晚：'+values.map((n,i)=>i<first?'启动前':n).join('、')+'">'+bars+'</div></figure>');
+  }
+  const elapsed=age===0?'不足 1 秒':age<60?age+' 秒':age<3600?Math.floor(age/60)+' 分钟':
+    Math.floor(age/3600)+' 小时 '+Math.floor(age/60)%60+' 分钟';
+  return '<div class="line"><h2>'+icon('traffic')+'网关近一分钟</h2><small>处理中 '+pulse.active+
+    ' · 已运行 '+elapsed+'</small></div><div class="pulse-metrics">'+figures.join('')+'</div>'+
+    '<p>每格 10 秒，最右为最新。各图独立缩放，含工作台轮询，拦截与 5xx 可重叠。'+
+    (first?'“—”表示启动前。':'')+'</p>';
+}
 function feedAdvice(data,selected='all',matches){
   const c=matches?Object.fromEntries(matches.map(e=>[e.kind,true])):data.counts;
   if(matches&&!matches.length)return ['未匹配此请求类别','请切换请求类别或拦截类型。筛选仅覆盖最近的明细。'];
@@ -323,7 +362,7 @@ function filterFeed(panel,reset=false){
   const [title,advice]=feedAdvice(data,selected,group?rows:null);
   panel.querySelector('.feed-guide').innerHTML=icon('check')+'<div><b>'+title+'</b><p>'+advice+'</p></div>';
   panel.querySelector('.feed-caption').textContent=(data.truncated?'部分记录未保留，统计仅覆盖现有记录。':'')+
-    '点击数字筛选明细。拦截次数不等于攻击次数。';
+    '最近 '+data.hours+' 小时汇总，点击数字筛选明细。拦截次数不等于攻击次数。';
   panel.querySelector('.feed-match').textContent='最近 '+data.latest.length+' 条明细 · 匹配 '+rows.length+' 条';
   const list=panel.querySelector('.feed-list');
   if(reset)list.scrollTop=0;
@@ -336,10 +375,11 @@ function filterFeed(panel,reset=false){
   const same=anchor&&list.querySelector('[data-event="'+anchor.dataset.event+'"]');
   if(same)list.scrollTop+=same.getBoundingClientRect().top-top;
 }
-function showFeed(panel,data){
+function showFeed(panel,{pulse,...data}){
   const status=panel.querySelector('.feed-status');
   status.innerHTML=tag(profileLabel(data),'active')+'<small>每 5 秒更新 · '+date(data.now)+'</small>';
   panel.querySelector('.feed-warning').textContent='';
+  panel.querySelector('.gateway-pulse').innerHTML=gatewayPulse(pulse);
   const previous=feedData.get(panel);
   feedData.set(panel,data);
   if(previous&&previous.truncated===data.truncated&&JSON.stringify(previous.counts)===JSON.stringify(data.counts)&&
@@ -354,7 +394,7 @@ function clearRecords(panel){
   feedData.delete(panel);
   if(panel.id==='defense-feed'){
     panel.querySelector('.feed-controls').hidden=true;
-    for(const field of panel.querySelectorAll('.feed-list,.feed-match,.feed-guide,.feed-caption,.feed-metrics strong'))
+    for(const field of panel.querySelectorAll('.gateway-pulse,.feed-list,.feed-match,.feed-guide,.feed-caption,.feed-metrics strong'))
       field.replaceChildren();
   }
 }
@@ -366,6 +406,7 @@ function feedProblem(panel,message,offline=false){
   }
   const previous=feedData.get(panel);
   if(offline||!previous)clearRecords(panel);
+  else panel.querySelector('.gateway-pulse').replaceChildren();
   panel.querySelector('.feed-status').innerHTML=tag(offline?'此实例未接入防御记录':message,'review');
   panel.querySelector('.feed-warning').textContent=offline?'下方仅展示商城与账号请求，不包含防御拦截。':
     previous?'下方为上次同步的记录 · '+date(previous.now):'暂时无法获取拦截记录。';
@@ -429,7 +470,8 @@ function traffic(){
     '" data-scope="'+key+'"><small>'+name+'</small><strong></strong></button>').join('');
   const types=Object.entries(groups).map(([key,name])=>'<option value="'+key+'">'+name+'</option>').join('');
   return heading('访问防护','Revive 防御层 · 仅店主可见','<div class="period" role="group" aria-label="统计时段">'+period+'</div>')+
-    '<section class="card" id="defense-feed"><div class="line"><h2>'+icon('risks')+'实时拦截</h2><div class="feed-status">正在同步…</div></div>'+
+    '<section class="card" id="defense-feed"><section class="gateway-pulse" aria-label="网关近一分钟"></section>'+
+    '<div class="line"><h2>'+icon('risks')+'实时拦截</h2><div class="feed-status">正在同步…</div></div>'+
     '<p class="feed-warning" role="status"></p><div class="feed-controls" hidden>'+
     '<div class="feed-metrics" role="group" aria-label="按拦截类型筛选最近记录">'+scopes+'</div>'+
     '<p class="feed-caption"></p><div class="feed-guide"></div>'+
@@ -502,7 +544,7 @@ function businessTraffic(){
     '<section class="card" id="business-requests">'+businessRequests()+'</section>';
 }
 function historyPage(){
-  return heading('操作记录','最近 100 条操作和 50 次内容检查。JSON 报告包含全部操作和检查。',report()+button('txt','导出 TXT'))+
+  return heading('操作记录','页面显示最近 100 条操作和 50 次检查。JSON 报告包含全部操作和检查，以及最近 '+hours+' 小时的业务请求，不含网关拦截记录。',report()+button('txt','导出 TXT'))+
   '<section class="card"><h2>内容与发送检查</h2>'+table(['时间','类型','检查方式','结论'],state.inspections.map(r=>[date(r.at),r.kind==='content'?'内容':'发送前',esc(r.engine),button('findings',badge(r.level),r.id,'plain')]))+'</section>'+
   '<section class="card"><h2>工作台日志</h2>'+table(['时间','操作人','操作','说明'],state.activity.map(r=>[date(r.at),esc(r.actor),esc(r.kind),esc(r.detail)]))+'</section>';
 }
@@ -604,12 +646,45 @@ function exportCSV(){
 }
 const pages={home,risks:rulesPage,memory,traffic,history:historyPage,shop:products,orders,customers,check:checks,send:checks,settings};
 function target(){return location.hash.slice(1)}
-async function render(quiet=false,nextHours=hours){
+// Only the owner's traffic and history pages share a selection. The overview
+// remains a 24-hour snapshot. Keep this preference in the current tab only.
+let reportHours=24,requestedHours=null,rendering=false;
+function sameLogin(a,b){
+  return a?.user?.id===b?.user?.id&&a?.user?.role===b?.user?.role&&a?.viewTag===b?.viewTag;
+}
+// Another tab may replace the login while a report link is already on screen.
+// Refresh the page and let the owner confirm the new range before downloading.
+async function canExport(){
+  const seq=serial,route=target();
+  if(Object.hasOwn(pages,route)&&page!==route){
+    toast('页面正在切换，请核对时段后再导出。');
+    return false;
+  }
+  const current=await api('session');
+  if(seq!==serial||route!==target())return false;
+  if(current.user?.role==='owner'&&sameLogin(session,current))return true;
+  await render();
+  toast('登录状态已变化，请核对账号和时段后重新导出。');
+  return false;
+}
+async function render(quiet=false){
+  // A timer must not supersede navigation or an explicit time range change.
+  if(quiet&&rendering)return;
   const seq=++serial;
+  rendering=true;
+  try{await draw(seq,quiet)}
+  catch(e){
+    if(seq!==serial)return;
+    requestedHours=null; // keep the last successfully displayed range
+    throw e;
+  }finally{if(seq===serial)rendering=false}
+}
+async function draw(seq,quiet){
   const s=await api('session');
   if(seq!==serial)return;
-  if(session?.user?.id!==s.user?.id||session?.user?.role!==s.user?.role){
-    quiet=false;page=null;pending=null;
+  if(!sameLogin(session,s)){
+    quiet=false;page=state=shop=pending=null;session=s;
+    requestedHours=null;reportHours=hours=24;
     dialog.close();dialog.innerHTML='';app.innerHTML='';
   }
   if(!s.user){
@@ -619,7 +694,9 @@ async function render(quiet=false,nextHours=hours){
   const admin=s.user.role==='owner';
   let p=target();
   if(!Object.hasOwn(pages,p)||(!admin&&!['shop','orders'].includes(p)))p=admin?'home':'shop';
-  if(p!==page){filter=query='';nextHours=24;dialog.close()}
+  if(p!==page){filter=query='';dialog.close()}
+  const ranged=p==='traffic'||p==='history';
+  const nextHours=ranged?(requestedHours??reportHours):24;
   const [data,store]=await Promise.all([
     admin&&!['shop','orders','customers','send','check','settings'].includes(p)?api('state?hours='+nextHours):null,
     ['home','shop','orders','customers'].includes(p)?api(p==='home'?'shop?view=overview':'shop'):null]);
@@ -631,7 +708,9 @@ async function render(quiet=false,nextHours=hours){
   }
   const chart=quiet&&page==='traffic'&&p===page&&hours===nextHours&&$('#business .chart');
   page=p;session=s;state=data;shop=store;hours=nextHours;
-  if(!quiet)dialog.close();
+  if(ranged){reportHours=hours;requestedHours=null}
+  // A time range read can finish while the compact navigation is open.
+  if(!quiet&&!dialog.querySelector('nav'))dialog.close();
   if(chart){refreshBusiness(chart);return}
   const content=pages[p]();
   if(quiet&&$('main')&&$('.shell')){
@@ -701,11 +780,11 @@ async function click(a,v){
     case 'logout':
       await api('logout',{});
       serial++;session=state=shop=page=pending=null;
+      requestedHours=null;reportHours=hours=24;rendering=false;
       dialog.close();dialog.innerHTML='';app.innerHTML='';
       history.replaceState(null,'','/revive');return render();
     case 'patrol':await change('patrol',{});return click('run');
     case 'run':return modal('最近巡检 · v'+state.lastRun.version,'<p>'+date(state.lastRun.at)+' · 业务数据检查使用内存副本，场景测试使用隔离样本。</p>'+tests(state.lastRun.checks));
-    case 'hours':return render(false,+v);
     case 'rule':return ruleDetail(v);
     case 'test':await change('policy',{action:a,name:v,version:state.version});return ruleDetail(v);
     case 'apply':case 'undo':{
@@ -739,6 +818,7 @@ async function click(a,v){
       return modal('退货说明检查','<h3>'+ids.length+' 笔已检查，'+count+' 笔建议复核</h3><p>按当前筛选结果检查退货说明，未调用外部模型。可打开订单查看各项提示。</p>');
     }
     case 'txt':{
+      if(!await canExport())return;
       const data=await api('report?hours='+hours);
       return saveText('Revive.txt',['Revive 工作台报告 · '+date(data.now),'版本 v'+data.version,
         ...data.rules.map(r=>r.title+' · '+labels[r.status]),...data.lastRun.checks.map(r=>(r.ok?'通过':'失败')+' · '+r.name+' · '+r.detail),
@@ -767,6 +847,15 @@ document.addEventListener('keydown',event=>{
   showHour(chart,positions[event.key]);
 });
 document.addEventListener('click',e=>{
+  const download=e.target.closest('main header a[download]');
+  if(download){
+    e.preventDefault();
+    lock(async()=>{
+      // Keep the browser's native download and server-provided filename.
+      if(await canExport()&&download.isConnected)download.cloneNode(false).click();
+    });
+    return;
+  }
   const scope=e.target.closest('.feed-metrics [data-scope]');
   if(scope){
     const panel=scope.closest('#defense-feed');
@@ -775,6 +864,15 @@ document.addEventListener('click',e=>{
     return;
   }
   const b=e.target.closest('[data-a]');
+  if(b?.dataset.a==='hours'){
+    // Record intent before the first await. Hash navigation and newer clicks
+    // can take over without blocking the mobile menu or a second choice.
+    if(!busy&&page==='traffic'&&target()==='traffic'){
+      requestedHours=Number(b.dataset.v);
+      render().catch(error);
+    }
+    return;
+  }
   if(b)lock(()=>click(b.dataset.a,b.dataset.v));
   if(e.target.closest('dialog a'))dialog.close();
   if(e.target.closest('.dock a[aria-current="page"]'))window.scrollTo(0,0);
@@ -829,10 +927,10 @@ addEventListener('pagehide',clearDraftKey);
 addEventListener('hashchange',()=>{clearDraftKey();$('#toast').hidden=true;window.scrollTo(0,0);render().catch(error)});
 async function verifySession(){
   if(document.hidden||busy||!session)return;
-  const previous=session;
+  const previous=session,seq=serial;
   const s=await api('session');
-  if(session!==previous)return;
-  if(s.user?.id!==session.user?.id||s.user?.role!==session.user?.role||s.setup!==session.setup)await render();
+  if(session!==previous||seq!==serial)return;
+  if(!sameLogin(session,s)||s.setup!==session.setup)await render();
   else session.defense=s.defense;
 }
 addEventListener('pagehide',hideFeed);

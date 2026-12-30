@@ -1,12 +1,12 @@
 import {once} from 'node:events';
-import {lstatSync} from 'node:fs';
 import {request} from 'node:http';
 import {homedir} from 'node:os';
-import {join,resolve} from 'node:path';
+import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {workspace} from '../../Citadel_Workbench/live/server.mjs';
 import {protect} from '../defend.mjs';
 import {privateDir} from '../onboarding/center/vault.mjs';
+import {inspectStorage,privateFiles} from './doctor.mjs';
 
 export class StartupError extends Error {}
 
@@ -31,16 +31,13 @@ export function probe(port,path,headers={},data){
 // The guard DB owns a process lock, not application data. A dead process
 // releases the lock without the user having to remove or trust a PID file.
 function reserve(home){
-  const dir=join(resolve(home),'.revive-ready');
-  if(process.platform==='win32'&&!/^[a-z]:\\/i.test(dir))throw new StartupError('请使用本机用户目录。');
+  let dir;
+  try{({dir}=inspectStorage(home))}catch{
+    throw new StartupError('请检查本机用户目录、链接与私有文件权限，不要删除已有数据。');
+  }
   privateDir(dir);
-  for(const file of ['instance.sqlite','store.sqlite','defense.sqlite','store.sqlite.ai-key']){
-    for(const suffix of ['','-journal','-wal','-shm']){
-      const info=lstatSync(join(dir,file+suffix),{throwIfNoEntry:false});
-      if(info&&(!info.isFile()||info.nlink!==1||
-        (process.platform!=='win32'&&(info.uid!==process.getuid()||(info.mode&0o077)))))
-        throw new StartupError('数据文件不是私有普通文件。请检查目录权限，不要删除已有数据。');
-    }
+  try{privateFiles(dir)}catch{
+    throw new StartupError('数据文件不是私有普通文件。请检查目录权限，不要删除已有数据。');
   }
   const lock=new DatabaseSync(join(dir,'instance.sqlite'));
   try{

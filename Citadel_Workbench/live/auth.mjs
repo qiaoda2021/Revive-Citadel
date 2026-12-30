@@ -1,4 +1,4 @@
-import { randomBytes, createHash, timingSafeEqual, scrypt } from 'node:crypto';
+import { randomBytes, createHash, createHmac, timingSafeEqual, scrypt } from 'node:crypto';
 import { promisify } from 'node:util';
 
 const derive = promisify(scrypt);
@@ -34,6 +34,10 @@ export function accounts(db, secure=false, initialKey='', protectedLocal=false) 
   // protected local store must not replace a legacy workspace login.
   const cookieName = secure ? '__Host-revive' : protectedLocal ? 'revive_ready' : 'revive_local';
   const id = req => digest(req.headers.cookie?.split(/;\s*/).find(s=>s.startsWith(cookieName+'='))?.slice(cookieName.length+1) || '');
+  // Public UI change detector only. Never send the cookie or its stored digest.
+  // A restart rotates the key and harmlessly resets open tabs' preferences.
+  const viewKey = randomBytes(32);
+  const viewTag = req => createHmac('sha256',viewKey).update(id(req)).digest('hex').slice(0,32);
   function cookie(res,value,age) {
     const path=!secure&&protectedLocal?'/api/revive/':'/';
     res.setHeader('Set-Cookie',cookieName+'='+value+'; Path='+path+'; SameSite=Strict; HttpOnly; Max-Age='+age+(secure?'; Secure':''));
@@ -84,5 +88,5 @@ export function accounts(db, secure=false, initialKey='', protectedLocal=false) 
     cookie(res,session,lifetime);
     return user;
   }
-  return {current,login,logout,ownerExists,get setupKey(){return setup}};
+  return {current,login,logout,ownerExists,viewTag,get setupKey(){return setup}};
 }

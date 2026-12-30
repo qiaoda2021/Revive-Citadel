@@ -1,7 +1,6 @@
 // A single local entry point for the source tree and the portable build.
 import {spawn} from 'node:child_process';
 import {join,resolve} from 'node:path';
-import {verify} from '../staging/run.mjs';
 
 function openBrowser(url){
   if(process.platform!=='win32')return;
@@ -12,9 +11,19 @@ function openBrowser(url){
 }
 
 async function main([mode='serve',...extra]){
-  if(extra.length||!['serve','open','check'].includes(mode)){
-    console.error('用法：node Revive_Defense/ready/start.mjs [serve|open|check]');
+  if(extra.length||!['serve','open','check','doctor'].includes(mode)){
+    console.error('用法：node Revive_Defense/ready/start.mjs [serve|open|check|doctor]');
     process.exitCode=1;
+    return;
+  }
+  if(mode==='doctor'){
+    try{
+      const {doctor}=await import('./doctor.mjs');
+      if(!await doctor())process.exitCode=1;
+    }catch{
+      console.error('体检工具不可用。请检查 Node.js 24 并重新解压完整版本。');
+      process.exitCode=1;
+    }
     return;
   }
   if(!process.version.startsWith('v24.')||!process.getBuiltinModule('node:sqlite')?.DatabaseSync){
@@ -24,8 +33,19 @@ async function main([mode='serve',...extra]){
   }
   process.umask(0o077);
   console.log('Revive · 本机防护工作台\n正在检查版本和隔离副本…');
+  const {verify}=await import('../staging/run.mjs');
   const files=verify(resolve(import.meta.dirname,'../..'),true);
   console.log('  ✓ 版本清单 · '+files.size+' 个文件');
+  // A double click must catch a partial extraction too. Verify delivery
+  // before importing the workspace, opening a socket or reserving a store.
+  try{
+    const {verifyDelivery}=await import('./pack.mjs');
+    console.log('  ✓ '+verifyDelivery(files));
+  }catch{
+    console.error('发布文件核验失败。请先运行 Doctor.cmd 或 doctor，重新完整解压到新目录，不要删除店铺数据。');
+    process.exitCode=1;
+    return;
+  }
   const {StartupError,openReady}=await import('./workspace.mjs');
   try{
     const {selfCheck}=await import('./check.mjs');
