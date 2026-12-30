@@ -49,13 +49,21 @@ test('本机六步接入，真实隔离进程、单次交易演练、店主历�
   await assert.rejects(step(flow,'trial',{paidCents:1}),InputError);
   await assert.rejects(step(flow,'trial',{revision:active.revision}),InputError);
   assert.deepEqual(flow.read(),before);
+  const send=globalThis.fetch,attempts={order:[],return:[],decision:[]};
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    const action=new URL(url).pathname.split('/').at(-1);
+    const response=await send(url,options);
+    if(Object.hasOwn(attempts,action))attempts[action].push({body:options.body,status:response.status});
+    return response;
+  });
   const pending=step(flow,'trial');
   await assert.rejects(step(flow,'trial'),InputError);
   const after=await pending;
   assert.ok(Number.isSafeInteger(after.trial.at)&&after.trial.at>0);
   // 仅公开汇总，不把顾客身份、订单明细或登录凭据带入接入进度。
   const trial={ok:true,product:'方格笔记本',paidCents:2500,currentCents:3000,
-    stock:[3,2,3],blockedBefore:2,blockedAfter:2,at:after.trial.at};
+    stock:[3,2,3],duplicates:{order:{status:409,stock:2},return:{status:409,stock:2},decision:{status:409,stock:3}},
+    blockedBefore:2,blockedAfter:2,at:after.trial.at};
   assert.deepEqual(after,{...before,revision:before.revision+1,trial});
   await assert.rejects(step(flow,'trial'),InputError);
   assert.deepEqual(flow.read(),after);
@@ -65,6 +73,10 @@ test('本机六步接入，真实隔离进程、单次交易演练、店主历�
     assert.deepEqual(snapshot.trial,trial);
   }
   await assert.rejects(step(flow,'probe'),InputError);
+  for(const calls of Object.values(attempts)){
+    assert.deepEqual(calls.map(c=>c.status),[200,409]);
+    assert.equal(calls[1].body,calls[0].body);
+  }
   assert.equal(flow.file('kit'),undefined);
   const rev=flow.read().revision;
   assert.equal((await step(flow,'reset')).step,1);
@@ -73,18 +85,19 @@ test('本机六步接入，真实隔离进程、单次交易演练、店主历�
   assert.equal(flow.read().trial,undefined);
 });
 
-test('演练订单已提交但响应丢失，返回未确认且不重放',async t=>{
+for(const [target,label] of [['order','订单'],['return','退货申请'],['decision','退货确认']])
+test('演练'+label+'已提交但响应丢失，返回未确认且不重放',async t=>{
   const flow=center();
   t.after(()=>flow.close());
   await step(flow,'add',{mode:'demo'});
   for(const action of ['verify','install','check','observe','approve','activate'])await step(flow,action);
   const active=flow.read(),send=globalThis.fetch;
-  let orders=0,delivered=false;
+  let attempts=0,delivered=false,laterWrites=0;
   t.mock.method(globalThis,'fetch',async(url,options)=>{
-    const order=new URL(url).pathname==='/api/revive/order';
-    if(order)orders++;
+    if(delivered&&options.method==='POST')laterWrites++;
     const response=await send(url,options);
-    if(!order)return response;
+    if(new URL(url).pathname!=='/api/revive/'+target)return response;
+    attempts++;
     await response.text();
     delivered=response.status===200;
     throw Error('lost demo reply');
@@ -95,9 +108,46 @@ test('演练订单已提交但响应丢失，返回未确认且不重放',async 
   await assert.rejects(step(flow,'trial',{revision:active.revision}),InputError);
   await assert.rejects(step(flow,'trial'),InputError);
   assert.deepEqual((await step(flow,'probe')).trial,{ok:false});
-  assert.equal(orders,1);
+  assert.equal(attempts,1);
+  assert.equal(laterWrites,0);
   assert.equal((await step(flow,'reset')).trial,undefined);
 });
+
+for(const [target,problem] of [['order','响应异常'],['return','订单变化'],['decision','库存变化']]){
+  test('重复提交后'+problem+'，整笔演练未确认且停止后续写入',async t=>{
+    const flow=center();
+    t.after(()=>flow.close());
+    await step(flow,'add',{mode:'demo'});
+    for(const action of ['verify','install','check','observe','approve','activate'])await step(flow,action);
+    const send=globalThis.fetch;
+    let injected=false,readBack=false,writes=0;
+    t.mock.method(globalThis,'fetch',async(url,options)=>{
+      if(injected&&options.method==='POST')writes++;
+      const action=new URL(url).pathname.split('/').at(-1);
+      const response=await send(url,options);
+      if(action===target&&response.status===409){
+        if(target==='order'){
+          injected=true;
+          return new Response(await response.text(),{status:200});
+        }
+        readBack=true;
+      }else if(readBack&&action==='shop'){
+        const data=await response.json();
+        if(target==='return')data.orders[0].status='returned';
+        else data.products.find(p=>p.id===data.orders[0].product).stock++;
+        injected=true;
+        readBack=false;
+        return Response.json(data);
+      }
+      return response;
+    });
+    const after=await step(flow,'trial');
+    assert.equal(injected,true);
+    assert.deepEqual(after.trial,{ok:false});
+    await assert.rejects(step(flow,'trial'),InputError);
+    assert.equal(writes,0);
+  });
+}
 
 test('仅验证精确 TXT，拒绝并发和旧页面写入，七天后可原站续验',async t=>{
   let clock=Date.now(),lookup,called;

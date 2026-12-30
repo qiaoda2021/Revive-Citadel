@@ -203,6 +203,11 @@ button.download:hover, #renew:hover { background: #d6f1ea; border-color: #57beae
 #trial-result dt { font-size: 13px; color: var(--muted) }
 #trial-result dd { margin: 0; font-size: clamp(18px, 2vw, 23px); font-weight: 650; line-height: 1.45; letter-spacing: -.02em }
 #trial-result p:last-child { font-size: 14px }
+#trial-result h3 { margin: 20px 0 0; font-size: 15px }
+.trial-repeats { padding: 0; margin: 0 0 12px; list-style: none; font-size: 14px }
+.trial-repeats li { display: grid; grid-template-columns: 8em 1fr auto; align-items: center; gap: 3px 14px; padding: 10px 0; border-bottom: 1px solid var(--line) }
+.trial-repeats strong { font-weight: 500 }
+.trial-repeats span { color: #00685d; background: #e3f6ef; border-radius: 6px; padding: 2px 9px; font-size: 12px; font-weight: 600 }
 .store-links { display: flex; flex-wrap: wrap; gap: 0 24px; margin-top: 6px }
 .store-links a { display: flex; align-items: center; min-height: 44px; color: #006e60; font-weight: 600; text-underline-offset: 4px }
 dialog { color: var(--ink); padding: 26px; width: min(430px, 92%) }
@@ -269,6 +274,8 @@ dialog::backdrop { background: #09223589 }
   #trial-result dl { grid-template-columns: 1fr; padding: 4px 12px; background: var(--light); border-radius: 12px; gap: 0 }
   #trial-result dl div { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-radius: 0 }
   #trial-result dl div + div { border-top: 1px solid var(--line) }
+  .trial-repeats li { grid-template-columns: 1fr auto }
+  .trial-repeats p { grid-row: 2; grid-column: 1 / -1 }
   .copy-block > div { flex-direction: column; align-items: stretch; gap: 9px }
   .copy-block button { margin: 0 }
   #kit-file { display: block; margin-left: 0 }
