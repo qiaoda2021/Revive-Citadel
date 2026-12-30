@@ -125,6 +125,19 @@ legend { padding: 0; margin-bottom: 11px; font-size: 15px; font-weight: 600 }
 #demo-store h2 { font-size: 18px }
 .availability { margin-top: 15px; font-size: 13px }
 #server-fields { margin-top: 20px }
+#kit-check-panel { margin-top: 12px; padding: 16px 20px; border-radius: 14px; background: var(--light) }
+.kit-check-row { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+#kit-check-title { display: flex; align-items: baseline; gap: 8px; font-size: 16px }
+#kit-check-title small { color: var(--muted); font-size: 13px; font-weight: 400 }
+#kit-check-hint, #kit-check-status { font-size: 14px; margin-top: 3px }
+#kit-check { flex: none; min-height: 44px; color: var(--teal); border-color: #badcd7; border-radius: 12px }
+#kit-check-status:empty { margin: 0 }
+#kit-check-status:not(:empty) { margin-top: 12px; font-weight: 600 }
+#kit-check-status.pass { color: #00665b }
+#kit-check-status.fail { color: #903e22 }
+#kit-check-details { margin: 8px 0 -6px; padding: 0; border-color: var(--line) }
+#kit-check-details summary { padding: 11px 0; min-height: 44px }
+#kit-check-list .result { border-top: 1px solid var(--line); border-bottom: none; padding: 10px 0; font-size: 14px }
 .notice { padding: 17px 20px; border-radius: 12px; background: var(--light); color: #375568 }
 .notice h2 { color: var(--ink) }
 #server-fields .notice, #kit-info .notice, #server-activation .notice { background: #fff7e9; color: #794921 }
@@ -227,6 +240,8 @@ dialog::backdrop { background: #09223589 }
   .copy-block button { min-height: 40px }
 }
 @media (max-width: 550px) {
+  #kit-check-panel { padding: 14px }
+  .kit-check-row { flex-direction: column; align-items: stretch }
   .top .product { display: none }
   #dna-open, #dna-back { padding: 0 7px; font-size: 13px }
   #panel { padding: 20px 17px }

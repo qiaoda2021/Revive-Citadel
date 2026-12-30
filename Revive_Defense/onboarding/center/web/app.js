@@ -48,6 +48,7 @@ function gate(locked) {
     sessionStorage.removeItem(sessionKey);
     clearShop();
   }
+  resetKitCheck();
   visible('wizard', false);
   visible('reset', false);
   visible('gate', true);
@@ -112,7 +113,60 @@ function modeLabel(demo) {
   byId('mode-label').classList.toggle('live', !demo);
 }
 
+// A local preflight never submits the form or takes ownership of the wizard.
+// Discard late replies after changing modes, moving on or starting over.
+let kitRun = 0;
+function resetKitCheck() {
+  kitRun++;
+  byId('kit-check').disabled = false;
+  byId('kit-check-status').className = '';
+  text('kit-check-status', '');
+  visible('kit-check-details', false);
+  byId('kit-check-details').open = false;
+  text('kit-check-list', '');
+}
+
+async function checkKit() {
+  const button = byId('kit-check');
+  if (busy || button.disabled || state?.step !== 1 || !byId('server').checked) return;
+  resetKitCheck();
+  const run = kitRun;
+  button.disabled = true;
+  const status = byId('kit-check-status');
+  status.textContent = '正在本机试打包…';
+  try {
+    const response = await request('kit-check', {}, state.token);
+    if (run !== kitRun) return;
+    if (response.status === 401 || response.status === 403) return gate(true);
+    if (response.status === 409) {
+      status.className = 'fail';
+      status.textContent = '请刷新页面，核对当前接入步骤后再试。';
+      return;
+    }
+    if (!response.ok) throw Error();
+    const { ok, checks } = await response.json();
+    if (run !== kitRun) return;
+    if (!Array.isArray(checks) || !checks.length || checks.length > 32 ||
+        !checks.every(c => typeof c?.passed === 'boolean' && typeof c.title === 'string' &&
+          c.title.length <= 80 && typeof c.detail === 'string' && c.detail.length <= 240) ||
+        ok !== checks.every(c => c.passed)) throw Error();
+    list('kit-check-list', checks.map(({ title, detail, passed }) => ({ title, detail, passed })));
+    status.className = ok ? 'pass' : 'fail';
+    status.textContent = ok ? '本机试打包通过。安装前还需单独检查服务器环境。'
+      : '有 ' + checks.filter(c => !c.passed).length + ' 项待处理。请按下方提示修复后重试。';
+    byId('kit-check-details').open = !ok;
+    visible('kit-check-details', true);
+  } catch {
+    if (run !== kitRun) return;
+    status.className = 'fail';
+    status.textContent = '无法完成本机检查，请保留启动器窗口并重试。';
+  } finally {
+    if (run === kitRun) button.disabled = false;
+  }
+}
+
 function selectMode() {
+  resetKitCheck();
   const demo = byId('demo').checked;
   modeLabel(demo);
   visible('demo-store', demo);
@@ -502,6 +556,7 @@ function serverInput() {
 
 function setBusy(value, label = '') {
   busy = value;
+  if (value && state?.step === 1) resetKitCheck();
   byId('panel').inert = value;
   byId('reset').disabled = value;
   byId('dna-open').disabled = value;
@@ -603,6 +658,7 @@ async function copyValue(id) {
   }
 }
 
+byId('kit-check').addEventListener('click', checkKit);
 byId('add-form').addEventListener('change', event => {
   if (event.target.name === 'mode') selectMode();
 });
