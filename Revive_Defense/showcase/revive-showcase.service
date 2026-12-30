@@ -12,7 +12,7 @@ WorkingDirectory=/opt/revive-showcase
 ExecStart=/opt/revive/node Revive_Defense/showcase/server.mjs
 # systemd reapplies RuntimeDirectory ownership before ExecStart. Grant only
 # traversal and socket access to the web group after the listener is ready.
-ExecStartPost=+/bin/sh -ec 'while ! test -S /run/revive-showcase/http.sock; do sleep 0.1; done; chgrp www-data /run/revive-showcase/http.sock /run/revive-showcase; chmod 0710 /run/revive-showcase'
+ExecStartPost=+/bin/sh -ec 'while ! test -S /run/revive-showcase/http.sock; do sleep 0.1; done; chgrp -h www-data /run/revive-showcase/http.sock /run/revive-showcase; chmod 0710 /run/revive-showcase'
 TimeoutStartSec=15
 Restart=on-failure
 RestartSec=5
