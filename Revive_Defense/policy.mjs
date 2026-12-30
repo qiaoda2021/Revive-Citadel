@@ -12,13 +12,45 @@ const stale = 3 * minute;
 const failureWindow = 30 * second;
 const cooldown = 30 * second;
 
+// Floating-point millisecond clocks can miss an exact Retry-After boundary
+// by a fraction of a nanosecond. Carry the residual debt across admissions.
+const epsilonMs = 1e-6;
+const secondsLeft = ms => Math.ceil((ms-epsilonMs)/second);
+
 // Lazy refill, with no timer or per-request queue. Keys are never logged.
 function consume(bucket, at, [capacity,rate]) {
   bucket.tokens = Math.min(capacity, bucket.tokens + Math.max(0,at-bucket.at)*rate/second);
   bucket.at = at;
-  if(bucket.tokens < 1) return Math.ceil((1-bucket.tokens)/rate);
+  if(bucket.tokens < 1){
+    const retry=secondsLeft((1-bucket.tokens)*second/rate);
+    if(retry>0)return retry;
+  }
   bucket.tokens--;
   return 0;
+}
+
+// Only token denials for expensive account and review work count. Require
+// both volume and sustained early retries, not a single parallel burst.
+// A fixed window also limits accumulation from staggered users behind NAT.
+function backoff(bucket, at, retry, version) {
+  if(bucket.excess?.version!==version)bucket.excess={version,next:0,until:0,pause:0};
+  const p=bucket.excess;
+  if(p.next-at<=epsilonMs || at-p.start>=4*second-epsilonMs){
+    p.early=0;p.samples=0;p.start=p.last=at;
+  }else{
+    p.early++;
+    if(at-p.last>=second-epsilonMs){p.samples++;p.last=at}
+  }
+  p.next=at+retry*second;
+  if(p.early<8 || p.samples<3)return 0;
+
+  p.pause=p.pause && at-p.until<minute-epsilonMs?Math.min(2*p.pause,cooldown):8*second;
+  p.until=at+p.pause;
+  p.next=0;
+  // Admit one on recovery; do not bank a fresh burst during the pause.
+  bucket.tokens=1;
+  bucket.at=p.until;
+  return p.pause/second;
 }
 
 function replay() {
@@ -35,8 +67,44 @@ function replay() {
   return Object.freeze(checks);
 }
 
+// One row per monotonic second, including the current partial second.
+// Rotate lazily. Request paths never allocate a sample, start a timer,
+// index by identity or scan the ring. Only the owner reads a folded copy.
+function rollingMinute(start){
+  const seconds=60, step=10;
+  const rows=Array.from({length:seconds},()=>({stamp:-1,received:0,blocked:0,serverErrors:0}));
+  const elapsed=at=>Math.max(0,Math.floor((at-start)/second));
+  let current, next=-Infinity;
+  function slot(at){
+    if(at<next)return current;
+    const stamp=elapsed(at), row=rows[stamp%seconds];
+    if(row.stamp!==stamp){
+      row.stamp=stamp;
+      row.received=row.blocked=row.serverErrors=0;
+    }
+    current=row;
+    next=start+(stamp+1)*second;
+    return row;
+  }
+  function read(at,active){
+    const uptimeSeconds=elapsed(at);
+    const buckets=Array.from({length:seconds/step},()=>({received:0,blocked:0,serverErrors:0}));
+    for(const row of rows){
+      const age=uptimeSeconds-row.stamp;
+      if(row.stamp<0||age<0||age>=seconds)continue;
+      const b=buckets[buckets.length-1-Math.floor(age/step)];
+      b.received+=row.received;
+      b.blocked+=row.blocked;
+      b.serverErrors+=row.serverErrors;
+    }
+    return {seconds,step,active,uptimeSeconds,buckets};
+  }
+  return {slot,read};
+}
+
 export function createPolicy({now=()=>performance.now(),onEvent}={}){
   const peers=new Map(), events=[];
+  const pulse=rollingMinute(now());
   let version=1,started=null,draft=null,lastSweep=-Infinity;
   let healthFailures=0,pressure=0,lastPressure=-Infinity;
   let active=0,waiting=0,slow=0,sinkPending=0;
@@ -100,8 +168,13 @@ export function createPolicy({now=()=>performance.now(),onEvent}={}){
     const time=tick(),profile=started===null?'normal':'guarded';
     const limit=limits[profile][group];
     totals.received++;
-    function block(reason,retry,status=429){
+    pulse.slot(time).received++;
+    function block(reason,retry,status=429,at=time){
       totals.blocked++;
+      const row=pulse.slot(at);
+      row.blocked++;
+      // Include shed 503s in owner-visible 5xx, not in upstream health.
+      if(status>=500)row.serverErrors++;
       event(reason,group,status);
       return {status,retry};
     }
@@ -121,9 +194,20 @@ export function createPolicy({now=()=>performance.now(),onEvent}={}){
       bucket={tokens:limit[0],at:time,until:0,failures:[]};
       peer.groups.set(group,bucket);
     }
-    if(bucket.until>time)return block('cooldown',Math.ceil((bucket.until-time)/second));
+    // Late application failures still count towards their own cooldown.
+    const until=bucket.excess?Math.max(bucket.until,bucket.excess.until):bucket.until;
+    if(until-time>epsilonMs)return block('cooldown',secondsLeft(until-time));
     const retry=consume(bucket,time,limit);
-    if(retry)return block('rate',retry);
+    if(retry){
+      if(group==='account'||group==='review'){
+        const pause=backoff(bucket,time,retry,version);
+        if(pause){
+          totals.alerts++;event('cooldown-start',group,429);
+          return block('rate',pause);
+        }
+      }
+      return block('rate',retry);
+    }
     const epoch=version;
     active++; peer.active++;
     if(receiving){waiting++;peer.waiting++}
@@ -140,8 +224,7 @@ export function createPolicy({now=()=>performance.now(),onEvent}={}){
     function ready(){
       if(finished||!receiving)return;
       if(group==='account'&&slow>=4){
-        release();
-        return block('busy',1,503);
+        return block('busy',1,503,release());
       }
       waiting--;peer.waiting--;receiving=false;
       if(group==='account')slow++;
@@ -151,8 +234,12 @@ export function createPolicy({now=()=>performance.now(),onEvent}={}){
       const end=release();
       if(status===0){totals.aborted++;return}
       if(reason==='upstream'||reason==='telemetry')totals.completed++;
-      else {totals.blocked++;event(reason,reason==='request'?'invalid':group,status)}
+      else {
+        totals.blocked++;pulse.slot(end).blocked++;
+        event(reason,reason==='request'?'invalid':group,status);
+      }
       if(status>=500){
+        pulse.slot(end).serverErrors++;
         totals.serverErrors++;
         if(end-lastPressure>=failureWindow){lastPressure=end;pressure=0}
         if(++pressure===3){totals.alerts++;event('server-errors',group,status)}
@@ -175,5 +262,5 @@ export function createPolicy({now=()=>performance.now(),onEvent}={}){
       }
     }};
   }
-  return {admit,control:Object.freeze({prepare,approve,undo,snapshot})};
+  return {admit,readPulse:()=>pulse.read(now(),active),control:Object.freeze({prepare,approve,undo,snapshot})};
 }

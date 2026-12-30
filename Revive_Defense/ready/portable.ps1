@@ -18,15 +18,25 @@ if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch '(^|, )
 $license = Join-Path (Split-Path -Parent $exe) 'LICENSE'
 if (!(Test-Path -LiteralPath $license -PathType Leaf)) { throw 'Node LICENSE required.' }
 $sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $exe).Hash
+$licenseSha = (Get-FileHash -Algorithm SHA256 -LiteralPath $license).Hash
 $profile = & $exe -p "process.platform+' '+process.arch+' '+process.version"
 if ($LASTEXITCODE -ne 0 -or $profile -notmatch '^win32 x64 v24\.') { throw 'Requires Node 24 x64.' }
-& $exe (Join-Path $PSScriptRoot 'pack.mjs') $dest
+$staged = & $exe (Join-Path $PSScriptRoot 'pack.mjs') $dest
 if ($LASTEXITCODE -ne 0) { throw 'Staging failed.' }
+$sums = Join-Path $dest 'SHA256SUMS'
+if ((Get-FileHash -Algorithm SHA256 -LiteralPath $sums).Hash -ne ($staged | ConvertFrom-Json).manifestSHA256) {
+    throw 'Staged manifest mismatch.'
+}
 $runtime = New-Item -ItemType Directory -Path (Join-Path $dest 'runtime')
 $copy = Join-Path $runtime.FullName 'node.exe'
 Copy-Item -LiteralPath $exe -Destination $copy -ErrorAction Stop
 Copy-Item -LiteralPath $license -Destination (Join-Path $runtime.FullName 'LICENSE') -ErrorAction Stop
 if ((Get-FileHash -Algorithm SHA256 -LiteralPath $copy).Hash -ne $sha) { throw 'Runtime mismatch.' }
+if ((Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $runtime.FullName 'LICENSE')).Hash -ne $licenseSha) {
+    throw 'Runtime license mismatch.'
+}
+$extra = "$($sha.ToLowerInvariant())  runtime/node.exe`n$($licenseSha.ToLowerInvariant())  runtime/LICENSE`n"
+[IO.File]::AppendAllText($sums, $extra, [Text.Encoding]::ASCII)
 & $copy (Join-Path $dest 'Revive_Defense\ready\start.mjs') check
 if ($LASTEXITCODE -ne 0) { throw 'Staged offline check failed.' }
 Add-Type -AssemblyName System.IO.Compression.FileSystem

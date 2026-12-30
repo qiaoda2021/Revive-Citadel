@@ -132,6 +132,16 @@ test('组装白名单版本，新目录无私有状态；九文件交接包匹�
     env:{SystemRoot:process.env.SystemRoot,NODE_USE_ENV_PROXY:'1',NO_PROXY:'',HTTP_PROXY:'http://127.0.0.1:1'},
     windowsHide:true,timeout:30000,encoding:'utf8',stdio:['ignore','pipe','pipe']});
   assert.match(run(),/隔离自检完成/);
+  // Even a normal launch must reject a mixed delivery before first use.
+  const handoff=join(output,'server/shop.tgz');
+  writeFileSync(handoff,'incomplete');
+  const home=temporary(t);
+  const launch=()=>execFileSync(process.execPath,[start,'serve'],{cwd:output,
+    env:{SystemRoot:process.env.SystemRoot,USERPROFILE:home,HOME:home},
+    windowsHide:true,timeout:10000,encoding:'utf8',stdio:['ignore','pipe','pipe']});
+  assert.throws(launch,e=>e.status===1&&e.stderr.includes('发布文件核验失败'));
+  assert.deepEqual(readdirSync(home),[]);
+  writeFileSync(handoff,shop);
   writeFileSync(join(output,'Citadel_Workbench/live/app.css'),'test');
   assert.throws(run,e=>e.status===1&&e.stderr.includes('版本清单核验失败'));
 });

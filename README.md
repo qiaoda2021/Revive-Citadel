@@ -8,7 +8,9 @@ Revive 是一套中文单店商城与安全工作台。店主可以管理商品�
 
 Windows 双击 [Revive.cmd](Revive.cmd)；已有 Node.js 24 也可运行 `node Revive_Defense/ready/start.mjs`。程序先在隔离副本自检，再启动**仅限本机**的持久化工作台和标准防护。首次从窗口复制初始化码创建店主。新实例使用独立数据目录，不修改已有店铺。
 
-[Check.cmd](Check.cmd) 只做自检。[Connect.cmd](Connect.cmd) 打开已有网站的接入向导。请先读[使用、交接与回退说明](Revive_Defense/ready/README.md)。下面保留原来的普通工作台启动方式。
+打不开或准备迁移时，双击 [Doctor.cmd](Doctor.cmd) 检查环境、文件和用户目录权限；不启动服务，不读取用户库内容。[Check.cmd](Check.cmd) 在内存店铺演练，[Connect.cmd](Connect.cmd) 打开已有网站的接入向导。详见[使用、交接与回退说明](Revive_Defense/ready/README.md)。
+
+店主进入「访问防护」，可对照网关近一分钟的请求、拦截和 5xx 趋势与 6/24 小时历史。账号和复核接口在持续超额且忽视重试提示时会暂缓同来源同类别的请求。见[如何看图](Citadel_Workbench/live/README.md#网关近一分钟)及[策略边界与离线验证](Revive_Defense/README.md#持续超额时的退避)。
 
 ## 启动动态工作台
 

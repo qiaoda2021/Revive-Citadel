@@ -22,6 +22,16 @@ for(const [method,group,actions] of [
   for(const action of actions)routes.set('/api/revive/'+action,{action,method,group});
 }
 const installed=new WeakSet();
+// Only the paired store can identify a session. Authorize sensitive actions
+// before forwarding them, in addition to the store's checks on every call.
+const ownerActions=new Set(['state','report','ai-settings','product','decision',
+  'policy','check','patrol','review-returns']);
+function ownerDenial(user,claim){
+  if(user==null)return 401;
+  if(!Number.isSafeInteger(user.id)||user.id<=0||!['owner','member'].includes(user.role))return 503;
+  if(claim!==undefined&&claim!==String(user.id))return 401;
+  return user.role==='owner'?0:403;
+}
 const safeHeaders={
   'Cache-Control':'no-store','Content-Type':'application/json; charset=utf-8',
   'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
@@ -214,7 +224,7 @@ export function protect({server,auth},options={}){
     history=records;
     server.once('close',()=>{try{records.close()}catch{unavailable()}});
   }catch(error){unavailable();if(options.requireHistory)throw error}
-  const {admit,control}=createPolicy({...options,onEvent(event){
+  const {admit,control,readPulse}=createPolicy({...options,onEvent(event){
     try{history?.record(event)}catch{unavailable()}
     return options.onEvent?.(event);
   }});
@@ -291,7 +301,9 @@ export function protect({server,auth},options={}){
           if(route.action==='defense-review')return await review(req,res,user);
           const feed=snapshot(hours);
           if(options.analyze)feed.analysis=await options.analyze(feed);
-          return respond(res,200,null,JSON.stringify(feed));
+          // Owner-only, process-local counters. Never forward them to a reviewer
+          // or include polling activity in persisted history / review matching.
+          return respond(res,200,null,JSON.stringify({...feed,pulse:readPulse()}));
         }catch{return respond(res,503)}
       }
       if(route.action==='shop'){
@@ -303,6 +315,15 @@ export function protect({server,auth},options={}){
           reason='egress';
           return respond(res,502);
         }
+      }
+      if(ownerActions.has(route.action)){
+        const user=await identity(req);
+        // Never start a write for a client that left during session lookup.
+        if(settled||res.destroyed||req.socket.destroyed)return;
+        const denial=ownerDenial(user,req.headers['x-revive-user']);
+        // Ordinary session denials keep their existing cooldown semantics.
+        // They are not counted as confirmed attack or malformed-request blocks.
+        if(denial)return respond(res,denial);
       }
       await upstream(req,res);
     }catch(error){

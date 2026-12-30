@@ -119,7 +119,7 @@ test('未完成、流式、非 JSON 和超出响应上限的商城结果不交�
 
 test('入口只允许约定的请求格式、来源和大小，拦截发生在业务处理前',async t=>{
   let calls=0;
-  const {request,base,control}=await start(t,(_req,res)=>{calls++;res.end('ok')});
+  const {request,base,control}=await start(t,(_req,res)=>{calls++;res.end('ok')},()=>owner);
   const post={method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:'{}'};
   assert.equal((await request('state?hours=6')).status,200);
   assert.equal((await request('check',post)).status,200);
@@ -134,11 +134,12 @@ test('入口只允许约定的请求格式、来源和大小，拦截发生在�
 });
 
 test('服务层拒绝计入独立冷却窗口，本地代理标头不作为来源，公开页仍可访问',async t=>{
-  let now=0;
+  let now=0,calls=0;
   const {request,base,control}=await start(t,(req,res)=>{
+    calls++;
     res.statusCode=req.url.includes('/state')?403:200;
     res.end();
-  },()=>member,{now:()=>now});
+  },()=>owner,{now:()=>now});
   for(let i=0;i<5;i++){
     const ip='192.0.2.'+(i+1);
     const headers={'X-Forwarded-For':ip,'X-Real-IP':ip,'X-Forwarded-Proto':'https'};
@@ -148,6 +149,7 @@ test('服务层拒绝计入独立冷却窗口，本地代理标头不作为来�
   const limited=await request('state');
   assert.equal(limited.status,429);
   assert.equal(limited.headers.get('retry-after'),'30');
+  assert.equal(calls,5);
   assert.equal((await fetch(base+'/revive')).status,200);
   now=30000;
   assert.equal((await request('state')).status,403);
