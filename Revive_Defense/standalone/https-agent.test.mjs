@@ -179,6 +179,7 @@ for(const profile of [options,ipv4Options])test((profile.fixedIPv4?'固定 IPv4'
   };
   const guest=await api('session');
   assert.equal(guest.headers['x-revive-defense'],'1');
+  assert.equal(guest.headers['x-revive-view'],undefined);
   assert.deepEqual(guest.json(),{user:null,setup:true,ai:false,online:true});
   const account={name:'虚构测试店主',password:randomUUID()};
   const setup=await api('setup',200,'',{...account,key:auth.setupKey});
@@ -191,6 +192,10 @@ for(const profile of [options,ipv4Options])test((profile.fixedIPv4?'固定 IPv4'
     return values[0].split(';')[0];
   }
   const owner=takeCookie(setup),member=takeCookie(register);
+  const view=(await api('session',200,owner)).headers['x-revive-view'];
+  assert.match(view,/^[0-9a-f]{32}$/);
+  assert.equal((await api('session',200,owner)).headers['x-revive-view'],view);
+  assert.equal((await api('session',200,member)).headers['x-revive-view'],undefined);
   const claims={'x-revive-user':String(setup.json().user.id),'x-revive-role':'owner','x-real-ip':'192.0.2.30'};
   await api('defense',401,'',null,claims);
   await api('defense',401,owner+'; '+member);
@@ -219,6 +224,9 @@ for(const profile of [options,ipv4Options])test((profile.fixedIPv4?'固定 IPv4'
   await api('defense',401,owner);
   const fresh=takeCookie(await api('login',200,'',account));
   assert.notEqual(fresh,owner);
+  const nextView=(await api('session',200,fresh)).headers['x-revive-view'];
+  assert.match(nextView,/^[0-9a-f]{32}$/);
+  assert.notEqual(nextView,view);
   const history=(await api('defense?hours=6',200,fresh)).json();
   assert.equal(history.total,1);
   assert.equal(history.latest[0].kind,'request');
@@ -244,6 +252,20 @@ for(const profile of [options,ipv4Options])test((profile.fixedIPv4?'固定 IPv4'
   assert.equal((await send('/api/revive/order',{data:{}})).status,503);
   assert.equal(writes,1);
   assert.equal(snapshot().totals.blocked,0);
+});
+
+test('代理仅传递店主会话的规定格式视图标记，不转发其他响应头',async t=>{
+  const {send}=await mock(t,(req,res)=>{
+    res.setHeader('Content-Type','application/json');
+    res.setHeader('X-Revive-View','not-a-view-tag');
+    res.setHeader('X-Private','private');
+    res.end(JSON.stringify({user:{id:1,name:'虚构店主',role:'owner'},setup:false,ai:false,online:true}));
+  });
+  const result=await send('/api/revive/session');
+  assert.equal(result.status,200);
+  assert.equal(result.headers['x-revive-view'],undefined);
+  assert.equal(result.headers['x-private'],undefined);
+  assert.deepEqual(Object.keys(result.json()).sort(),['ai','online','setup','user']);
 });
 
 test('商城 GET 和 HEAD 均复核响应，身份或店铺故障与出站拦截分开计数',async t=>{
