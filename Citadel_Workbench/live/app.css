@@ -112,7 +112,7 @@ nav small{padding:20px 15px 5px;font-size:.8125rem;font-weight:550}
 .bar,.line,header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
 .bar{padding:16px max(var(--pad),calc((100% - 1250px)/2)) 0}
 .bar>div{gap:18px;min-width:0}
-.bar>div:first-child{gap:10px}
+.bar>div:first-child{gap:10px;flex-wrap:wrap}
 .bar>div>svg{width:21px;height:21px}
 .site-link{
   display:inline-flex;justify-self:start;align-items:center;justify-content:center;gap:5px;min-height:44px;
@@ -120,6 +120,8 @@ nav small{padding:20px 15px 5px;font-size:.8125rem;font-weight:550}
 }
 .site-link svg{width:17px;height:17px}
 .site-link:hover{background:var(--selection)}
+.demo-link{background:var(--selection);box-shadow:none;font-weight:550}
+.demo-link:hover{box-shadow:inset 0 0 0 1px currentColor}
 .bar b{font-size:1rem;font-weight:600;letter-spacing:-.02em}
 .bar .tag.active{padding:0;background:transparent;color:var(--muted);gap:6px;font-weight:400}
 .bar small{display:flex;align-items:center;gap:9px;overflow-wrap:anywhere;max-width:32ch;font-size:.875rem}
@@ -364,6 +366,7 @@ footer{display:flex;justify-content:flex-end;bottom:0;margin:20px -26px -22px;bo
 .welcome-copy h2{font-size:clamp(1.75rem,3.25vw,3.625rem);letter-spacing:-.045em}
 .welcome-copy p{font-size:clamp(0.875rem,1.2vw,1.25rem);color:var(--muted);margin-top:12px}
 .welcome main{align-items:center;margin:auto;padding:36px;width:min(100%,480px)}
+.welcome .demo-link{justify-self:stretch;min-height:48px;font-size:.9375rem;gap:8px}
 .auth small{color:var(--blue);font-size:0.875rem;font-weight:550}
 .auth h1{margin:9px 0 24px}
 .auth p{margin-bottom:24px}
@@ -464,7 +467,7 @@ footer{display:flex;justify-content:flex-end;bottom:0;margin:20px -26px -22px;bo
   .welcome-copy{display:none}
   .intro .ribbons{top:0;height:130%}
   .intro .shield{position:absolute;right:0;width:40%;height:95%;top:4%;margin:0}
-  .welcome main{padding:28px 16px;margin:0 auto;align-items:start}
+  .welcome main{padding:28px 16px;margin:0 auto;align-items:start;align-content:start}
   .auth h1{margin-bottom:19px}
   .auth input{min-height:48px}
   .auth label{margin-top:16px}
@@ -562,7 +565,13 @@ footer{display:flex;justify-content:flex-end;bottom:0;margin:20px -26px -22px;bo
   .intro .brand span{width:30px;height:30px}
   .site-link{padding-inline:10px;font-size:.8125rem}
 }
+@media(max-width:420px){
+  .bar:has(.demo-link) .site-link{padding-inline:8px}
+  .bar:has(.demo-link) .tools button{padding-inline:6px}
+  .bar:has(.demo-link) .tools svg{display:none}
+}
 @media(max-width:360px){
+  .bar:has(.demo-link) .site-link svg{display:none}
   .bar>div,.bar>div:first-child{gap:6px}
   .bar button{padding:5px 8px}
   .bar>div>svg{display:none}

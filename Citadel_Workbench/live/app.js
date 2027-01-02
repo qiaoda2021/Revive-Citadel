@@ -25,6 +25,7 @@ function toast(text){
 }
 const iconPaths={
   back:'M20 12H4m6-6-6 6 6 6',
+  external:'M14 4h6v6m0-6L10 14M10 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5',
   next:'M9 5l7 7-7 7',refresh:'M20 6v5h-5M4 18v-5h5M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4',
   logo:'M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8.5 11.5l2.4 2.4 4.7-5',
   home:'M5 3h3q2 0 2 2v3q0 2-2 2H5q-2 0-2-2V5q0-2 2-2ZM16 3h3q2 0 2 2v3q0 2-2 2h-3q-2 0-2-2V5q0-2 2-2ZM5 14h3q2 0 2 2v3q0 2-2 2H5q-2 0-2-2v-3q0-2 2-2ZM16 14h3q2 0 2 2v3q0 2-2 2h-3q-2 0-2-2v-3q0-2 2-2Z',
@@ -48,6 +49,11 @@ function backToSite(){
   // The standalone offline store redirects / back to /revive.
   if(session?.online===false||(!session&&location.protocol!=='https:'))return '';
   return '<a class="site-link" href="/?lang=zh">'+icon('back')+'返回官网</a>';
+}
+function demoLink(){
+  if(!session?.online)return '';
+  return '<a class="site-link demo-link" href="/revive/demo/" target="_blank" rel="noopener noreferrer" title="在新标签页体验虚构店铺">'+
+    '接入中心演示版'+icon('external')+'</a>';
 }
 const brand='<div class="brand"><span>'+icon('logo')+'</span>Revive</div>';
 const button=(a,t,v='',cls='')=>'<button type="button" class="'+cls+'" data-a="'+a+'" data-v="'+esc(v)+'">'+t+'</button>';
@@ -86,7 +92,7 @@ function login(register=false){
     '<label>用户名<input name="name" required minlength="2" maxlength="32" autocomplete="username"></label>'+
     '<label>密码<input name="password" required minlength="12" maxlength="128" type="password" placeholder="至少 12 位" autocomplete="'+(mode==='login'?'current-password':'new-password')+'"></label>'+
     '<button class="main">'+title+icon('arrow')+'</button><p class="error" role="alert"></p>'+
-    (first?(session.online?link('login','返回登录','text'):''):link(register?'login':'register',register?'已有账号，返回登录':'注册顾客账号','text'))+'</form></main></div>';
+    (first?(session.online?link('login','返回登录','text'):''):link(register?'login':'register',register?'已有账号，返回登录':'注册顾客账号','text'))+'</form>'+demoLink()+'</main></div>';
 }
 // Decorative artwork is entirely local. The status glyph follows the last
 // inspection, never the number of optional rules a merchant has enabled.
@@ -837,7 +843,7 @@ async function draw(seq,quiet,signal){
     return;
   }
   app.innerHTML='<div class="shell"><aside>'+nav()+'</aside><div class="body">'+
-    '<div class="bar"><div>'+(backToSite()||icon('shop'))+'<b>Revive 商城</b>'+tag(s.online?'在线服务':'本机服务','active')+'</div>'+
+    '<div class="bar"><div>'+(backToSite()||icon('shop'))+demoLink()+'<b>Revive 商城</b>'+tag(s.online?'在线服务':'本机服务','active')+'</div>'+
     '<div><small>'+(admin?'店主':'顾客')+' · '+esc(s.user.name)+'</small>'+
     '<div class="tools">'+button('refresh',icon('refresh')+'刷新','','text')+button('logout',icon('exit')+'退出','','plain')+'</div></div></div>'+
     compactNav()+'<main>'+content+'</main></div></div>';

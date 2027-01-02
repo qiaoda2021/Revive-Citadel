@@ -3,7 +3,7 @@ import { posix } from 'node:path';
 
 // These pins also bind the installer to the version that passed the release drill.
 const release = '888e852f9ca2670743ebd330be2168cd7d601aee4e7f1f046090eaa6d0ab2ec6';
-export const shopPin = '42a69f62dfc615de96473a97c17d31015e8bf0be278f9a2ab8c381a9520d732c';
+export const shopPin = '3adb7a0f941558efaac7bd450a543c83f0eb36d0220577d0f68b697a50f846ff';
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const roles = ['store', 'agent'];
 const base = '/opt/revive-sites';

@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {join}=require('node:path');
 const {chromium}=require('playwright');
 
-test('Edge · 从集团官网进入并返回，覆盖身份切换与手机布局',async t=>{
+test('Edge · 官网往返和接入中心演示入口，覆盖身份切换与手机布局',async t=>{
   const {workspace}=await import('./server.mjs');
   const {server,auth}=workspace({interval:0});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -28,11 +28,31 @@ test('Edge · 从集团官网进入并返回，覆盖身份切换与手机布局
     return route.continue();
   });
   const back=page.getByRole('link',{name:'返回官网',exact:true});
+  const demo=page.getByRole('link',{name:'接入中心演示版',exact:true});
+  const demoUrl=origin+'/revive/demo/';
+  await page.context().route(demoUrl+'**',route=>{
+    const file=route.request().url().slice(demoUrl.length)||'index.html';
+    if(!['index.html','app.js','app.css','crane.svg'].includes(file))return route.abort();
+    return route.fulfill({path:join(__dirname,'../../Revive_Defense/showcase',file)});
+  });
+  const visitDemo=async()=>{
+    const current=page.url();
+    const [tab]=await Promise.all([page.context().waitForEvent('page',{timeout:7000}),demo.tap()]);
+    await tab.waitForSelector('[data-action="add"]',{timeout:7000});
+    assert.equal(tab.url(),demoUrl);
+    assert.ok(await tab.evaluate(()=>window.opener===null&&document.referrer===''));
+    await tab.close();
+    assert.equal(page.url(),current);
+  };
   const fit=async()=>{
     await back.waitFor();
     assert.equal(await back.getAttribute('href'),'/?lang=zh');
     const rect=await back.boundingBox();
     assert.ok(rect.height>=44&&rect.y>=0&&rect.y+rect.height<page.viewportSize().height);
+    await demo.waitFor();
+    assert.equal(await demo.getAttribute('href'),'/revive/demo/');
+    const box=await demo.boundingBox();
+    assert.ok(box.height>=44&&box.x>=0&&box.x+box.width<=page.viewportSize().width);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   };
   const enter=async path=>{
@@ -50,6 +70,7 @@ test('Edge · 从集团官网进入并返回，覆盖身份切换与手机布局
   };
 
   await enter('/');
+  await visitDemo();
   await back.tap();
   await page.waitForURL(origin+'/?lang=zh');
   await enter('/?lang=zh');
@@ -63,10 +84,14 @@ test('Edge · 从集团官网进入并返回，覆盖身份切换与手机布局
   await fit();
   await page.fill('[name=key]',auth.setupKey);
   await submit('店主','设置店主账号');
-  for(const width of [320,360,390,768,1440]){
+  for(const width of [320,360,375,390,430,768,1440]){
     await page.setViewportSize({width,height:850});
     await fit();
+    const tools=await page.locator('.bar .tools').boundingBox();
+    const entry=await demo.boundingBox();
+    assert.ok(Math.abs(tools.y-entry.y)<5&&entry.x+entry.width<=tools.x,'顶部按钮同排且互不遮挡 · '+width);
   }
+  await visitDemo();
   await back.click();
   await page.waitForURL(origin+'/?lang=zh');
   await page.goto(origin+'/revive/');
@@ -79,10 +104,12 @@ test('Edge · 从集团官网进入并返回，覆盖身份切换与手机布局
   await fit();
   await submit('顾客','注册顾客账号');
   await fit();
+  await visitDemo();
   await back.tap();
   await page.waitForURL(origin+'/?lang=zh');
   online=false;
   await page.goto(origin+'/revive.html');
   await page.waitForSelector('.shell');
   assert.equal(await back.count(),0);
+  assert.equal(await demo.count(),0);
 });
