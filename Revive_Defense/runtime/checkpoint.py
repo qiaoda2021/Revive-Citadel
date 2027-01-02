@@ -74,6 +74,14 @@ def checked_digest(path, tables):
                     if row[0] == "main" and row[2] == "table"}
         require(tables.keys() <= physical)
         if tables is BUSINESS:
+            # Older shops have no operation index. Include it when present so
+            # losing the ability to match a committed order changes the digest.
+            if "order_operations" in physical:
+                tables = {**tables, "order_operations": "order_id uid operation_id product_version"}
+                require(db.execute("""
+                    SELECT 1 FROM order_operations r LEFT JOIN orders o ON o.id=r.order_id
+                    WHERE o.uid IS NOT r.uid OR o.id IS NULL OR r.product_version < 1 LIMIT 1
+                """).fetchone() is None)
             # Check the live product and paid-price invariants explicitly.
             # A passing quick_check alone did not flag negative stock on the
             # deployment host's SQLite build with the non-STRICT fixture.

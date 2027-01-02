@@ -25,6 +25,22 @@ test('商城响应的编号在各自列表内唯一，重复购买同一商品�
   assert.equal(validShop(repeat,buyer),true);
 });
 
+test('操作编号只出现在顾客本人的订单上；新旧订单可混合，编号不得重复',()=>{
+  const operationId='9a83b201-675d-48cd-ae1f-1a59c3ae0bc1';
+  const tracked={...sale,operationId};
+  const next={...tracked,id:6,status:'returned',reason:'换款'};
+  const valid=(user,...orders)=>validShop({...empty,orders},user);
+  assert.equal(valid(buyer,tracked,{...sale,id:7},{...next,operationId:operationId.replace('-ae1f','-8e1f')}),true);
+  assert.equal(valid(buyer,tracked,next),false);
+  for(const actor of [null,owner,{...buyer,id:3},{...buyer,name:'其他顾客'}])
+    assert.equal(valid(actor,tracked),false);
+  assert.equal(valid(buyer,{...tracked,other:1}),false);
+  assert.equal(validShop({...empty,products:[{...product,operationId}]},buyer),false);
+  for(const value of [null,1,'',[operationId],operationId.toUpperCase(),operationId.slice(1),
+    operationId.replace('-48cd','-18cd'),operationId.replace('-ae1f','-fe1f')])
+    assert.equal(valid(buyer,{...sale,operationId:value}),false);
+});
+
 test('商品、成交快照和退货说明遵循商城写入约束，已下单的订单不携带退货说明',()=>{
   const validOrder=changes=>validShop({...empty,orders:[{...sale,...changes}]},buyer);
   for(const name of ['', ' \t\n\u3000', '本\0子','字'.repeat(81)]){

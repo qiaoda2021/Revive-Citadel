@@ -161,7 +161,8 @@ export function workspace({filename=':memory:',ai={},interval=15*minute,origin='
         const review=action==='return'&&typeof input.reason==='string'&&input.reason.length<=500
           ? await inspect({kind:'content',text:input.reason}) : null;
         const result=tx(()=>{
-          const message=store.write(user,action,input,rules.current());
+          const {message,replayed}=store.submit(user,action,input,rules.current());
+          if(replayed)return {message};
           if(review)saveReturn.run(input.id,Date.now(),review.level,JSON.stringify(review.findings));
           audit(user,'商城',message,review?.level||'pass');
           return {message};

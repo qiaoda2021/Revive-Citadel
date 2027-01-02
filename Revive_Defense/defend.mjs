@@ -1,7 +1,7 @@
 import {isIP} from 'node:net';
 import {isUtf8} from 'node:buffer';
 import {createPolicy} from './policy.mjs';
-import {inspectShop} from './egress.mjs';
+import {inspectShop,validOperationId} from './egress.mjs';
 import {createHistory} from './history.mjs';
 
 // A failed connection or unavailable session service is not an egress veto.
@@ -129,22 +129,23 @@ function validCustomerWrite(action,bytes){
       typeof value==='number'&&context.source!==String(value)?null:value);
   }catch{return false}
   const positive=n=>Number.isSafeInteger(n)&&n>0;
-  if(!data||typeof data!=='object'||Array.isArray(data)||Object.keys(data).length!==2||
-     !Object.hasOwn(data,'id')||!positive(data.id))return false;
+  if(!data||typeof data!=='object'||Array.isArray(data)||!Object.hasOwn(data,'id')||!positive(data.id))return false;
+  const tracked=action==='order'&&Object.hasOwn(data,'operationId');
+  const expected=tracked?3:2;
+  if(Object.keys(data).length!==expected||(tracked&&!validOperationId(data.operationId)))return false;
   const valid=action==='order'?Object.hasOwn(data,'version')&&positive(data.version):
     action==='favorite'?Object.hasOwn(data,'saved')&&typeof data.saved==='boolean':
     Object.hasOwn(data,'reason')&&typeof data.reason==='string';
   if(!valid)return false;
-  // JSON.parse keeps the last occurrence of a repeated key. A valid flat
-  // two-field object has exactly two colons outside strings, even when
-  // different escape sequences spell the same key. Never rewrite the body.
+  // JSON.parse keeps the last occurrence of a repeated key. Count one colon
+  // per field outside strings, even if escapes spell the same key twice.
   let quoted=false,fields=0;
   for(let i=0;i<source.length;i++){
     if(quoted&&source[i]==='\\')i++;
     else if(source[i]==='"')quoted=!quoted;
-    else if(!quoted&&source[i]===':'&&++fields>2)return false;
+    else if(!quoted&&source[i]===':'&&++fields>expected)return false;
   }
-  return fields===2;
+  return fields===expected;
 }
 
 // Route-specific limits bound this read to at most 100,000 bytes. A single

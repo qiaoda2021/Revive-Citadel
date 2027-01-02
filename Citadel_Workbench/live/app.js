@@ -6,8 +6,11 @@ const money=c=>'¥'+(c/100).toFixed(2);
 let session,state,shop,page,filter='',query='',hours=24,serial=0,busy=false,timeout;
 const owner=()=>session.user?.role==='owner';
 const apiRoot='/api/revive/';
-async function api(path,data) {
-  const response=await fetch(apiRoot+path,data?{method:'POST',headers:{'Content-Type':'application/json','X-Revive-User':String(session?.user?.id||0)},body:JSON.stringify(data)}:{});
+const deadline=ms=>globalThis.AbortSignal?.timeout?.(ms);
+async function api(path,data,signal) {
+  // A 307/308 must not cause a second delivery of a purchase.
+  const response=await fetch(apiRoot+path,data?{signal,method:'POST',redirect:path==='order'?'error':'follow',
+    headers:{'Content-Type':'application/json','X-Revive-User':String(session?.user?.id||0)},body:JSON.stringify(data)}:{signal});
   const result=await response.json();
   if(!response.ok) throw Object.assign(new Error(result.error),{status:response.status});
   if(path==='session'){
@@ -598,6 +601,91 @@ async function submitAI(form,action){
     throw e;
   }finally{form.querySelector('fieldset').disabled=false}
 }
+// One opaque marker per intent. Different tabs must not overwrite each other.
+// The marker is not proof of purchase: only the member's shop response is.
+const orderPrefix=user=>'revive.order.'+user.id+'.';
+function orderKeys(user){
+  if(user?.role!=='member')return [];
+  const prefix=orderPrefix(user);
+  try{
+    return Object.keys(localStorage).filter(k=>k.startsWith(prefix)&&
+      /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(k.slice(prefix.length)));
+  }catch{return []}
+}
+function removeMarker(key){
+  try{localStorage.removeItem(key)}catch{toast('未能清除本机核对记录。')}
+}
+function confirmedOrder(user,key){
+  return shop?.orders.find(o=>o.uid===user.id&&o.operationId&&orderPrefix(user)+o.operationId===key);
+}
+let notice;
+function showOrderCheck(checking=false){
+  const user=session?.user;
+  notice=null;
+  $('#order-recovery')?.remove();
+  if(!page||user?.role!=='member'||!$('main>header'))return;
+  // Surface unresolved attempts before confirmed receipts.
+  for(const key of orderKeys(user)){
+    notice={key,order:confirmedOrder(user,key)};
+    if(!notice.order)break;
+  }
+  if(!notice)return;
+  const {order}=notice;
+  const status=checking?'checking':order?'found':'pending';
+  const title=checking?'正在核对订单…':order?'已确认订单 #'+order.id:'订单待核对';
+  const detail=checking?'只查询订单，不会再次下单。':order?
+    esc(order.name)+' · '+money(order.cents)+' · '+badge(order.status):
+    '暂时无法确认是否下单成功。请稍后重新核对，先不要重复购买。';
+  const actions=checking?'':order?
+    button('orderDetail','查看详情',order.id)+button('dismissOrder','关闭','','text'):
+    button('checkOrder','重新核对','','main')+button('forgetOrder','停止核对','','text');
+  $('main>header').insertAdjacentHTML('afterend','<section id="order-recovery" role="status" class="card line" data-state="'+status+'">'+
+    '<div><h2>'+icon(checking?'refresh':order?'done':'orders')+title+'</h2><p>'+detail+'</p></div><div class="actions">'+actions+'</div></section>');
+}
+async function checkOrder(acceptedKey){
+  const previous=session;
+  dialog.close();
+  showOrderCheck(true);
+  try{await render(false,deadline(12000))}
+  catch(e){
+    if(e.status===401||!sameLogin(session,previous))throw e;
+  }
+  if(!sameLogin(session,previous))return;
+  // Do not discard the marker if the acknowledgment arrived but the
+  // subsequent read failed. There is no write retry on any error path.
+  if(acceptedKey){
+    const order=confirmedOrder(previous.user,acceptedKey);
+    if(order){removeMarker(acceptedKey);toast('已创建订单 #'+order.id)}
+  }
+  showOrderCheck();
+}
+async function placeOrder({id,version}){
+  const previous=session;
+  showOrderCheck();
+  if(notice&&!notice.order)return checkOrder();
+  let operationId,key;
+  try{
+    operationId=crypto.randomUUID();
+    key=orderPrefix(previous.user)+operationId;
+    localStorage.setItem(key,'1');
+    if(localStorage.getItem(key)!=='1')throw Error();
+  }catch{
+    $('#drawer .error').textContent='无法保存订单核对信息，尚未下单。请允许此站点使用本机存储。';
+    return;
+  }
+  let accepted=false;
+  try{
+    await api('order',{id,version,operationId},deadline(15000));
+    accepted=true;
+  }catch(e){
+    if([400,401,403,404,409,411,413,415,422,429].includes(e.status)){
+      removeMarker(key);
+      if(sameLogin(session,previous))throw e;
+      return;
+    }
+  }
+  if(sameLogin(session,previous))await checkOrder(accepted?key:null);
+}
 function products(){
   const member=!owner();
   return heading(member?'Revive 商城':'商品管理',member?'每次下单扣减一件库存。当前商城不涉及付款。':'新增商品后，在另一个浏览器或隐私窗口注册顾客，体验下单。',member?'':button('product','＋ 新增商品','','main'))+
@@ -652,6 +740,19 @@ let reportHours=24,requestedHours=null,rendering=false;
 function sameLogin(a,b){
   return a?.user?.id===b?.user?.id&&a?.user?.role===b?.user?.role&&a?.viewTag===b?.viewTag;
 }
+function resetWorkspace(next){
+  // Expiration is not logout. A returning customer can still reconcile; a
+  // different login can only read markers in its own account namespace.
+  if(next.user&&session?.user?.id!==next.user.id)orderKeys(session?.user).forEach(removeMarker);
+  $('#toast').hidden=true;
+  page=state=shop=pending=notice=null;session=next;
+  requestedHours=null;reportHours=hours=24;
+  dialog.close();dialog.innerHTML='';app.innerHTML='';
+}
+function requireRefresh(next){
+  resetWorkspace(next);
+  app.innerHTML='<main>'+heading('暂时无法核对账号','请刷新后再核对订单，不要重复下单。',button('refresh','刷新'))+'</main>';
+}
 // Another tab may replace the login while a report link is already on screen.
 // Refresh the page and let the owner confirm the new range before downloading.
 async function canExport(){
@@ -667,25 +768,25 @@ async function canExport(){
   toast('登录状态已变化，请核对账号和时段后重新导出。');
   return false;
 }
-async function render(quiet=false){
+async function render(quiet=false,signal){
   // A timer must not supersede navigation or an explicit time range change.
   if(quiet&&rendering)return;
   const seq=++serial;
   rendering=true;
-  try{await draw(seq,quiet)}
+  try{await draw(seq,quiet,signal)}
   catch(e){
     if(seq!==serial)return;
     requestedHours=null; // keep the last successfully displayed range
+    if(orderKeys(session?.user).length&&e.status!==401)return requireRefresh(session);
     throw e;
   }finally{if(seq===serial)rendering=false}
 }
-async function draw(seq,quiet){
-  const s=await api('session');
+async function draw(seq,quiet,signal){
+  const s=await api('session',null,signal);
   if(seq!==serial)return;
   if(!sameLogin(session,s)){
-    quiet=false;page=state=shop=pending=null;session=s;
-    requestedHours=null;reportHours=hours=24;
-    dialog.close();dialog.innerHTML='';app.innerHTML='';
+    quiet=false;
+    resetWorkspace(s);
   }
   if(!s.user){
     session=s;state=shop=null;
@@ -697,10 +798,23 @@ async function draw(seq,quiet){
   if(p!==page){filter=query='';dialog.close()}
   const ranged=p==='traffic'||p==='history';
   const nextHours=ranged?(requestedHours??reportHours):24;
+  const checking=orderKeys(s.user).length>0;
   const [data,store]=await Promise.all([
     admin&&!['shop','orders','customers','send','check','settings'].includes(p)?api('state?hours='+nextHours):null,
-    ['home','shop','orders','customers'].includes(p)?api(p==='home'?'shop?view=overview':'shop'):null]);
+    ['home','shop','orders','customers'].includes(p)?api(p==='home'?'shop?view=overview':'shop',null,
+      signal||(checking?deadline(12000):undefined)).catch(e=>{
+        if(!checking||e.status===401)throw e;
+        return null; // Keep the pending notice usable when shop is offline.
+      }):null]);
   if(seq!==serial || (quiet&&(dialog.open||busy)))return;
+  if(!admin&&store&&(store.customers.length||store.orders.some(o=>o.uid!==s.user.id||o.customer!==s.user.name)))
+    return requireRefresh(s);
+  if(checking&&store){
+    // Another tab can change the cookie while the shop response is in flight.
+    const current=await api('session',null,signal||deadline(12000));
+    if(seq!==serial)return;
+    if(!sameLogin(s,current))return requireRefresh(current);
+  }
   if(quiet&&document.activeElement.matches('button,input,select,textarea,a')&&!document.activeElement.closest('.feed-controls')){
     session=s;
     if(page==='home'&&p===page)refreshFeed();
@@ -712,7 +826,7 @@ async function draw(seq,quiet){
   // A time range read can finish while the compact navigation is open.
   if(!quiet&&!dialog.querySelector('nav'))dialog.close();
   if(chart){refreshBusiness(chart);return}
-  const content=pages[p]();
+  const content=checking&&!store?heading(p==='shop'?'Revive 商城':names[p]):pages[p]();
   if(quiet&&$('main')&&$('.shell')){
     const overview=p==='home'&&$('#defense-overview');
     $('main').innerHTML=content;
@@ -727,6 +841,7 @@ async function draw(seq,quiet){
     '<div><small>'+(admin?'店主':'顾客')+' · '+esc(s.user.name)+'</small>'+
     '<div class="tools">'+button('refresh',icon('refresh')+'刷新','','text')+button('logout',icon('exit')+'退出','','plain')+'</div></div></div>'+
     compactNav()+'<main>'+content+'</main></div></div>';
+  if(!admin)showOrderCheck();
   document.title=names[p]+' · Revive';
   if(p==='traffic'||p==='home')refreshFeed();
   if(p==='settings'){
@@ -779,7 +894,9 @@ async function click(a,v){
     }
     case 'logout':
       await api('logout',{});
-      serial++;session=state=shop=page=pending=null;
+      orderKeys(session?.user).forEach(removeMarker);
+      $('#toast').hidden=true;
+      serial++;session=state=shop=page=pending=notice=null;
       requestedHours=null;reportHours=hours=24;rendering=false;
       dialog.close();dialog.innerHTML='';app.innerHTML='';
       history.replaceState(null,'','/revive');return render();
@@ -800,9 +917,22 @@ async function click(a,v){
     case 'findings':return modal('检查提示',state.inspections.find(x=>x.id===+v).findings.map(t=>'<p>'+esc(t)+'</p>').join(''));
     case 'product':return editProduct(v);
     case 'orderDetail':return orderDetail(v);
+    case 'checkOrder':return checkOrder();
+    case 'dismissOrder':
+      removeMarker(notice.key);
+      return showOrderCheck();
+    case 'forgetOrder':{
+      const {key}=notice;
+      return confirmAction('停止核对订单？','只移除本机提示，不会取消已经成立的订单。请先查阅订单记录或联系店主，避免重复下单。',()=>{
+        removeMarker(key);dialog.close();showOrderCheck();
+        return render();
+      });
+    }
     case 'buy':{
+      showOrderCheck();
+      if(notice&&!notice.order)return checkOrder();
       const p=shop.products.find(x=>x.id===+v);
-      return confirmAction('确认下单？',p.name+' × 1  ·  '+money(p.cents)+'。将扣减库存，不产生付款。',()=>change('order',{id:p.id,version:p.version}));
+      return confirmAction('确认下单？',p.name+' × 1  ·  '+money(p.cents)+'。将扣减库存，不产生付款。',()=>placeOrder(p));
     }
     case 'favorite':return change('favorite',{id:+v,saved:!shop.favorites.includes(+v)});
     case 'accept':case 'decline':return confirmAction('处理退货 #'+v,a==='accept'?'同意退货并恢复一件库存？':'确定拒绝这次退货？',()=>change('decision',{id:+v,accept:a==='accept'}));
@@ -924,6 +1054,10 @@ document.addEventListener('change',e=>{
 });
 function clearDraftKey(){if($('#ai-key'))$('#ai-key').value=''}
 addEventListener('pagehide',clearDraftKey);
+addEventListener('storage',e=>{
+  const user=session?.user;
+  if(!busy&&user?.role==='member'&&e.key?.startsWith(orderPrefix(user)))showOrderCheck();
+});
 addEventListener('hashchange',()=>{clearDraftKey();$('#toast').hidden=true;window.scrollTo(0,0);render().catch(error)});
 async function verifySession(){
   if(document.hidden||busy||!session)return;

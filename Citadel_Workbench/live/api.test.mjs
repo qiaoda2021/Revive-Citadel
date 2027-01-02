@@ -5,6 +5,7 @@ import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
+import {randomUUID} from 'node:crypto';
 import {workspace} from './server.mjs';
 
 const account=name=>({name,password:'Temporary-test-password-73'});
@@ -100,6 +101,102 @@ test('并发购买最后一件只成功一次；顾客看不到他人订单，�
   const traffic=await owner('state?hours=6');
   assert.equal(traffic.trend.length,6);
   assert.ok(traffic.traffic.some(r=>r.endpoint==='decision'&&r.status===403));
+});
+
+test('订单核对 · 旧库升级后，同次确认只扣一次；跨重启找回原价和最新状态，不能跨账号读取',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'revive-receipt-'));
+  const file=join(dir,'store.sqlite');
+  let app;
+  try{
+    app=await boot(t,file);
+    await app.owner('product',{...item,stock:5});
+    const legacy=app.client();
+    await legacy('register',account('老顾客'));
+    await legacy('order',{id:1,version:1});
+    await app.stop();
+    // Previous versions have orders, but no replay metadata.
+    const old=new DatabaseSync(file);
+    try{old.exec('DROP TABLE IF EXISTS order_operations')}finally{old.close()}
+    app=await boot(t,file);
+    const a=app.client(),b=app.client();
+    const {user}=await a('login',account('老顾客'));
+    await b('register',account('另一顾客'));
+    const input={id:1,version:2,operationId:randomUUID()};
+    const [first,again]=await Promise.all([a('order',input),a('order',input)]);
+    assert.deepEqual(again,first);
+    assert.equal(first.message,'已创建订单 #2');
+    const data=await a('shop');
+    assert.equal(data.products[0].stock,3);
+    assert.equal(data.orders.length,2);
+    assert.equal(data.orders[0].operationId,input.operationId);
+    assert.ok(!Object.hasOwn(data.orders[1],'operationId'));
+    assert.deepEqual((await b('shop')).orders,[]);
+    assert.deepEqual((await app.client()('shop')).orders,[]);
+    await b('order',input,401,{'X-Revive-User':String(user.id)});
+    await app.owner('order',input,403);
+    await app.owner('product',{...data.products[0],cents:44100});
+    await a('return',{id:2,reason:'不合适'});
+    await app.stop();
+    app=await boot(t,file);
+    const after=app.client();
+    await after('login',account('老顾客'));
+    const view=await after('shop');
+    assert.deepEqual(view.orders.filter(o=>o.operationId===input.operationId),
+      [{...data.orders[0],status:'requested',reason:'不合适'}]);
+    assert.equal(view.orders[0].cents,item.cents);
+    assert.equal(view.products[0].cents,44100);
+    assert.deepEqual(await after('order',input),first);
+    await after('order',{...input,version:4},409);
+    await after('order',{...input,id:2},409);
+    const report=await app.owner('report');
+    assert.equal(report.activity.filter(r=>r.detail==='已创建订单 #2').length,1);
+    assert.ok(!JSON.stringify([report,await app.owner('shop')]).includes(input.operationId));
+    await after('order',{id:1,version:4,operationId:randomUUID()});
+    const final=await after('shop');
+    assert.equal(final.orders.length,3);
+    assert.equal(final.products[0].stock,2);
+    assert.equal(final.products[0].version,5);
+  }finally{
+    await app?.stop();
+    await rm(dir,{recursive:true,force:true});
+  }
+});
+
+test('订单核对 · 无效标识拒绝，登记失败整笔回滚，账号之间不共享同一操作',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'revive-atomic-'));
+  const file=join(dir,'store.sqlite');
+  let app;
+  try{
+    app=await boot(t,file);
+    const a=app.client(),b=app.client();
+    await a('register',account('顾客甲'));
+    await b('register',account('顾客乙'));
+    await app.owner('product',{...item,stock:2});
+    const data={id:1,version:1,operationId:randomUUID()};
+    for(const operationId of [null,{},'','AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA','not-an-id']){
+      await a('order',{...data,operationId},400);
+    }
+    await a('order',{...data,cents:1},400);
+    const db=new DatabaseSync(file);
+    try{
+      db.exec("CREATE TRIGGER fail_receipt BEFORE INSERT ON order_operations BEGIN SELECT RAISE(ABORT,'fixture'); END");
+      await a('order',data,500);
+      assert.equal(db.prepare('SELECT count(*) n FROM order_operations').get().n,0);
+      db.exec('DROP TRIGGER fail_receipt');
+    }finally{db.close()}
+    const before=await a('shop');
+    assert.equal(before.orders.length,0);
+    assert.equal(before.products[0].stock,2);
+    assert.equal(before.products[0].version,1);
+    await a('order',data);
+    await b('order',data,409);
+    await b('order',{...data,version:2});
+    assert.deepEqual((await a('shop')).orders.map(o=>o.id),[1]);
+    assert.deepEqual((await b('shop')).orders.map(o=>o.id),[2]);
+  }finally{
+    await app?.stop();
+    await rm(dir,{recursive:true,force:true});
+  }
 });
 
 test('验证和发布分离，旧审批失效，已启用规则可依次撤回，业务数据保留',async t=>{

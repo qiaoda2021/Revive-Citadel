@@ -42,7 +42,7 @@ const tables={
   favorites:['uid','product']
 };
 const allowed=new Set([...Object.keys(tables),'sqlite_schema','sqlite_stat1','sqlite_stat4',
-  'users','sessions','activity','traffic','inspections','return_checks','ai_settings','versions','proposals','runs']);
+  'users','sessions','activity','traffic','inspections','return_checks','order_operations','ai_settings','versions','proposals','runs']);
 
 function inspect(file){
   const before=fingerprint(file);

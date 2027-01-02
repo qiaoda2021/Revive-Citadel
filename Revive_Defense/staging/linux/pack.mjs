@@ -8,9 +8,9 @@ import { join, resolve, dirname } from 'node:path';
 const root = resolve(import.meta.dirname, '../../..');
 const staging = 'Revive_Defense/staging/';
 const tools = {
-  'run.mjs': 'd218b44273fda6e2e6ff748ca9f438a5f2aee2a09576b795bdae0ae6b29d2f8b',
+  'run.mjs': '930d1828d721f14d660ec706551effb06b6e21a4d0575101f3ac76607971da77',
   'drill.mjs': '1ba481e546865710506e36288d0e5c2518b71a11ff740cbebe7fb175f5aee9fa',
-  'candidate.json': '59a40836245a6bd25f2ec413f5bab34d65c4f194e20d74ad38057fd26fd71365',
+  'candidate.json': '79c761787d3e5282a3df5a3ca8e281d72b786b71a11173303fefa690efeea1e4',
   'baseline.json': '6b377a30991d13f7a4930b33943ae4c99e5265bdadda311386358db7eeba9655',
   'linux/front.conf': '5967fae25a72ec7b3622d7de04dc5851dfc98c5d1c2343c7f75b7154663af9a7',
   'linux/service.mjs': '02b1505a71d12917d84e6c070f354ee9861ec183667336746987d736a258b1d4',
@@ -21,7 +21,7 @@ const tools = {
 const runtimeTools = {
   'pack.mjs': '14cf4bf5fa9f55dc1789c7189ff66d580f5a4b782f4d7435a114c693a800aae4',
   'pack.test.mjs': 'f10a83371931a319a8f1369c32d06c125404b146585fe778e86a7c3f510a6ba0',
-  'checkpoint_test.py': 'e204fdb738dd6833f22eff38fd3beecb24ee765724e4dcf729b038506469cb02'
+  'checkpoint_test.py': 'd3acb5696a5503b1f127c959c274f30b2fb0596b40cdb1756d465f950c0fee80'
 };
 const digest = data => createHash('sha256').update(data).digest('hex');
 const output = process.argv[2];

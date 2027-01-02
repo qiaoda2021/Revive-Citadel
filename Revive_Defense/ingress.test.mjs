@@ -223,6 +223,36 @@ test('三种顾客写入在转交前检查字段和类型，拒绝事件不含�
   assert.doesNotMatch(JSON.stringify(feed),/private-example|reason|cents|saved/);
 });
 
+test('下单可带一个规范操作编号，拒绝重复键、额外字段和混入其他顾客操作的编号',async t=>{
+  let time=0;
+  const {send,seen,control}=await fixture(t,{now:()=>time});
+  const operationId='9a83b201-675d-48cd-ae1f-1a59c3ae0bc1';
+  const order={id:1,version:2,operationId};
+  const invalid=[null,1,[operationId],'',operationId.toUpperCase(),operationId+'\n',
+    operationId.slice(1),operationId.replace('-48cd','-58cd'),operationId.replace('-ae1f','-ce1f')];
+  const cases=[
+    ...invalid.map(value=>['order',JSON.stringify({...order,operationId:value})]),
+    ['order',JSON.stringify({...order,cents:1})],
+    ['order',JSON.stringify({...order,version:0})],
+    ['order',JSON.stringify({id:1,operationId})],
+    ['order',`{"id":1,"id":1,"version":2,"operationId":"${operationId}"}`],
+    ['order',`{"id":1,"version":2,"operationId":"a","operat\\u0069onId":"${operationId}"}`],
+    ['favorite',JSON.stringify({id:1,saved:true,operationId})],
+    ['return',JSON.stringify({id:1,reason:'换款',operationId})]
+  ];
+  for(const [action,data] of cases){
+    time+=31000;
+    assert.equal((await send(action,{data})).status,400);
+  }
+  assert.equal(seen.length,0);
+  const data=Buffer.from(JSON.stringify(order));
+  assert.equal((await send('order',{data})).status,200);
+  assert.deepEqual(seen,[{method:'POST',action:'/api/revive/order',data}]);
+  const snap=control.snapshot();
+  assert.equal(snap.totals.blocked,cases.length);
+  assert.equal(JSON.stringify(snap).includes(operationId),false);
+});
+
 test('正常下单、取消收藏和分片退货原样转交一次，说明内容留给商城判断',async t=>{
   const {send,seen,control}=await fixture(t);
   for(const [action,content] of [
