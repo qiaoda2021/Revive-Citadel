@@ -1,10 +1,23 @@
 # Revive · Citadel
 
-Revive 是一套中文单店商城与安全工作台。店主可以管理商品和退货、检查内容、在隔离副本中验证规则，再决定是否批准或撤回。Citadel 是集团展示官网。
+Revive 由接入现有网站请求链路的安全代理和店主控制台组成。顾客继续访问原网站。代理检查请求和响应，店主可以查看拦截原因和影响，关闭控制台不影响代理运行。仓库里的配套商城用于演示和验证防护。Citadel 是集团展示官网。
 
 项目改动通过 [Pull Request 流程](CONTRIBUTING.md) 提交和审查。
 
-## 快速使用带防护的工作台
+## 先体验独立站点防护
+
+Windows 解压站点包，双击下表中的命令文件。源码版也可使用 Node.js 24。复制启动窗口中的访问码，在本机控制台解锁。演练只访问本机样例，关闭控制台后代理仍会运行。
+
+| 接入模式 | Windows | Node.js 24 | 如何核对 |
+| --- | --- | --- | --- |
+| [动态网站与 API](Revive_Defense/site/API.md) | [ApiCheck.cmd](ApiCheck.cmd) | `node Revive_Defense/site/start.mjs api` | 分别查看权限拦截、响应字段异常和原站业务拒绝 |
+| [静态页面与资源](Revive_Defense/site/README.md) | [SiteCheck.cmd](SiteCheck.cmd) | `node Revive_Defense/site/start.mjs trial` | 核对批准文件、拦截改动内容及恢复后再次通过 |
+
+已有网站可先对本机副本做只读预检。动态模式要求明确指定路径和方法，受限接口需要原网站提供私有身份查询。原站继续负责登录和业务授权。
+
+动态演练 · [桌面](Revive_Defense/site/evidence/api-1440.png) · [手机宽度](Revive_Defense/site/evidence/api-320.png)　静态演练 · [桌面](Revive_Defense/site/evidence/site-1440.png) · [手机宽度](Revive_Defense/site/evidence/site-320.png)
+
+## 使用配套演示工作台
 
 Windows 双击 [Revive.cmd](Revive.cmd)；已有 Node.js 24 也可运行 `node Revive_Defense/ready/start.mjs`。程序先在隔离副本自检，再启动**仅限本机**的持久化工作台和标准防护。首次从窗口复制初始化码创建店主。新实例使用独立数据目录，不修改已有店铺。
 
