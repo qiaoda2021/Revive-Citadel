@@ -9,9 +9,10 @@ const {chromium} = require('playwright');
 const shots = process.env.REVIVE_SITE_SHOTS === '1' ? mkdtempSync(join(tmpdir(), 'revive-site-')) : null;
 if (shots) console.log('本次截图目录',shots);
 
-async function open(t, mobile = false) {
+async function open(t, mobile = false, dynamic = false) {
   const {startTrial} = await import('./trial.mjs');
-  const app = await startTrial();
+  const {startDynamicTrial} = await import('./dynamic-trial.mjs');
+  const app = await (dynamic ? startDynamicTrial : startTrial)();
   t.after(app.close);
   const browser = await chromium.launch({channel:'msedge',headless:true});
   t.after(() => browser.close());
@@ -33,6 +34,36 @@ async function open(t, mobile = false) {
   };
   return {app,page,unlock};
 }
+
+test('动态站点的业务拒绝、越权和响应字段分别展示，刷新与退出不丢失隐私边界', async t => {
+  for (const mobile of [false,true]) {
+    const {app,page,unlock} = await open(t,mobile,true);
+    await unlock();
+    await page.waitForSelector('#events li[data-reason="fields"]');
+    assert.match(await page.textContent('#scope'),/API/);
+    assert.deepEqual(await page.locator('#passed,#blocked,#failure,#business').allTextContents(),['3','3','0','1']);
+    assert.equal(await page.locator('#events li').count(),4);
+    assert.equal(await page.locator('li[data-reason="fields"] code').textContent(),'GET /updates');
+    assert.ok((await page.locator('li[data-reason="access"] code').allTextContents()).includes('POST /publish'));
+    assert.equal(await page.isVisible('#pending'),false);
+    assert.ok(!(await page.content()).includes('trial-private-detail'));
+    assert.ok(!(await page.content()).includes(app.accessCode));
+    for (const width of mobile ? [320,390] : [1440,1024,768]) {
+      await page.setViewportSize({width,height:900});
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),false);
+      if (shots && [1440,320].includes(width))
+        await page.screenshot({path:join(shots,'api-' + width + '.png'),fullPage:true});
+    }
+    await app.exercise();
+    await page.locator('[data-hours="6"]').click();
+    await page.waitForFunction(() => document.querySelector('#business').textContent === '2');
+    assert.equal(await page.textContent('#blocked'),'6');
+    await page.click('#logout');
+    assert.equal(await page.textContent('#business'),'');
+    assert.equal(await page.locator('#events li').count(),0);
+    await page.close();
+  }
+});
 
 test('店主在桌面和手机解锁，识别隔离拦截，切换时段、退出并清除记录', async t => {
   for (const mobile of [false,true]) {

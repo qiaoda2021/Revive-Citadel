@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { once } from 'node:events';
 import { createServer, get } from 'node:http';
+import { setTimeout as pause } from 'node:timers/promises';
 import { normalize } from '../onboarding/sites/contract.mjs';
 import { startSite } from './server.mjs';
 
@@ -27,17 +28,21 @@ function probe(port, manifest, secret, path, visitor = '192.0.2.23') {
   });
 }
 
-export async function preflight(input, upstreamPort) {
+export async function preflight(input, upstreamPort, dynamic) {
   const manifest = normalize(input);
   const proxySecret = token();
-  const app = await startSite({manifest, upstreamPort, proxySecret});
+  const app = await startSite({manifest, dynamic, upstreamPort, proxySecret});
   try {
     const failures = [];
-    for (const route of manifest.routes) {
+    // Do not exercise protected routes or submit data to an operator's origin.
+    const checks = manifest.routes.filter(r => r.method === 'GET' && r.access === 'public');
+    for (const [index,route] of checks.entries()) {
+      // The dynamic read bucket initially allows 45 entries and refills at 8/s.
+      if (dynamic && index >= 45) await pause(150);
       const status = await probe(app.port, manifest, proxySecret, route.path);
       if (status !== 200) failures.push({path: route.path, status});
     }
-    return {checked:manifest.routes.length, failures};
+    return {checked:checks.length, failures};
   } finally {
     await app.close();
   }

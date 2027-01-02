@@ -6,11 +6,16 @@ Revive 由接入现有网站请求链路的安全代理和店主控制台组成�
 
 ## 先体验独立站点防护
 
-Windows 双击 [SiteCheck.cmd](SiteCheck.cmd)，或用 Node.js 24 运行 `node Revive_Defense/site/start.mjs trial`。复制启动窗口中的访问码，查看正常交付、拒绝未批准路径、拦截改动文件与恢复后再次通过。演练仅使用本机的静态样例，不连接客户网站。
+Windows 解压站点包，双击下表中的命令文件。源码版也可使用 Node.js 24。复制启动窗口中的访问码，在本机控制台解锁。演练只访问本机样例，关闭控制台后代理仍会运行。
 
-已有网站可先用受信发布副本生成清单，对照本机源站做只读预检。此版独立站点代理支持清单中的公开静态 GET 文件。动态接口、账号与交易仍走原应用。详见[接入范围、验证和撤回](Revive_Defense/site/README.md)。
+| 接入模式 | Windows | Node.js 24 | 如何核对 |
+| --- | --- | --- | --- |
+| [动态网站与 API](Revive_Defense/site/API.md) | [ApiCheck.cmd](ApiCheck.cmd) | `node Revive_Defense/site/start.mjs api` | 分别查看权限拦截、响应字段异常和原站业务拒绝 |
+| [静态页面与资源](Revive_Defense/site/README.md) | [SiteCheck.cmd](SiteCheck.cmd) | `node Revive_Defense/site/start.mjs trial` | 核对批准文件、拦截改动内容及恢复后再次通过 |
 
-本机演练截图 · [桌面](Revive_Defense/site/evidence/site-1440.png) · [手机宽度](Revive_Defense/site/evidence/site-320.png)
+已有网站可先对本机副本做只读预检。动态模式要求明确指定路径和方法，受限接口需要原网站提供私有身份查询。原站继续负责登录和业务授权。
+
+动态演练 · [桌面](Revive_Defense/site/evidence/api-1440.png) · [手机宽度](Revive_Defense/site/evidence/api-320.png)　静态演练 · [桌面](Revive_Defense/site/evidence/site-1440.png) · [手机宽度](Revive_Defense/site/evidence/site-320.png)
 
 ## 使用配套演示工作台
 

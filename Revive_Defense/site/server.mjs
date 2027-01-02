@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { normalize, SiteError } from '../onboarding/sites/contract.mjs';
 import { gateway } from './gateway.mjs';
+import { dynamicGateway } from './dynamic.mjs';
 import { records } from './records.mjs';
 
 const loopback = '127.0.0.1';
@@ -39,7 +40,7 @@ function consoleHandler(plan, mode, accessCode, log) {
         !timingSafeEqual(header, expected)) return deny(401);
     res.writeHead(200, {'Content-Type':'application/json; charset=utf-8'});
     res.end(JSON.stringify({
-      site: plan.site, mode, routes: plan.routes.length, ...log.read(Number(match[1]))
+      site: plan.site, kind: plan.kind, mode, routes: plan.routes.length, ...log.read(Number(match[1]))
     }));
   };
 }
@@ -73,17 +74,19 @@ function serverFor(handler, maxConnections) {
 }
 
 export async function startSite({
-  manifest, upstreamPort, proxySecret, port = 0, consolePort = 0, timeoutMs = 5000, mode = 'local'
+  manifest, dynamic, upstreamPort, proxySecret, port = 0, consolePort = 0, timeoutMs = 5000, mode = 'local'
 }) {
   const plan = normalize(manifest);
-  if (plan.kind !== 'static') throw new SiteError('独立站点代理目前只接受静态站清单。');
+  if ((plan.kind === 'node') !== (dynamic !== undefined))
+    throw new SiteError('动态站点须显式提供独立的身份和页面配置，静态清单不能启用动态模式。');
   if (!validPort(upstreamPort) || ![port,consolePort].every(n => n === 0 || validPort(n)) ||
       !Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 15000 ||
       !['trial','local'].includes(mode)) throw new SiteError('请检查上游、入口、控制台端口及超时。');
   const accessCode = randomBytes(32).toString('base64url');
   if (accessCode === proxySecret) throw new SiteError('需要独立的前置密钥。');
-  const log = records();
-  const ingress = serverFor(gateway(plan, {upstreamPort, proxySecret, timeoutMs}, log), 128);
+  const log = records(plan.kind);
+  const handler = plan.kind === 'node' ? dynamicGateway : gateway;
+  const ingress = serverFor(handler(plan, {upstreamPort, proxySecret, timeoutMs, dynamic}, log), 128);
   const owner = serverFor(consoleHandler(plan, mode, accessCode, log), 16);
   const close = async () => {
     await Promise.all([ingress, owner].map(server => new Promise(resolve => {

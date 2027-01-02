@@ -1,17 +1,18 @@
-// Only the site proxy, its owner view, and one public static sample.
+// Only the site proxy, its owner view, and fixed local samples.
 // Never traverse the operator's website or copy a configured site/key file.
 import {createHash} from 'node:crypto';
 import {dirname,isAbsolute,join,parse,resolve,sep} from 'node:path';
 import {lstatSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 
 const root = resolve(import.meta.dirname,'../..');
-const files = ['SiteCheck.cmd', ...[
+const files = ['SiteCheck.cmd', 'ApiCheck.cmd', ...[
   'policy.mjs', 'standalone/https-origin.mjs', 'onboarding/profile.mjs',
   'onboarding/sites/contract.mjs', 'onboarding/sites/static.mjs',
   'onboarding/sites/samples/pages.json', 'onboarding/sites/samples/public/index.html',
   'onboarding/sites/samples/public/about.html', 'onboarding/sites/samples/public/assets/site.css',
   'site/README.md', 'site/pack.mjs', 'site/start.mjs', 'site/trial.mjs',
   'site/gateway.mjs', 'site/server.mjs', 'site/records.mjs',
+  'site/dynamic.mjs', 'site/exchange.mjs', 'site/dynamic-trial.mjs', 'site/dynamic.example.json', 'site/API.md',
   'site/console/index.html','site/console/app.css','site/console/app.js'
 ].map(path => 'Revive_Defense/' + path)];
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');

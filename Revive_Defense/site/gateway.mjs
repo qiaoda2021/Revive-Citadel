@@ -61,7 +61,7 @@ function verifiedFile(route, host, port, timeoutMs, signal) {
   });
 }
 
-function visitor(req, front) {
+export function visitor(req, front) {
   front.authenticate(req);
   const fields = req.headersDistinct;
   if (req.socket.remoteAddress !== '127.0.0.1' || req.headers.host !== front.host ||

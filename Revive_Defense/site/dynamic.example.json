@@ -1,0 +1,24 @@
+{
+  "manifest": {
+    "version": 1,
+    "kind": "node",
+    "site": { "id": "atlas-news", "origin": "https://news.example.test" },
+    "routes": [
+      { "method": "GET", "path": "/", "access": "public" },
+      { "method": "GET", "path": "/briefing", "access": "member" },
+      { "method": "POST", "path": "/publish", "access": "owner" },
+      { "method": "GET", "path": "/preview", "access": "member" },
+      { "method": "GET", "path": "/updates", "access": "member" }
+    ]
+  },
+  "dynamic": {
+    "identityPath": "/internal/identity",
+    "cookieName": "__Host-session",
+    "pages": ["/"],
+    "contracts": [
+      { "method": "GET", "path": "/briefing", "output": { "revision": "number" } },
+      { "method": "POST", "path": "/publish", "input": { "revision": "number" }, "output": { "revision": "number" } },
+      { "method": "GET", "path": "/updates", "output": { "revision": "number" } }
+    ]
+  }
+}

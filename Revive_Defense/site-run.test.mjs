@@ -21,7 +21,7 @@ test('站点包无需商城与数据库即可演练，密钥不会覆盖，版�
   isolated(dir => {
     const folder = join(dir,'site');
     const result = stageSite(folder);
-    assert.equal(result.files,20);
+    assert.equal(result.files,26);
     assert.throws(() => stageSite(folder));
     const sums = readFileSync(join(folder,'SHA256SUMS'),'utf8');
     assert.doesNotMatch(sums,/Citadel_Workbench|\.key|\.sqlite|shop\.tgz|node_modules/i);

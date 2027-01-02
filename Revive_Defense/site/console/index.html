@@ -67,7 +67,7 @@
                 <path class="tick" d="M-13-2-3 8 14-10"/>
               </g>
             </svg>
-            <div class="context"><span id="scope"></span><time id="synced"></time></div>
+            <div class="context"><span id="scope"></span><time id="synced"></time><span id="pending" hidden><b id="uncertain"></b> 次写入待核对</span></div>
             <h2 id="impact"></h2>
             <p id="advice"></p>
           </div>
@@ -76,7 +76,7 @@
             <div>
               <h3><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>校验通过</h3>
               <strong id="passed"></strong>
-              <p>返回内容符合清单</p>
+              <p id="passed-note">返回内容符合清单</p>
             </div>
             <div>
               <h3><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12h8"/></svg>防护拦截</h3>
@@ -84,9 +84,14 @@
               <p>请求 <b id="request"></b> · 响应 <b id="integrity"></b> · 限流 <b id="limited"></b></p>
             </div>
             <div>
-              <h3><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3zM12 10v4M12 17v.1"/></svg>源站故障</h3>
+              <h3><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3zM12 10v4M12 17v.1"/></svg><span id="failure-label">源站故障</span></h3>
               <strong id="failure"></strong>
               <p>单独记录，不计入拦截</p>
+            </div>
+            <div id="business-metric" hidden>
+              <h3><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 9h20M9 14.5h6"/></svg>业务拒绝</h3>
+              <strong id="business"></strong>
+              <p>由原网站拒绝处理</p>
             </div>
           </div>
         </section>
@@ -98,12 +103,12 @@
           </div>
           <div id="scroll">
             <div class="row labels" aria-hidden="true">
-              <span>本地时间</span><span>类别</span><span>原因</span><span>清单路径</span><span>状态码</span>
+              <span>本地时间</span><span>类别</span><span>原因</span><span id="path-label">清单路径</span><span>状态码</span>
             </div>
             <ol id="events"></ol>
             <p id="empty"></p>
           </div>
-          <p class="note">仅显示清单内的路径。拦截次数不能代表攻击次数或受影响人数。</p>
+          <p class="note" id="privacy">仅显示清单内的路径。拦截次数不能代表攻击次数或受影响人数。</p>
         </section>
         <footer>
           <span id="started"></span>

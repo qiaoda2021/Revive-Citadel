@@ -1,5 +1,7 @@
 # Revive 独立站点代理 · 公开静态文件
 
+需要保护动态页面或 JSON 接口时，请看[动态网站与 API 接入](API.md)，双击 `ApiCheck.cmd` 可单独体验。
+
 店主保留自己的网站。Revive 只处理管理员明确交给它的公开静态页面和资源。控制台与顾客入口分开，关掉网页后代理继续工作。独立包不需要商城、账号库或浏览器插件。
 
 ## 先在本机体验
@@ -74,9 +76,9 @@ location = /about.html {
 ## 从完整源码复验和打包
 
 ```sh
-node --test Revive_Defense/site-proxy.test.mjs Revive_Defense/site-run.test.mjs
+node --test Revive_Defense/site-proxy.test.mjs Revive_Defense/site-run.test.mjs Revive_Defense/site-dynamic.test.mjs
 node --test Revive_Defense/site/ui.test.cjs Revive_Defense/site/tls.test.cjs
 node Revive_Defense/site/pack.mjs /absolute/new-site-folder
 ```
 
-浏览器复验需要 Edge 和可由 Node 加载的 Playwright。TLS 测试需要 OpenSSL，在本机创建临时证书与 HTTPS 前置，完成后关闭测试服务。Windows x64 可用 `.\Revive_Defense\ready\portable.ps1 -SiteOnly -Destination C:\Temp\ReviveSite` 从已安装、签名有效的 Node 24 构建便携包。包内 SHA256SUMS 用于检查文件完整性，请另行核实来源。
+浏览器和 HTTPS 联测都需要 Edge 和可由 Node 加载的 Playwright。TLS 测试还需要 OpenSSL，在本机创建临时证书与 HTTPS 前置，完成后关闭测试服务。Windows x64 可用 `.\Revive_Defense\ready\portable.ps1 -SiteOnly -Destination C:\Temp\ReviveSite` 从已安装、签名有效的 Node 24 构建便携包。站点包同时含静态和动态模式。包内 SHA256SUMS 用于检查文件完整性，请另行核实来源。

@@ -4,7 +4,7 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {execFileSync} = require('node:child_process');
-const {randomBytes} = require('node:crypto');
+const {createHash, randomBytes, X509Certificate} = require('node:crypto');
 const {once} = require('node:events');
 const {readFileSync} = require('node:fs');
 const http = require('node:http');
@@ -27,10 +27,9 @@ async function local(t, server) {
   return server.address().port;
 }
 
-test('临时 HTTPS 前置连接本机代理，核对原页面、拒绝、记录与回切', async t => {
+async function credentials(name) {
   const {isolated} = await import('../staging/run.mjs');
-  const {startSite} = await import('./server.mjs');
-  const tls = isolated(dir => {
+  return isolated(dir => {
     const exe = process.platform === 'win32' ? require('../staging/windows-openssl.cjs')() : 'openssl';
     const file = join(dir,'front.key');
     const cert = execFileSync(exe,['req','-x509','-newkey','ec','-pkeyopt','ec_paramgen_curve:prime256v1',
@@ -38,6 +37,11 @@ test('临时 HTTPS 前置连接本机代理，核对原页面、拒绝、记录�
       {cwd:dir,windowsHide:true,timeout:10000,stdio:['ignore','pipe','pipe']});
     return {cert,key:readFileSync(file)};
   });
+}
+
+test('临时 HTTPS 前置连接本机代理，核对原页面、拒绝、记录与回切', async t => {
+  const {startSite} = await import('./server.mjs');
+  const tls = await credentials(name);
   const secret = randomBytes(32).toString('base64url');
   const home = sample('public/index.html');
   let html = home, hits = 0;
@@ -86,4 +90,109 @@ test('临时 HTTPS 前置连接本机代理，核对原页面、拒绝、记录�
   await app.close();
   assert.deepEqual(await visit('/'),{status:200,body:home});
   assert.equal(hits,4);
+});
+
+test('Edge HTTPS 会话通过独立代理，拒绝错误角色与来源，动态页面写入一次并回切', async t => {
+  const {startSite} = await import('./server.mjs');
+  const {chromium} = require('playwright');
+  const {manifest,dynamic} = JSON.parse(readFileSync(join(__dirname,'dynamic.example.json')));
+  const domain = new URL(manifest.site.origin).hostname;
+  const tls = await credentials(domain);
+  const spki = new X509Certificate(tls.cert).publicKey.export({type:'spki',format:'der'});
+  const pin = createHash('sha256').update(spki).digest('base64');
+  const token = () => randomBytes(32).toString('base64url');
+  const proxySecret = token(), csrf = token();
+  const member = dynamic.cookieName + '=' + token(), owner = dynamic.cookieName + '=' + token();
+  let app, attached = true, session = member, revision = 1, writes = 0;
+  const upstreamPort = await local(t,http.createServer(async (req,res) => {
+    const role = req.headers.cookie === member ? 'member' : req.headers.cookie === owner ? 'owner' : 'guest';
+    const json = obj => res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(obj));
+    if (req.url === dynamic.identityPath && req.method === 'GET') return json({role});
+    if (req.url === '/' && req.method === 'GET')
+      return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end('<h1>第 ' + revision + ' 期</h1>');
+    if (req.url === '/publish' && req.method === 'POST') {
+      writes++;
+      const data = await buffer(req);
+      if (role === 'owner' && req.headers.origin === manifest.site.origin &&
+          req.headers['x-csrf-token'] === csrf && data.toString() === '{"revision":1}')
+        return json({revision:++revision});
+    }
+    res.writeHead(403).end();
+  }));
+  const port = await local(t,https.createServer(tls,(req,res) => {
+    if (req.headers.host !== new URL(manifest.site.origin).host) return res.writeHead(403).end();
+    // The original website establishes the session outside the protected routes.
+    if (req.url === '/login') return res.writeHead(200,{
+      'Content-Type':'text/html', 'Set-Cookie':session + '; Secure; HttpOnly; Path=/; SameSite=Strict'
+    }).end('<p>Signed in</p>');
+    const headers = {Host:req.headers.host};
+    for (const key of ['cookie','origin','content-type','content-length','x-csrf-token','sec-fetch-site'])
+      if (req.headers[key] !== undefined) headers[key] = req.headers[key];
+    if (attached) Object.assign(headers,{
+      'X-Real-IP':req.socket.remoteAddress,'X-Revive-Proxy':proxySecret,'X-Forwarded-Proto':'https'
+    });
+    const proxy = http.request({host,port:attached ? app.port : upstreamPort,method:req.method,
+      path:req.url,headers,agent:false,signal:AbortSignal.timeout(10000)},reply => {
+      res.writeHead(reply.statusCode,reply.headers);
+      reply.pipe(res);
+    });
+    proxy.on('error',() => res.writeHead(503).end());
+    req.pipe(proxy);
+  }));
+  manifest.site.origin = 'https://' + domain + ':' + port;
+  app = await startSite({manifest,dynamic,upstreamPort,proxySecret});
+  t.after(app.close);
+  const browser = await chromium.launch({channel:'msedge',headless:true,args:[
+    '--no-proxy-server','--disable-background-networking','--ignore-certificate-errors-spki-list=' + pin,
+    '--host-resolver-rules=MAP ' + domain + ' ' + host + ', MAP * ~NOTFOUND'
+  ]});
+  t.after(() => browser.close());
+  const context = await browser.newContext({serviceWorkers:'block'});
+  const {origin} = manifest.site;
+  await context.route('**/*',route => {
+    const url = new URL(route.request().url());
+    return url.origin === origin && ['/','/login','/publish'].includes(url.pathname)
+      ? route.continue() : route.abort();
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(5000);
+  const publish = () => page.evaluate(async csrf => {
+    const reply = await fetch('/publish',{method:'POST',body:'{"revision":1}',
+      headers:{'Content-Type':'application/json','X-CSRF-Token':csrf}});
+    return reply.status;
+  },csrf);
+  await page.goto(origin + '/login');
+  const [cookie] = await context.cookies(origin);
+  assert.ok(cookie.name === dynamic.cookieName && cookie.httpOnly && cookie.secure && cookie.sameSite === 'Strict');
+  assert.equal(await page.evaluate(() => document.cookie),'');
+  await page.goto(origin + '/');
+  assert.equal(await page.textContent('h1'),'第 1 期');
+  assert.equal(await publish(),403);
+  assert.equal(writes,0);
+  session = owner;
+  await page.goto(origin + '/login');
+  // A browser always supplies its own Origin. Exercise the other-origin case
+  // with a separate client that verifies the same temporary certificate.
+  const wrong = https.request({host,port,servername:domain,ca:tls.cert,path:'/publish',method:'POST',
+    agent:false,signal:AbortSignal.timeout(5000),headers:{Host:new URL(origin).host,Cookie:owner,
+      Origin:'https://other.example.test','Content-Type':'application/json','X-CSRF-Token':csrf}});
+  const pending = once(wrong,'response');
+  wrong.end('{"revision":1}');
+  const [refused] = await pending;
+  assert.ok(refused.socket.authorized);
+  await buffer(refused);
+  assert.equal(refused.statusCode,403);
+  assert.equal(writes,0);
+  assert.equal(await publish(),200);
+  await page.goto(origin + '/');
+  assert.equal(await page.textContent('h1'),'第 2 期');
+  const stats = await fetch('http://' + host + ':' + app.consolePort + '/api/revive/site?hours=6',
+    {headers:{authorization:'Bearer ' + app.accessCode}});
+  const report = await stats.json();
+  assert.deepEqual(report.latest.map(item => item.reason),['origin','access']);
+  attached = false;
+  await app.close();
+  await page.reload();
+  assert.equal(await page.textContent('h1'),'第 2 期');
+  assert.equal(writes,1);
 });
